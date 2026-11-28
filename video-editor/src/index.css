@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 html, body, #root { height: 100%; overscroll-behavior: none; }
+#root { height: 100dvh; }
 body {
   margin: 0;
   -webkit-tap-highlight-color: transparent;
@@ -12,7 +13,7 @@ body {
   touch-action: manipulation;
   font-family: Inter, system-ui, -apple-system, sans-serif;
   background: #0b0f17;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 input, textarea, select { -webkit-user-select: text; user-select: text; }
 textarea, input[type="text"], input[type="search"] { font-size: 16px; } /* verhindert Auto-Zoom in Safari */
@@ -28,10 +29,16 @@ textarea, input[type="text"], input[type="search"] { font-size: 16px; } /* verhi
   .panel { @apply bg-ink-800 border border-ink-700 rounded-xl; }
   .field { @apply w-full rounded-lg bg-ink-950 border border-ink-600 px-3 py-2 text-sm outline-none focus:border-accent; }
   .label { @apply text-[11px] uppercase tracking-wider text-slate-400 font-semibold; }
+  /* Touch-Optionen: mindestens 44 px hoch */
+  .opt { @apply inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] rounded-xl px-3 text-sm font-medium bg-ink-700 text-slate-200 active:bg-ink-500 disabled:opacity-35 whitespace-nowrap; }
+  .opt-on { @apply opt bg-accent text-ink-950 font-semibold active:bg-cyan-200; }
+  .tool { @apply flex flex-col items-center justify-center gap-0.5 min-w-[64px] h-[56px] px-1 rounded-xl text-[11px] text-slate-300 active:bg-ink-700 disabled:opacity-35 shrink-0; }
+  .tool-on { @apply tool text-accent; }
+  .tool .ico, .tool-on .ico { @apply text-xl leading-none; }
 }
 
-input[type="range"] { -webkit-appearance: none; appearance: none; height: 28px; background: transparent; width: 100%; }
+input[type="range"] { -webkit-appearance: none; appearance: none; height: 44px; background: transparent; width: 100%; }
 input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #3a4766; }
-input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9px; border-radius: 50%; background: #22d3ee; border: 3px solid #0b0f17; }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -12px; border-radius: 50%; background: #22d3ee; border: 3px solid #0b0f17; }
 .scroll-thin::-webkit-scrollbar { height: 6px; width: 6px; }
 .scroll-thin::-webkit-scrollbar-thumb { background: #3a4766; border-radius: 3px; }

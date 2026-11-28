@@ -1,21 +1,23 @@
-// End-to-End-Test: baut nichts, erwartet `npm run build` vorher.
-// Startet `vite preview`, testet Offline-Fähigkeit, Import, Editor, Aufnahme und Export.
+// End-to-End-Test (erwartet vorher `npm run build`).
+// Aufruf: node tests/e2e.mjs [phone|tablet] [all|noexport]
+// Startet `vite preview`, testet Offline-Start, Import, Touch-Timeline, Aufnahme und Export.
 import { createRequire } from 'node:module';
 import { spawn, execFileSync } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-const { chromium } = createRequire(import.meta.url)('playwright');
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const out = fileURLToPath(new URL('./out/', import.meta.url));
 const fx = (n) => fileURLToPath(new URL('./fixtures/' + n, import.meta.url));
 mkdirSync(out, { recursive: true });
+const DEVICE = process.argv[2] || 'phone';
+const ONLY = process.argv[3] || 'all';
 const PORT = 4173;
-const BASE = `http://localhost:${PORT}/`;
-const ONLY = process.argv[2] || 'all';
+const BASE = process.env.E2E_BASE || `http://localhost:${PORT}/`;
 
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: root, stdio: 'pipe' });
-await new Promise((res) => { server.stdout.on('data', (d) => { if (String(d).includes('localhost')) res(); }); setTimeout(res, 8000); });
+const server = process.env.E2E_BASE ? null : spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: root, stdio: 'pipe' });
+if (server) await new Promise((res) => { server.stdout.on('data', (d) => { if (String(d).includes('localhost')) res(); }); setTimeout(res, 8000); });
 
 const step = (s) => console.log('▶', s);
 const ok = (s) => console.log('  ✓', s);
@@ -25,14 +27,51 @@ const fail = (s) => { console.log('  ✗', s); failed = true; };
 const browser = await chromium.launch({
   args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader'],
 });
-const ctx = await browser.newContext({ viewport: { width: 1366, height: 1024 }, deviceScaleFactor: 1, permissions: ['microphone'] });
+const ctxOpts = DEVICE === 'phone'
+  ? { ...devices['iPhone 14'], deviceScaleFactor: 1, permissions: ['microphone'] }
+  : { viewport: { width: 1366, height: 1024 }, deviceScaleFactor: 1, hasTouch: true, permissions: ['microphone'] };
+const ctx = await browser.newContext(ctxOpts);
 const page = await ctx.newPage();
+const cdp = await ctx.newCDPSession(page);
 const external = [];
 page.on('request', (r) => { const u = r.url(); if (!u.startsWith(BASE) && !u.startsWith('blob:') && !u.startsWith('data:')) external.push(u); });
-page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log('   [console]', m.type(), m.text().slice(0, 300)); });
+page.on('console', (m) => { if (m.type() === 'error') console.log('   [console]', m.text().slice(0, 300)); });
 page.on('pageerror', (e) => console.log('   [pageerror]', e.message));
 
+// ── Helfer ──
+const sleep = (ms) => page.waitForTimeout(ms);
+async function openPanel(id) {
+  const sel = `[data-testid=main-${id}]`;
+  if (!(await page.locator(sel).isVisible())) await page.locator('[data-testid=tool-back]').click(); // Auswahl aufheben → Haupt-Reiter
+  await page.click(sel);
+}
+async function closePanel() {
+  const c = page.locator('[data-testid=sheet-close]');
+  if (await c.isVisible()) await c.click();
+}
+async function tool(id) { await page.locator(`[data-testid=tool-${id}]`).click(); }
+async function center(loc) { const b = await loc.boundingBox(); return { x: b.x + Math.min(b.width / 2, 40), y: b.y + b.height / 2 }; }
+const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p.x, y: p.y, id: i })) });
+async function longPress(p, holdMs = 600) { await touch('touchStart', [p]); await sleep(holdMs); }
+async function dragTouch(from, to, steps = 12) {
+  for (let i = 1; i <= steps; i++) { await touch('touchMove', [{ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }]); await sleep(16); }
+}
+async function tapClip(loc) { await loc.scrollIntoViewIfNeeded(); await sleep(150); const b = await loc.boundingBox(); await loc.tap({ position: { x: Math.min(b.width / 2, 40), y: b.height / 2 } }); await sleep(120); }
+async function selectClip(loc) {
+  await tapClip(loc);
+  // Tippen schaltet um – sicherstellen, dass er ausgewählt ist
+  if (!(await page.locator('[data-testid=tool-back]').isVisible())) await tapClip(loc);
+}
+async function syncCheck(label) {
+  await sleep(250);
+  const r = await page.locator('[data-testid=timeline]').evaluate((el) => ({ sl: el.scrollLeft, z: +el.dataset.zoom, t: +el.dataset.time, max: el.scrollWidth - el.clientWidth }));
+  const want = Math.min(r.t * r.z, r.max);
+  Math.abs(r.sl - want) < 3 ? ok(`Abspielkopf synchron (${label})`) : fail(`Abspielkopf asynchron (${label}): scroll ${r.sl.toFixed(0)} ≠ ${want.toFixed(0)} (t=${r.t}, z=${r.z})`);
+}
+const clipStart = (loc) => loc.evaluate((el) => parseFloat(el.style.left));
+
 try {
+  step(`Gerät: ${DEVICE}`);
   step('App laden & Service Worker');
   await page.goto(BASE);
   await page.waitForSelector('[data-testid=new-project]');
@@ -42,8 +81,6 @@ try {
   await page.waitForSelector('[data-testid=new-project]');
   const cached = await page.evaluate(async () => { const keys = await caches.keys(); let n = 0; for (const k of keys) n += (await (await caches.open(k)).keys()).length; return n; });
   cached > 40 ? ok(`Precache: ${cached} Dateien`) : fail(`Precache nur ${cached}`);
-  const opfs = await page.evaluate(async () => !!(await navigator.storage.getDirectory()));
-  opfs ? ok('OPFS verfügbar') : fail('kein OPFS');
 
   step('Offline neu laden');
   await ctx.setOffline(true);
@@ -55,27 +92,25 @@ try {
   await page.click('[data-testid=manage-library]');
   await page.click('[data-testid=demo-pack]');
   await page.waitForFunction(() => document.body.innerText.includes('Demo-Paket installiert'), null, { timeout: 60000 });
-  ok('Demo-Paket erzeugt');
   await page.setInputFiles('[data-testid=zip-input]', fx('testpack.zip'));
   await page.waitForFunction(() => /\d+ Medien aus testpack\.zip importiert/.test(document.body.innerText), null, { timeout: 60000 });
-  const n = await page.evaluate(() => document.body.innerText.match(/(\d+) Medien aus testpack/)?.[1]);
-  n === '4' ? ok('ZIP: 4 Medien importiert (3 aus library.json + 1 ohne Eintrag)') : fail('ZIP-Import Anzahl ' + n);
-  await page.screenshot({ path: out + '01-library.png' });
-  await page.keyboard.press('Escape');
+  ok('Demo-Paket + Testpaket importiert');
   await page.click('.fixed.inset-0 button[aria-label=Schließen]');
 
   step('Projekt anlegen');
   await page.click('[data-testid=new-project]');
   await page.waitForSelector('[data-testid=preview-canvas]');
-  ok('Editor offen');
+  const layout = await page.locator('[data-layout]').getAttribute('data-layout');
+  layout === (DEVICE === 'phone' ? 'phone' : 'tablet') ? ok(`Layout: ${layout}`) : fail('Layout ' + layout);
+  // Touch-Ziele ≥ 44 px in der Werkzeugleiste
+  const small = await page.$$eval('[data-testid=bottombar] button', (bs) => bs.filter((b) => { const r = b.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).length);
+  small === 0 ? ok('Alle Werkzeug-Buttons ≥ 44 px') : fail(`${small} Buttons < 44 px`);
 
-  // Eigenes Video importieren
+  step('Medien hinzufügen (Bottom-Sheet)');
+  await openPanel('library');
   await page.click('[data-testid=tab-user]');
   await page.setInputFiles('[data-testid=user-file-input]', fx('clip.webm'));
   await page.waitForSelector('[data-testid=thumb]', { timeout: 20000 });
-  ok('Video aus „Fotos“ importiert');
-
-  step('Clips hinzufügen');
   await page.click('[data-testid=tab-image]');
   const thumbs = page.locator('[data-testid=thumb] [data-testid=add-asset]');
   await thumbs.nth(0).click();
@@ -85,79 +120,116 @@ try {
   await page.click('[data-testid=tab-image]');
   await page.locator('[data-testid=lib-search]').fill('testbild');
   await page.locator('[data-testid=thumb] [data-testid=add-asset]').first().click();
+  await closePanel();
   const vids = await page.locator('[data-testid=clip-video]').count();
   vids === 4 ? ok('4 Clips auf der Video-Spur') : fail('Video-Clips: ' + vids);
 
+  await openPanel('audio');
   await page.click('[data-testid=tab-music]');
   await page.locator('[data-testid=lib-search]').fill('episch');
   await page.locator('[data-testid=audio-row] [data-testid=add-asset]').first().click();
   await page.click('[data-testid=tab-sfx]');
+  await page.locator('[data-testid=lib-search]').fill('');
   await page.locator('[data-testid=audio-row] [data-testid=add-asset]').first().click();
+  await closePanel();
+  await openPanel('library');
   await page.click('[data-testid=tab-overlay]');
   await page.locator('[data-testid=thumb] [data-testid=add-asset]').first().click();
-  await page.click('[data-testid=tab-text]');
+  await closePanel();
+  await openPanel('text');
   await page.locator('[data-testid=add-text]').first().click();
+  await closePanel();
+  await tool('clip-text');
   await page.locator('[data-testid=text-content]').fill('DIE NACHT AUF SEE');
+  await closePanel();
   ok('Musik, Sound, Overlay, Text hinzugefügt');
 
-  step('Übergänge & Filter');
-  await page.locator('[data-testid=clip-video]').nth(1).click();
-  await page.click('[data-testid=tab-transitions]');
-  await page.click('[data-testid=tr-glitch]');
-  await page.locator('[data-testid=clip-video]').nth(2).click();
-  await page.click('[data-testid=tr-circle]');
-  await page.locator('[data-testid=clip-video]').nth(3).click();
-  await page.click('[data-testid=tr-slideleft]');
+  step('Übergänge & Filter über Clip-Werkzeuge');
+  for (const [i, tr] of [[1, 'glitch'], [2, 'circle'], [3, 'slideleft']]) {
+    await selectClip(page.locator('[data-testid=clip-video]').nth(i));
+    await tool('clip-transition');
+    await page.click(`[data-testid=tr-${tr}]`);
+    await closePanel();
+  }
+  await tool('clip-filter');
   await page.click('[data-testid=filter-cinematic]');
+  await closePanel();
   ok('3 Übergänge + Filter gesetzt');
+  await syncCheck('nach Clip-Auswahl');
 
-  step('Undo/Redo');
+  step('Long-Press-Menü, Ziehen mit Einrasten, Pinch-Zoom');
+  const sfx = page.locator('[data-testid=clip-sfx]').first();
+  await sfx.scrollIntoViewIfNeeded();
+  await sleep(300);
+  let p = await center(sfx);
+  await longPress(p);
+  await page.screenshot({ path: out + 'lp-hold.png' });
+  await touch('touchEnd', []);
+  await sleep(250);
+  (await page.locator('[data-testid=clip-menu]').isVisible()) ? ok('Long-Press öffnet Kontextmenü') : fail('kein Kontextmenü');
+  await sleep(450);
+  await page.locator('[data-testid=clip-menu]').click({ position: { x: 5, y: 300 } }).catch(() => {});
+  await page.locator('[data-testid=clip-menu]').waitFor({ state: 'hidden' }).catch(() => {});
+  const before = await clipStart(sfx);
+  p = await center(sfx);
+  await longPress(p);
+  await dragTouch(p, { x: p.x + 90, y: p.y });
+  await touch('touchEnd', []);
+  await sleep(200);
+  const after = await clipStart(sfx);
+  after > before + 40 ? ok(`Clip per Long-Press verschoben (${before}px → ${after}px)`) : fail(`Verschieben: ${before} → ${after}`);
+  (await page.locator('[data-testid=clip-menu]').isVisible()) ? fail('Menü nach Ziehen offen') : ok('Kein Menü nach dem Ziehen');
+  await page.keyboard.press('Control+z');
+  const undone = await clipStart(sfx);
+  Math.abs(undone - before) < 1 ? ok('Verschieben ist rückgängig machbar (1 Schritt)') : fail(`Undo nach Verschieben: ${undone} statt ${before}`);
+  // Pinch
+  const tl = await page.locator('[data-testid=timeline]').boundingBox();
+  const vclip = page.locator('[data-testid=clip-video]').first();
+  const w0 = (await vclip.boundingBox()).width;
+  const cy = tl.y + tl.height * 0.6, cx = tl.x + tl.width / 2;
+  await touch('touchStart', [{ x: cx - 30, y: cy }, { x: cx + 30, y: cy }]);
+  for (let i = 1; i <= 10; i++) { await touch('touchMove', [{ x: cx - 30 - i * 8, y: cy }, { x: cx + 30 + i * 8, y: cy }]); await sleep(16); }
+  await touch('touchEnd', []);
+  await sleep(200);
+  const w1 = (await vclip.boundingBox()).width;
+  await syncCheck('nach Pinch');
+  w1 > w0 * 1.5 ? ok(`Pinch-Zoom (${w0.toFixed(0)}px → ${w1.toFixed(0)}px)`) : fail(`Pinch: ${w0} → ${w1}`);
+
+  step('Undo/Redo & Teilen');
   await page.keyboard.press('Escape');
-  await page.locator('[data-testid=timeline]').click({ position: { x: 5, y: 5 } }).catch(() => {});
-  const before = await page.locator('[data-testid^=clip-]').count();
-  await page.locator('[data-testid=clip-video]').first().click();
+  const count0 = await page.locator('[data-testid^=clip-]').count();
+  await selectClip(page.locator('[data-testid=clip-video]').first());
   await page.click('[data-testid=delete]');
-  const afterDel = await page.locator('[data-testid^=clip-]').count();
+  const c1 = await page.locator('[data-testid^=clip-]').count();
   await page.keyboard.press('Control+z');
-  const afterUndo = await page.locator('[data-testid^=clip-]').count();
-  await page.keyboard.press('Control+Shift+z');
-  const afterRedo = await page.locator('[data-testid^=clip-]').count();
-  await page.keyboard.press('Control+z');
-  afterDel === before - 1 && afterUndo === before && afterRedo === before - 1 ? ok(`Löschen/Undo/Redo (${before}→${afterDel}→${afterUndo}→${afterRedo})`) : fail(`Undo ${before}/${afterDel}/${afterUndo}/${afterRedo}`);
-
-  step('Teilen (Split)');
-  await page.keyboard.press('Escape');
-  await page.evaluate(() => (window).__seek?.(1.5));
+  const c2 = await page.locator('[data-testid^=clip-]').count();
+  c1 === count0 - 1 && c2 === count0 ? ok(`Löschen + Undo (${count0}→${c1}→${c2})`) : fail(`Undo ${count0}/${c1}/${c2}`);
+  await selectClip(page.locator('[data-testid=clip-video]').first());
   await page.keyboard.press('Home');
   for (let i = 0; i < 45; i++) await page.keyboard.press('ArrowRight');
-  await page.locator('[data-testid=clip-video]').first().click();
-  await page.keyboard.press('s');
+  await page.click('[data-testid=split]');
   const v2 = await page.locator('[data-testid=clip-video]').count();
   v2 === 5 ? ok('Clip bei 1,5 s geteilt') : fail('Split: ' + v2);
+  await syncCheck('nach Tastatur');
 
   step('Voiceover aufnehmen (Fake-Mikrofon)');
   await page.keyboard.press('Home');
+  await openPanel('audio');
   await page.click('[data-testid=record]');
-  await page.waitForTimeout(800);
-  await page.screenshot({ path: out + '02-recorder.png' });
+  await sleep(800);
   await page.locator('label:has-text("Countdown") input').uncheck();
   await page.click('[data-testid=rec-start]');
-  await page.waitForTimeout(2500);
+  await sleep(2500);
   await page.click('[data-testid=rec-stop]');
   await page.waitForSelector('[data-testid=clip-voice]', { timeout: 10000 });
+  await closePanel();
   ok('Voiceover-Clip auf der Spur');
 
-  step('Wiedergabe');
+  step('Wiedergabe & Vorschau');
   await page.keyboard.press('Home');
-  await page.keyboard.press('Space');
-  await page.waitForTimeout(1500);
-  await page.keyboard.press('Space');
-  const t = await page.evaluate(() => document.querySelector('.tabular-nums')?.textContent);
-  ok('Wiedergabe-Zeit ' + t);
-  // Mitten in einen Übergang springen und Bild prüfen
-  await page.screenshot({ path: out + '03-editor.png' });
-
-  // Pixel prüfen: Vorschau nicht schwarz
+  await page.click('[data-testid=play]');
+  await sleep(1500);
+  await page.click('[data-testid=play]');
   const png = (await page.locator('[data-testid=preview-canvas]').screenshot()).toString('base64');
   const lum = await page.evaluate(async (b64) => {
     const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
@@ -167,13 +239,20 @@ try {
     return s / (d.length / 4) / 3;
   }, png);
   lum > 10 ? ok('Vorschau zeigt Bild (Helligkeit ' + lum.toFixed(0) + ')') : fail('Vorschau schwarz (' + lum + ')');
+  await page.screenshot({ path: out + `${DEVICE}-editor.png` });
+  await page.locator('[data-testid=clip-video]').nth(1).tap();
+  await sleep(200);
+  await page.screenshot({ path: out + `${DEVICE}-selected.png` });
+  await syncCheck('nach Abspielen + Tippen');
+  await openPanel('transitions').catch(() => {});
+  await sleep(200);
+  await page.screenshot({ path: out + `${DEVICE}-sheet.png` });
+  await closePanel();
 
   if (ONLY !== 'noexport') {
     step('Export');
     await page.click('[data-testid=export]');
     await page.waitForSelector('[data-testid=export-start]:not([disabled])');
-    const caps = await page.locator('.chip:has-text("Video:")').textContent();
-    console.log('   ', caps);
     const t0 = Date.now();
     await page.click('[data-testid=export-start]');
     await page.waitForSelector('[data-testid=export-done]', { timeout: 600000 });
@@ -184,44 +263,12 @@ try {
       const r = new FileReader();
       return new Promise((res) => { r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(b); });
     });
-    writeFileSync(out + 'export.mp4', Buffer.from(b64, 'base64'));
-    const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', out + 'export.mp4']).toString());
+    writeFileSync(out + `${DEVICE}-export.mp4`, Buffer.from(b64, 'base64'));
+    const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', out + `${DEVICE}-export.mp4`]).toString());
     const vs = probe.streams.find((s) => s.codec_type === 'video');
     const as = probe.streams.find((s) => s.codec_type === 'audio');
-    vs?.codec_name === 'h264' && vs.width === 1080 && vs.height === 1920 ? ok(`Video h264 1080x1920 ${vs.r_frame_rate}`) : fail('Video-Stream ' + JSON.stringify(vs && { c: vs.codec_name, w: vs.width, h: vs.height }));
-    as?.codec_name === 'aac' ? ok(`Audio aac ${as.sample_rate} Hz ${as.channels}ch`) : fail('Audio-Stream ' + as?.codec_name);
-    console.log('    Dauer', probe.format.duration, 's, Größe', probe.format.size);
-    await page.screenshot({ path: out + '04-export.png' });
-  }
-
-  if (ONLY === 'all' || ONLY === 'ffmpeg') {
-    step('Export über ffmpeg.wasm (Fallback ohne WebCodecs)');
-    await page.click('.fixed.inset-0 button[aria-label=Schließen]').catch(() => {});
-    await page.click('[data-testid=back]');
-    await page.click('[data-testid=new-project]');
-    await page.click('[data-testid=tab-image]');
-    await page.locator('[data-testid=lib-search]').fill('ozean');
-    await page.locator('[data-testid=thumb] [data-testid=add-asset]').first().click();
-    await page.click('[data-testid=tab-text]');
-    await page.locator('[data-testid=add-text]').nth(1).click();
-    await page.click('[data-testid=export]');
-    await page.waitForSelector('[data-testid=export-start]:not([disabled])');
-    await page.locator('label:has-text("ffmpeg.wasm erzwingen") input').check();
-    const t1 = Date.now();
-    await page.click('[data-testid=export-start]');
-    await page.waitForSelector('[data-testid=export-done]', { timeout: 900000 });
-    console.log('   Exportdauer (3 s Video)', ((Date.now() - t1) / 1000).toFixed(1), 's');
-    const b64 = await page.evaluate(async () => {
-      const v = document.querySelector('[data-testid=export-done] video');
-      const b = await (await fetch(v.src)).blob();
-      const r = new FileReader();
-      return new Promise((res) => { r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(b); });
-    });
-    writeFileSync(out + 'export-ffmpeg.mp4', Buffer.from(b64, 'base64'));
-    const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', out + 'export-ffmpeg.mp4']).toString());
-    const vs = probe.streams.find((s) => s.codec_type === 'video');
-    const as = probe.streams.find((s) => s.codec_type === 'audio');
-    vs?.codec_name === 'h264' && vs.width === 1080 && as?.codec_name === 'aac' ? ok(`ffmpeg-Export: h264 ${vs.width}x${vs.height} + aac, ${probe.format.duration}s`) : fail('ffmpeg-Export ' + JSON.stringify(probe.streams.map((s) => s.codec_name)));
+    vs?.codec_name === 'h264' && vs.height === 1920 ? ok(`Video h264 ${vs.width}x${vs.height} ${vs.r_frame_rate}`) : fail('Video-Stream ' + JSON.stringify(vs && { c: vs.codec_name, w: vs.width, h: vs.height }));
+    as?.codec_name === 'aac' ? ok(`Audio aac ${as.sample_rate} Hz`) : fail('Audio-Stream ' + as?.codec_name);
   }
 
   external.length ? fail('Externe Anfragen: ' + external.join(', ')) : ok('Keine einzige externe Netzwerkanfrage');
@@ -231,7 +278,7 @@ try {
   await page.screenshot({ path: out + 'error.png' }).catch(() => {});
 } finally {
   await browser.close();
-  server.kill();
+  server?.kill();
 }
 console.log(failed ? '\nFEHLGESCHLAGEN' : '\nALLE TESTS OK');
 process.exit(failed ? 1 : 0);

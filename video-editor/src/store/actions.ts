@@ -5,6 +5,7 @@ import { uid } from '../types';
 import { putAsset, getAsset } from '../engine/assets';
 import { defaultText, ensureFont } from '../engine/text';
 import { toast } from './uiStore';
+import { packMainTrack, insertMain, splitClip, maxDuration, type SourceInfo } from '../timeline/logic';
 
 export function trackForAsset(a: Asset): TrackKind {
   if (a.category === 'music') return 'music';
@@ -19,11 +20,12 @@ export function baseClip(track: TrackKind, start: number, duration: number, extr
   return { id: uid(), track, start, duration, inPoint: 0, speed: 1, volume: 1, fadeIn: 0, fadeOut: 0, ...extra };
 }
 
-/** Clips auf der Hauptspur lückenlos aneinanderreihen (magnetische Spur) */
-export function packMainTrack(d: ProjectData) {
-  const vids = d.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start);
-  let t = 0;
-  for (const c of vids) { c.start = t; t += c.duration; }
+export { packMainTrack };
+
+/** Quell-Infos eines Clips für die Timeline-Logik */
+export function sourceInfo(c: Clip): SourceInfo {
+  const a = getAsset(c.assetId);
+  return a ? { kind: a.kind, duration: a.duration } : { kind: 'none' };
 }
 
 export function addAsset(a: Asset, opts: { track?: TrackKind; at?: number } = {}) {
@@ -43,13 +45,7 @@ export function addAsset(a: Asset, opts: { track?: TrackKind; at?: number } = {}
   st.commit((d) => {
     if (track === 'video') {
       // Am Abspielkopf einfügen: hinter dem Clip unter dem Kopf, Rest nach hinten schieben
-      const vids = d.clips.filter((c) => c.track === 'video').sort((x, y) => x.start - y.start);
-      const under = vids.find((c) => t >= c.start && t < c.start + c.duration);
-      const insertAt = under ? under.start + under.duration : vids.length ? vids[vids.length - 1].start + vids[vids.length - 1].duration : 0;
-      for (const c of vids) if (c.start >= insertAt - 0.001) c.start += clip.duration;
-      clip.start = insertAt;
-      d.clips.push(clip);
-      packMainTrack(d);
+      insertMain(d, clip, t);
     } else {
       d.clips.push(clip);
     }
@@ -96,9 +92,7 @@ export function setTransition(id: string, tr: Transition | undefined) {
 
 /** Maximale Timeline-Dauer eines Clips ab inPoint (Quelllänge) */
 export function maxDurationFor(c: Clip): number {
-  const a = getAsset(c.assetId);
-  if (!a || a.kind === 'image' || !a.duration || c.track === 'text') return 3600;
-  return Math.max(0.1, (a.duration - c.inPoint) / c.speed);
+  return maxDuration(c, sourceInfo(c));
 }
 
 export function splitAtPlayhead() {
@@ -113,20 +107,8 @@ export function splitAtPlayhead() {
   let newId: string | null = null;
   st.commit((d) => {
     for (const tc of targets) {
-      const c = d.clips.find((x) => x.id === tc.id)!;
-      const leftDur = t - c.start;
-      const right: Clip = JSON.parse(JSON.stringify(c));
-      right.id = uid();
-      right.start = t;
-      right.duration = c.duration - leftDur;
-      right.inPoint = c.inPoint + leftDur * c.speed;
-      right.fadeIn = 0;
-      right.transitionIn = undefined;
-      if (right.text) right.text = { ...right.text };
-      c.duration = leftDur;
-      c.fadeOut = 0;
-      d.clips.push(right);
-      newId = right.id;
+      const right = splitClip(d, tc.id, t, uid());
+      if (right) newId = right.id;
     }
   });
   if (newId) st.select(newId);

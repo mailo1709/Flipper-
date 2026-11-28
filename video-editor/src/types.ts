@@ -80,7 +80,18 @@ export interface TextStyle {
   animOut: TextAnim;
   animDuration: number;
   kind: 'title' | 'subtitle';
+  /** Wort-für-Wort-Untertitel: Zeitstempel je Wort (Sekunden ab Clip-Start) */
+  words?: { w: string; s: number; e: number }[];
+  highlightColor?: string;
 }
+
+/** Transformation eines visuellen Clips (Mitte x/y normiert, Größe 1 = bildfüllend) */
+export interface Transform { x: number; y: number; scale: number; rotation: number; opacity: number }
+export interface Keyframe extends Transform { t: number /* Sekunden ab Clip-Start */; ease?: 'linear' | 'ease' }
+export interface ChromaKey { color: string; similarity: number; smoothness: number }
+export type MaskShape = 'none' | 'circle' | 'rect' | 'rounded' | 'heart' | 'star' | 'linear';
+export interface Mask { shape: MaskShape; x: number; y: number; w: number; h: number; feather: number; invert: boolean }
+export type SpeedCurve = 'none' | 'rampup' | 'rampdown' | 'bullet' | 'montage' | 'flash';
 
 export interface Clip {
   id: string;
@@ -105,6 +116,17 @@ export interface Clip {
   fit?: 'cover' | 'contain';
   opacity?: number;
   blend?: 'normal' | 'screen' | 'multiply' | 'add';
+  /** Visueller Effekt (siehe engine/effects.ts) */
+  effect?: string;
+  effectIntensity?: number;
+  transform?: Transform;
+  keyframes?: Keyframe[];
+  chroma?: ChromaKey;
+  mask?: Mask;
+  reverse?: boolean;
+  speedCurve?: SpeedCurve;
+  /** Stimm-Effekt für Voiceover/Audio */
+  voiceFx?: string;
   // Text
   text?: TextStyle;
 }

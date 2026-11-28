@@ -20,8 +20,8 @@ export default function ProjectsScreen() {
   };
 
   return (
-    <div className="flex-1 overflow-y-auto">
-      <div className="max-w-6xl mx-auto p-6 flex flex-col gap-6">
+    <div className="flex-1 overflow-y-auto" style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <div className="max-w-6xl mx-auto p-4 sm:p-6 flex flex-col gap-5">
         <header className="flex flex-wrap items-center gap-4 justify-between">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-400 to-fuchsia-500 grid place-items-center text-2xl font-black text-ink-950">S</div>

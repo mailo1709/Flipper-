@@ -1,29 +1,45 @@
 import { create } from 'zustand';
 
+export type PanelId =
+  | 'edit' | 'audio' | 'text' | 'effects' | 'transitions' | 'library'
+  | 'clip-basic' | 'clip-speed' | 'clip-volume' | 'clip-filter' | 'clip-effect' | 'clip-motion' | 'clip-transform'
+  | 'clip-transition' | 'clip-text' | 'clip-textstyle' | 'clip-anim' | 'clip-overlay' | 'clip-chroma' | 'clip-mask'
+  | 'clip-audio' | 'project' | 'templates';
+
 interface Toast { id: number; text: string; kind: 'info' | 'error' | 'ok' }
 interface UI {
   toasts: Toast[];
-  modal: null | 'export' | 'record' | 'library-manage';
+  modal: null | 'export' | 'record' | 'library-manage' | 'downloads' | 'settings';
+  /** Offenes Bottom-Sheet (Handy) bzw. Inhalt der Seitenleiste (Tablet) */
+  panel: PanelId | null;
   libraryTab: string;
-  side: 'library' | 'inspector';
-  setSide(s: 'library' | 'inspector'): void;
+  /** Clip, dessen Kontextmenü (Long-Press) offen ist */
+  menuClip: { id: string; x: number; y: number; at: number } | null;
+  fullscreen: boolean;
   toast(text: string, kind?: Toast['kind']): void;
   setModal(m: UI['modal']): void;
+  setPanel(p: PanelId | null): void;
   setLibraryTab(t: string): void;
+  setMenuClip(m: UI['menuClip']): void;
+  setFullscreen(f: boolean): void;
 }
 let n = 0;
 export const useUI = create<UI>((set) => ({
   toasts: [],
   modal: null,
-  libraryTab: 'music',
-  side: 'library',
-  setSide: (side) => set({ side }),
+  panel: null,
+  libraryTab: 'user',
+  menuClip: null,
+  fullscreen: false,
   toast: (text, kind = 'info') => {
     const id = ++n;
-    set((s) => ({ toasts: [...s.toasts, { id, text, kind }] }));
-    setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), kind === 'error' ? 6000 : 3000);
+    set((s) => ({ toasts: [...s.toasts.slice(-2), { id, text, kind }] }));
+    setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), kind === 'error' ? 6000 : 2500);
   },
   setModal: (modal) => set({ modal }),
-  setLibraryTab: (libraryTab) => set({ libraryTab, side: 'library' }),
+  setPanel: (panel) => set({ panel }),
+  setLibraryTab: (libraryTab) => set({ libraryTab }),
+  setMenuClip: (menuClip) => set({ menuClip }),
+  setFullscreen: (fullscreen) => set({ fullscreen }),
 }));
 export const toast = (t: string, k?: Toast['kind']) => useUI.getState().toast(t, k);
