@@ -73,14 +73,3 @@ Minigames lassen sich einfach als `games/<name>.js` mit
 ---
 
 Viel Spaß in der NOVA ARCADE. 🔵🔴🟡
-
----
-
-## 🎬 Neu im Repo: SeaCut – Offline-Video-Editor
-
-Im Ordner [`video-editor/`](video-editor/README.md) liegt **SeaCut**, ein Video-Editor im CapCut-Stil fürs iPad,
-der komplett offline läuft (PWA) – für TikTok-Storytelling mit Voiceover ohne Internet.
-Passend dazu lädt der [`downloader/`](downloader/README.md) vorab CC0-/Pixabay-Medien als ZIP-Pakete.
-
-- Anleitung, Vercel-Deployment und Offline-Checkliste: [`video-editor/README.md`](video-editor/README.md)
-- Medien vorbereiten: [`downloader/README.md`](downloader/README.md)
