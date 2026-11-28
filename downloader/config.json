@@ -1,0 +1,51 @@
+{
+  "outputDir": "./output",
+  "packSizeGB": 2,
+  "audioBitrateKbps": 160,
+  "audioFormat": "m4a",
+  "maxImageSize": 1920,
+  "concurrency": 3,
+
+  "music": {
+    "sources": ["freesound", "openverse"],
+    "minDuration": 30,
+    "maxDuration": 420,
+    "moods": {
+      "spannend": { "count": 85, "queries": ["suspense music", "tension music", "thriller soundtrack", "mystery music", "dramatic tension"] },
+      "traurig":  { "count": 85, "queries": ["sad piano", "melancholic music", "emotional piano", "sad strings", "nostalgic music"] },
+      "episch":   { "count": 85, "queries": ["epic orchestral", "cinematic music", "epic trailer", "heroic music", "epic drums"] },
+      "chill":    { "count": 85, "queries": ["lofi", "chill music", "ambient music", "relaxing music", "chillhop"] },
+      "horror":   { "count": 80, "queries": ["horror music", "creepy music", "dark ambient", "scary soundtrack", "horror drone"] },
+      "lustig":   { "count": 80, "queries": ["funny music", "comedy music", "happy ukulele", "quirky music", "cartoon music"] }
+    }
+  },
+
+  "sfx": {
+    "sources": ["freesound", "openverse"],
+    "maxDuration": 30,
+    "types": {
+      "whoosh":   { "count": 200, "queries": ["whoosh", "swoosh", "swish", "transition whoosh", "air whoosh"] },
+      "hit":      { "count": 200, "queries": ["impact", "cinematic hit", "boom", "punch", "thud"] },
+      "riser":    { "count": 150, "queries": ["riser", "uplifter", "build up", "tension riser", "reverse cymbal"] },
+      "ambience": { "count": 250, "queries": ["ocean waves", "ship ambience", "rain ambience", "night crickets", "wind", "crowd ambience", "city ambience", "forest ambience"] },
+      "ui":       { "count": 200, "queries": ["ui click", "pop", "notification", "button click", "ding", "typing"] }
+    }
+  },
+
+  "images": {
+    "sources": ["pixabay", "openverse"],
+    "count": 2000,
+    "orientation": "vertical",
+    "queries": [
+      "ocean", "cruise ship", "sunset sea", "night sky", "stars", "storm", "lighthouse", "beach",
+      "city night", "forest", "fog", "mountains", "desert", "space", "abstract background", "texture",
+      "old house", "dark corridor", "candle", "rain window", "road", "mystery", "ancient ruins", "island"
+    ]
+  },
+
+  "overlays": {
+    "sources": ["pixabay"],
+    "count": 60,
+    "queries": ["light leak", "film grain", "bokeh", "dust particles", "lens flare", "smoke", "rain overlay", "snow falling"]
+  }
+}
