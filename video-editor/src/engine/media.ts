@@ -45,6 +45,17 @@ export function imageReady(assetId: string): Promise<ImgSource | null> {
 }
 
 // ───── Videos ─────
+// iPadOS dekodiert Videobilder zuverlässiger, wenn die Elemente im DOM hängen (unsichtbar).
+let host: HTMLDivElement | null = null;
+function mediaHost() {
+  if (!host) {
+    host = document.createElement('div');
+    host.setAttribute('aria-hidden', 'true');
+    host.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:0.01;pointer-events:none;z-index:-1';
+    document.body.appendChild(host);
+  }
+  return host;
+}
 interface VidEntry { el: HTMLVideoElement; assetId: string; ready: Promise<void>; seekToken: number }
 const videos = new Map<string, VidEntry>();
 
@@ -61,6 +72,8 @@ export function getVideo(clip: Clip): VidEntry | undefined {
     el.setAttribute('webkit-playsinline', '');
     el.preload = 'auto';
     el.crossOrigin = 'anonymous';
+    el.style.cssText = 'width:2px;height:2px';
+    mediaHost().appendChild(el);
     const ready = fileUrl(a.path).then(
       (url) =>
         new Promise<void>((res) => {
@@ -82,6 +95,7 @@ export function disposeVideo(clipId: string) {
   e.el.pause();
   e.el.removeAttribute('src');
   e.el.load();
+  e.el.remove();
   videos.delete(clipId);
 }
 

@@ -116,6 +116,7 @@ export default function Timeline() {
       const c = clips.find((x) => x.id === id);
       if (!c) return;
       useProject.getState().select(id);
+      useUI.getState().setSide('inspector'); // im Hochformat: Bearbeiten-Ansicht zeigen
       const handle = target.dataset.handle;
       drag.current = { mode: handle === 'l' ? 'trimL' : handle === 'r' ? 'trimR' : 'move', id, x: e.clientX, y: e.clientY, orig: { ...c }, started: false };
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);

@@ -21,14 +21,13 @@ export default function Editor() {
   useShortcuts();
   const project = useProject((s) => s.project)!;
   const dirty = useProject((s) => s.dirty);
-  const selectedId = useProject((s) => s.selectedId);
   const modal = useUI((s) => s.modal);
   const setModal = useUI((s) => s.setModal);
   const wide = useWide();
-  const [side, setSide] = useState<'library' | 'inspector'>('library');
+  const side = useUI((s) => s.side);
+  const setSide = useUI((s) => s.setSide);
   const [tlH, setTlH] = useState(() => Math.round(window.innerHeight * 0.36));
 
-  useEffect(() => { if (selectedId && !wide) setSide('inspector'); }, [selectedId, wide]);
 
   const back = async () => {
     pause();
@@ -53,7 +52,7 @@ export default function Editor() {
         <input className="bg-transparent font-semibold text-sm px-2 py-1 rounded hover:bg-ink-800 focus:bg-ink-800 outline-none min-w-0 flex-1 max-w-xs" value={project.name} onChange={(e) => useProject.getState().rename(e.target.value)} />
         <span className="text-[11px] text-slate-500 w-20">{dirty ? 'speichert …' : '✓ gespeichert'}</span>
         <div className="flex-1" />
-        <div className="hidden md:block"><StorageBadge compact /></div>
+        <div className="hidden xl:block"><StorageBadge compact /></div>
         <button className="btn-primary !px-5" onClick={() => setModal('export')} data-testid="export">Exportieren</button>
       </header>
 

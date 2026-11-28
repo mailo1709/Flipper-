@@ -31,7 +31,9 @@ export function addAsset(a: Asset, opts: { track?: TrackKind; at?: number } = {}
   const st = useProject.getState();
   if (!st.project) return;
   const track = opts.track ?? trackForAsset(a);
-  const t = opts.at ?? st.time;
+  // Erste Musik startet am Anfang, alles andere am Abspielkopf
+  const firstMusic = track === 'music' && !st.project.data.clips.some((c) => c.track === 'music');
+  const t = opts.at ?? (firstMusic ? 0 : st.time);
   let duration = a.kind === 'image' ? 3 : Math.max(0.2, a.duration || 3);
   const clip = baseClip(track, t, duration, { assetId: a.id });
   if (a.kind !== 'audio') { clip.fit = 'cover'; clip.filter = 'none'; clip.kenBurns = a.kind === 'image' && track === 'video' ? 'zoomin' : 'none'; }

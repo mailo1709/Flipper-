@@ -79,7 +79,7 @@ export async function play(opts: { skipTrack?: Clip['track']; from?: number } = 
   if (ctx.state !== 'running') await ctx.resume().catch(() => {});
   const dur = projectDuration(st.project.data);
   let from = opts.from ?? st.time;
-  if (from >= dur - 0.05) from = 0;
+  if (from >= dur - 0.05 && !opts.skipTrack) from = 0; // bei Aufnahme auch am Ende weiter
   await loadAssets(st.project.data.clips.map((c) => c.assetId));
   const buffers = await loadBuffers(st.project.data);
   lastData = st.project.data;
