@@ -6,6 +6,7 @@ import StorageBadge from './StorageBadge';
 import LibraryManager from './LibraryManager';
 import { fmtTime } from './format';
 import { useUI } from '../store/uiStore';
+import { APP_VERSION, BUILD_DATE } from '../pwa';
 
 export default function ProjectsScreen() {
   const projects = useLive(() => db.projects.orderBy('updatedAt').reverse().toArray(), [], []);
@@ -64,6 +65,7 @@ export default function ProjectsScreen() {
             ))}
           </div>
         )}
+        <footer className="text-center text-[11px] text-slate-500 pt-4" data-testid="version">SeaCut v{APP_VERSION} · {BUILD_DATE} · offline, ohne Konto, ohne Tracking</footer>
       </div>
       {manage && <LibraryManager onClose={() => setManage(false)} />}
     </div>

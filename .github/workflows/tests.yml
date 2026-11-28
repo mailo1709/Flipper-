@@ -1,0 +1,29 @@
+name: Tests
+
+on:
+  push:
+    branches-ignore: ["main", "claude/moderne-flipper-app-7zv3hi"]
+  pull_request:
+
+jobs:
+  seacut:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: video-editor/package-lock.json
+      - name: Typecheck, Unit-Tests, Build
+        working-directory: video-editor
+        run: |
+          npm ci
+          npx vitest run
+          npm run build
+      - name: Downloader-Test (gegen lokalen API-Mock)
+        working-directory: downloader
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip > /dev/null
+          npm ci
+          npm test
