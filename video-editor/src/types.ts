@@ -1,0 +1,144 @@
+// ───────────── Mediathek ─────────────
+export type AssetKind = 'audio' | 'image' | 'video';
+export type AssetCategory = 'music' | 'sfx' | 'image' | 'overlay' | 'voice' | 'user';
+
+export const MUSIC_MOODS = ['spannend', 'traurig', 'episch', 'chill', 'horror', 'lustig'] as const;
+export const SFX_TYPES = ['whoosh', 'hit', 'riser', 'ambience', 'ui'] as const;
+
+export interface Asset {
+  id: string;
+  kind: AssetKind;
+  category: AssetCategory;
+  /** Unterkategorie: Stimmung (Musik) bzw. Typ (Soundeffekt) */
+  sub?: string;
+  title: string;
+  tags: string[];
+  /** Kleingeschriebener Suchtext (Titel + Tags), für schnelle Suche */
+  search: string;
+  duration?: number;
+  width?: number;
+  height?: number;
+  /** Pfad im OPFS (oder Schlüssel im IndexedDB-Fallback) */
+  path: string;
+  thumbPath?: string;
+  peaks?: number[];
+  source?: string;
+  sourceUrl?: string;
+  author?: string;
+  license?: string;
+  licenseUrl?: string;
+  favorite: 0 | 1;
+  pack?: string;
+  size?: number;
+  createdAt: number;
+}
+
+// ───────────── Projekt / Timeline ─────────────
+export type TrackKind = 'video' | 'overlay' | 'text' | 'voice' | 'music' | 'sfx';
+
+export const TRACKS: { kind: TrackKind; label: string; color: string; audio: boolean }[] = [
+  { kind: 'text', label: 'Text', color: '#a78bfa', audio: false },
+  { kind: 'overlay', label: 'Overlay', color: '#f472b6', audio: false },
+  { kind: 'video', label: 'Video/Bild', color: '#22d3ee', audio: false },
+  { kind: 'voice', label: 'Voiceover', color: '#f59e0b', audio: true },
+  { kind: 'music', label: 'Musik', color: '#34d399', audio: true },
+  { kind: 'sfx', label: 'Sounds', color: '#60a5fa', audio: true },
+];
+
+export type TransitionType =
+  | 'crossfade' | 'fadeblack' | 'flashwhite'
+  | 'wipeleft' | 'wiperight' | 'wipeup' | 'wipedown'
+  | 'slideleft' | 'slideright' | 'slideup' | 'slidedown'
+  | 'zoomin' | 'zoomout' | 'glitch' | 'blur' | 'circle' | 'pixelate' | 'spin';
+
+export interface Transition { type: TransitionType; duration: number }
+
+export type KenBurnsPreset = 'none' | 'zoomin' | 'zoomout' | 'panleft' | 'panright' | 'panup' | 'pandown' | 'zoominleft' | 'zoominright';
+
+export type TextAnim = 'none' | 'fade' | 'pop' | 'slideup' | 'slidedown' | 'typewriter' | 'zoom' | 'blur';
+
+export interface TextStyle {
+  content: string;
+  font: string;
+  size: number; // px bei 1080 Breite
+  color: string;
+  bold: boolean;
+  italic: boolean;
+  align: 'left' | 'center' | 'right';
+  x: number; // 0..1 (Mitte des Texts)
+  y: number; // 0..1
+  maxWidth: number; // 0..1 der Breite
+  outlineColor: string;
+  outlineWidth: number;
+  shadowColor: string;
+  shadowBlur: number;
+  shadowOffset: number;
+  box: boolean;
+  boxColor: string;
+  uppercase: boolean;
+  animIn: TextAnim;
+  animOut: TextAnim;
+  animDuration: number;
+  kind: 'title' | 'subtitle';
+}
+
+export interface Clip {
+  id: string;
+  track: TrackKind;
+  /** Startzeit auf der Timeline (s) */
+  start: number;
+  /** Dauer auf der Timeline (s) */
+  duration: number;
+  assetId?: string;
+  /** Startpunkt in der Quelle (s) */
+  inPoint: number;
+  speed: number;
+  volume: number; // 0..2
+  fadeIn: number;
+  fadeOut: number;
+  // visuell
+  transitionIn?: Transition;
+  filter?: string;
+  filterIntensity?: number;
+  kenBurns?: KenBurnsPreset;
+  shake?: number; // 0..1
+  fit?: 'cover' | 'contain';
+  opacity?: number;
+  blend?: 'normal' | 'screen' | 'multiply' | 'add';
+  // Text
+  text?: TextStyle;
+}
+
+export interface ProjectData {
+  width: number;
+  height: number;
+  fps: number;
+  clips: Clip[];
+  ducking: { enabled: boolean; level: number; attack: number; release: number };
+  masterVolume: number;
+  background: string;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+  data: ProjectData;
+  thumb?: string; // data-URL
+}
+
+export function emptyProjectData(): ProjectData {
+  return {
+    width: 1080,
+    height: 1920,
+    fps: 30,
+    clips: [],
+    ducking: { enabled: true, level: 0.25, attack: 0.25, release: 0.5 },
+    masterVolume: 1,
+    background: '#000000',
+  };
+}
+
+export const uid = () =>
+  (crypto as any).randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
