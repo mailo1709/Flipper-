@@ -6,10 +6,13 @@ import { useUI } from '../store/uiStore';
 import { updateText } from '../store/actions';
 import { previewDragHandler } from './previewDrag';
 
-const PREVIEW_W = 720;
-const PREVIEW_H = 1280;
+/** Vorschau-Auflösung: kurze Seite 720 px, lange Seite passend zum Projektformat */
+export function previewDims(w: number, h: number) {
+  const k = 720 / Math.min(w, h);
+  return { W: Math.round((w * k) / 2) * 2, H: Math.round((h * k) / 2) * 2 };
+}
 
-/** 9:16-Vorschau. Tippen = Play/Pause; ausgewählten Text/Clip direkt verschieben. */
+/** Vorschau im Projektformat. Tippen = Play/Pause; ausgewählten Text/Clip direkt verschieben. */
 export default function Preview() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -17,31 +20,45 @@ export default function Preview() {
   const [err, setErr] = useState<string | null>(null);
   const fullscreen = useUI((s) => s.fullscreen);
   const sel = useProject((s) => s.project?.data.clips.find((c) => c.id === s.selectedId));
+  const pw = useProject((s) => s.project?.data.width ?? 1080);
+  const ph = useProject((s) => s.project?.data.height ?? 1920);
+  const rendRef = useRef<Renderer | null>(null);
 
   useEffect(() => {
     if (!canvasRef.current) return;
     let r: Renderer | null = null;
     try {
-      r = new Renderer(canvasRef.current, PREVIEW_W, PREVIEW_H);
+      const { W, H } = previewDims(pw, ph);
+      r = new Renderer(canvasRef.current, W, H);
+      rendRef.current = r;
       attachRenderer(r);
     } catch (e: any) {
       setErr(e.message);
     }
-    return () => { attachRenderer(null); r?.destroy(); };
+    return () => { attachRenderer(null); r?.destroy(); rendRef.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Format geändert → Renderer-Größe anpassen
+  useEffect(() => {
+    const { W, H } = previewDims(pw, ph);
+    rendRef.current?.resize(W, H);
+    requestStill();
+  }, [pw, ph]);
 
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
       const W = el.clientWidth - 8, H = el.clientHeight - 8;
-      const h = Math.max(100, Math.min(H, (W * 16) / 9));
-      setSize({ w: Math.floor((h * 9) / 16), h: Math.floor(h) });
+      const ar = pw / ph;
+      const h = Math.max(60, Math.min(H, W / ar));
+      setSize({ w: Math.floor(h * ar), h: Math.floor(h) });
       requestStill();
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [fullscreen]);
+  }, [fullscreen, pw, ph]);
 
   // Ziehen: Text-Position bzw. (ab Etappe 4) Clip-Transformation
   const drag = useRef<{ x: number; y: number; moved: boolean; apply?: (dx: number, dy: number) => void } | null>(null);

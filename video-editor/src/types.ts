@@ -136,6 +136,15 @@ export interface Clip {
   speedCurve?: SpeedCurve;
   /** Automatisch erzeugter Untertitel (wird beim erneuten Erkennen ersetzt) */
   autoSub?: boolean;
+  /** Spiegeln */
+  flipX?: boolean;
+  flipY?: boolean;
+  /** Zuschneiden: Anteile (0..1), die links/oben/rechts/unten abgeschnitten werden */
+  crop?: { l: number; t: number; r: number; b: number };
+  /** Standbild: zeigt durchgehend das Bild bei inPoint (ohne Ton) */
+  freeze?: boolean;
+  /** Gruppe: Clips mit gleicher Gruppen-ID bewegen sich gemeinsam */
+  group?: string;
   /** Stimm-Effekt für Voiceover/Audio */
   voiceFx?: string;
   // Text

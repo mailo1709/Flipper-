@@ -95,7 +95,7 @@ export function activeWord(s: TextStyle, local: number): number {
 }
 
 export function drawText(ctx: CanvasRenderingContext2D, s: TextStyle, W: number, H: number, charsFrac = 1, active = -1): { cx: number; cy: number } {
-  const k = W / 1080;
+  const k = Math.min(W, H) / 1080;
   const size = s.size * k;
   ctx.save();
   ctx.font = `${s.italic ? 'italic ' : ''}${s.bold ? 'bold ' : ''}${size}px "${s.font}", sans-serif`;

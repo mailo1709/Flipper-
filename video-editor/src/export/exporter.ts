@@ -11,9 +11,9 @@ import { muxWithAudio, encodeWithFFmpeg } from './ffmpegFallback';
 
 export interface ExportOptions {
   bitrate: number; // bit/s
-  /** 1080 oder 720 (Breite bei 9:16) */
-  width?: number;
-  fps?: 30 | 60;
+  /** Auflösung der kurzen Seite (720, 1080, 1440, 2160 …) */
+  short?: number;
+  fps?: number;
   onProgress: (p: number, label: string) => void;
   signal: AbortSignal;
   forceFFmpeg?: boolean;
@@ -21,8 +21,8 @@ export interface ExportOptions {
 
 export interface ExportResult { blob: Blob; method: string; seconds: number; thumb?: string }
 
-// 1080p60 braucht Level 4.2 (0x2a); 720p reicht Level 3.1/4.0
-const H264_CANDIDATES = ['avc1.640028', 'avc1.64002a', 'avc1.4d0028', 'avc1.4d002a', 'avc1.640032', 'avc1.42e028', 'avc1.42002a'];
+// 1080p60 braucht Level 4.2 (0x2a); 1440p Level 5.0 (0x32); 4K Level 5.1/5.2 (0x33/0x34)
+const H264_CANDIDATES = ['avc1.640028', 'avc1.64002a', 'avc1.4d0028', 'avc1.4d002a', 'avc1.640032', 'avc1.640033', 'avc1.640034', 'avc1.42e028', 'avc1.42002a'];
 
 async function pickVideoConfig(w: number, h: number, fps: number, bitrate: number): Promise<VideoEncoderConfig | null> {
   if (typeof (window as any).VideoEncoder === 'undefined') return null;
@@ -55,13 +55,18 @@ export async function detectCapabilities() {
   return { video: !!v, videoCodec: v?.codec, audio: !!a };
 }
 
+/** Exportgröße: kurze Seite = short, lange Seite passend (gerade Zahlen für H.264) */
+export function exportDims(w: number, h: number, short: number) {
+  const k = short / Math.min(w, h);
+  return { W: Math.round((w * k) / 2) * 2, H: Math.round((h * k) / 2) * 2 };
+}
+
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 export async function exportProject(project: Project, opts: ExportOptions): Promise<ExportResult> {
   const t0 = performance.now();
   const d = project.data;
-  const W = opts.width ?? d.width;
-  const H = Math.round((W * d.height) / d.width / 2) * 2;
+  const { W, H } = exportDims(d.width, d.height, opts.short ?? Math.min(d.width, d.height));
   const fps = opts.fps ?? d.fps;
   const duration = projectDuration(d);
   if (duration <= 0) throw new Error('Das Projekt ist leer.');
@@ -86,8 +91,9 @@ export async function exportProject(project: Project, opts: ExportOptions): Prom
     renderer.render(d, t);
     if (i === thumbFrame) {
       const tc = document.createElement('canvas');
-      tc.width = 180; tc.height = 320;
-      tc.getContext('2d')!.drawImage(canvas, 0, 0, 180, 320);
+      const k = 320 / Math.max(W, H);
+      tc.width = Math.round(W * k); tc.height = Math.round(H * k);
+      tc.getContext('2d')!.drawImage(canvas, 0, 0, tc.width, tc.height);
       thumb = tc.toDataURL('image/jpeg', 0.7);
     }
   };

@@ -6,16 +6,7 @@ import { fmtTime } from '../format';
 import { toast } from '../../store/uiStore';
 import Modal from '../Modal';
 import type { Project, ProjectVersion } from '../../types';
-
-export async function shareOrDownload(file: File) {
-  const nav = navigator as any;
-  if (nav.canShare?.({ files: [file] })) {
-    try { await nav.share({ files: [file], title: file.name }); return; } catch (e: any) { if (e?.name === 'AbortError') return; }
-  }
-  const url = URL.createObjectURL(file);
-  const a = document.createElement('a'); a.href = url; a.download = file.name; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
+import { shareOrDownload } from '../../ui/share';
 
 function Versions({ p, onClose }: { p: Project; onClose: () => void }) {
   const [list, setList] = useState<ProjectVersion[] | null>(null);

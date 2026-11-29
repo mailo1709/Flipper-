@@ -70,7 +70,8 @@ export function curveProgress(id: SpeedCurve | undefined, u: number, steps = 64)
 }
 
 /** Quellzeit für Timeline-Zeit t: berücksichtigt Tempo, Kurve und Rückwärts */
-export function sourceTime(c: Pick<Clip, 'start' | 'duration' | 'inPoint' | 'speed' | 'speedCurve' | 'reverse'>, t: number): number {
+export function sourceTime(c: Pick<Clip, 'start' | 'duration' | 'inPoint' | 'speed' | 'speedCurve' | 'reverse' | 'freeze'>, t: number): number {
+  if (c.freeze) return c.inPoint;
   const srcLen = c.duration * c.speed;
   const u = Math.max(0, Math.min(1, (t - c.start) / c.duration));
   let f = curveProgress(c.speedCurve, u);

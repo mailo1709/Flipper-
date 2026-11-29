@@ -158,7 +158,7 @@ export class Renderer {
     tex: WebGLTexture, tw: number, th: number,
     o: {
       fit: 'cover' | 'contain' | 'full'; zoom: number; ox: number; oy: number; pivot?: [number, number]; opacity: number; filter?: FilterParams; seed?: number;
-      scale?: number; rot?: number; recenter?: boolean; chroma?: ChromaKey; mask?: Mask; effect?: number; fx?: number; time?: number;
+      scale?: number; rot?: number; recenter?: boolean; flipX?: boolean; flipY?: boolean; crop?: { l: number; t: number; r: number; b: number }; chroma?: ChromaKey; mask?: Mask; effect?: number; fx?: number; time?: number;
     },
   ) {
     const gl = this.gl;
@@ -167,7 +167,11 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.uniform1i(L.u.uTex, 0);
-    const ra = tw / th;
+    const cr = o.crop ?? { l: 0, t: 0, r: 0, b: 0 };
+    const cw = Math.max(0.02, 1 - cr.l - cr.r), ch = Math.max(0.02, 1 - cr.t - cr.b);
+    gl.uniform4f(L.u.uCrop, cr.l, cr.t, cr.l + cw, cr.t + ch);
+    gl.uniform2f(L.u.uFlip, o.flipX ? 1 : 0, o.flipY ? 1 : 0);
+    const ra = (tw * cw) / (th * ch);
     const ro = this.W / this.H;
     let fx = 1, fy = 1;
     if (o.fit === 'cover') { if (ra > ro) fx = ro / ra; else fy = ra / ro; }
@@ -222,6 +226,7 @@ export class Renderer {
       ox: kb.ox + sh.ox,
       oy: kb.oy + sh.oy,
       pivot: [tr.x, tr.y], scale: tr.scale, rot: (tr.rotation * Math.PI) / 180, recenter: true,
+      flipX: c.flipX, flipY: c.flipY, crop: c.crop,
       opacity: visualFade(r) * tr.opacity * opacityMul,
       filter: c.filter && c.filter !== 'none' ? filterParams(c.filter, c.filterIntensity ?? 1) : undefined,
       seed: Math.floor(t * 24) * 0.37,
@@ -286,8 +291,8 @@ export class Renderer {
       const v = getVideo(r.clip);
       if (!v) continue;
       const el = v.el;
-      if (mode === 'play' && r.clip.reverse) {
-        // Rückwärts: Video-Elemente können nicht rückwärts spielen → Bild für Bild suchen
+      if (mode === 'play' && (r.clip.reverse || r.clip.freeze)) {
+        // Rückwärts/Standbild: Video-Elemente können nicht rückwärts spielen → Bild für Bild suchen
         if (!el.paused) el.pause();
         if (Math.abs(el.currentTime - r.srcTime) > 1 / 30 && !el.seeking) el.currentTime = r.srcTime;
       } else if (mode === 'play') {

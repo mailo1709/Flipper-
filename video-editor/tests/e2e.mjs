@@ -313,6 +313,53 @@ try {
   const txtAfter = await page.locator('[data-testid=clip-text]').count();
   txtAfter >= txtBefore + 5 ? ok(`Vorlage „Mystery“ eingefügt (+${txtAfter - txtBefore} Texte)`) : fail(`Vorlage: ${txtBefore} → ${txtAfter}`);
   await closePanel();
+  step('Editor: Zuschneiden, Spiegeln, Drehen, Standbild, Kopieren/Einfügen, Gruppe, Format');
+  // Gespeicherten Projektstand direkt aus IndexedDB lesen (Autosave nach 0,8 s)
+  const saved = async () => { await sleep(1300); return page.evaluate(() => new Promise((res) => { const r = indexedDB.open('seacut'); r.onsuccess = () => { const q = r.result.transaction('projects').objectStore('projects').getAll(); q.onsuccess = () => res(q.result.sort((a, b) => b.updatedAt - a.updatedAt)[0].data); }; })); };
+  await selectClip(vclips.nth(1));
+  await tool('clip-crop');
+  await page.click('[data-testid=flip-x]'); await page.click('[data-testid=rotate90]'); await page.click('[data-testid=crop-1\\:1]');
+  await closePanel();
+  let pd = await saved();
+  const cropped = pd.clips.find((c) => c.flipX);
+  cropped && cropped.crop && cropped.transform?.rotation === 90 ? ok(`Spiegeln, 90° drehen, Zuschnitt 1:1 (l=${cropped.crop.l.toFixed(2)}, t=${cropped.crop.t.toFixed(2)})`) : fail('Zuschneiden/Spiegeln: ' + JSON.stringify(cropped && { crop: cropped.crop, tr: cropped.transform }));
+  // Standbild auf dem WebM-Clip
+  await selectClip(webm);
+  const mainBefore = pd.clips.filter((c) => c.track === 'video').length;
+  await tool('freeze');
+  pd = await saved();
+  const fr = pd.clips.find((c) => c.freeze);
+  fr && fr.duration === 3 && pd.clips.filter((c) => c.track === 'video').length >= mainBefore + 1 ? ok('Standbild (3 s) eingefügt') : fail('Standbild fehlt');
+  // Kopieren + Einfügen
+  await selectClip(page.locator('[data-testid=clip-overlay]').first());
+  await tool('copy');
+  const ovBefore = await page.locator('[data-testid=clip-overlay]').count();
+  await openPanel('edit'); await page.click('[data-testid=tile-paste]');
+  await page.waitForFunction((n) => document.querySelectorAll('[data-testid=clip-overlay]').length === n + 1, ovBefore);
+  ok('Kopieren + Einfügen');
+  await closePanel();
+  // Gruppe: eingefügtes Overlay mit überlappenden Clips verbinden
+  await page.locator('[data-testid=tool-group]').click();
+  pd = await saved();
+  const grp = pd.clips.filter((c) => c.group);
+  grp.length >= 2 && new Set(grp.map((c) => c.group)).size === 1 ? ok(`Gruppe aus ${grp.length} Clips`) : fail('Gruppieren: ' + grp.length);
+  await page.locator('[data-testid=tool-layer-front]').click();
+  // Format 16:9 → Vorschau im Querformat, dann zurück
+  await openPanel('edit'); await page.click('[data-testid=tile-project]');
+  await page.click('[data-testid=aspect-16\\:9]');
+  await sleep(400);
+  const box = await page.locator('[data-testid=preview-canvas]').boundingBox();
+  const cdim = await page.locator('[data-testid=preview-canvas]').evaluate((c) => [c.width, c.height]);
+  box.width > box.height && cdim[0] === 1280 && cdim[1] === 720 ? ok(`Format 16:9: Vorschau ${Math.round(box.width)}×${Math.round(box.height)}, Renderer ${cdim.join('×')}`) : fail(`16:9-Vorschau ${box.width}×${box.height}, ${cdim}`);
+  const [frameDl] = await Promise.all([page.waitForEvent('download'), (async () => { await closePanel(); await openPanel('edit'); await page.click('[data-testid=tile-frame]'); })()]);
+  await frameDl.saveAs(out + `${DEVICE}-frame.png`);
+  const dims = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', out + `${DEVICE}-frame.png`]).toString().trim();
+  dims === '1920,1080' ? ok('Einzelbild als PNG 1920×1080 gespeichert') : fail('Einzelbild ' + dims);
+  await page.screenshot({ path: out + `${DEVICE}-landscape.png` });
+  await closePanel(); await openPanel('edit'); await page.click('[data-testid=tile-project]');
+  await page.click('[data-testid=aspect-9\\:16]');
+  await closePanel();
+
   for (const t of [0.5, 2.0, 4.6, 7.5]) {
     await page.evaluate(() => 0);
     await page.keyboard.press('Home');

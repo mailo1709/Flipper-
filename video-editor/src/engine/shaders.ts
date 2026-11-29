@@ -26,6 +26,8 @@ uniform bool uRecenter;
 uniform float uZoom;
 uniform vec2 uOffset;
 uniform float uOpacity;
+uniform vec2 uFlip;
+uniform vec4 uCrop;
 // Filter
 uniform bool uFilter;
 uniform float uExposure, uContrast, uSaturation, uTemperature, uFade, uVignette, uGrain, uMono;
@@ -54,7 +56,8 @@ vec4 S(vec2 box) {
   vec2 kb = 0.5 + (box - 0.5) / uZoom - uOffset;
   vec2 uv = 0.5 + (kb - 0.5) * uFit;
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0);
-  return texture(uTex, uv);
+  uv = mix(uv, 1.0 - uv, uFlip);
+  return texture(uTex, mix(uCrop.xy, uCrop.zw, uv));
 }
 
 vec2 rot(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }

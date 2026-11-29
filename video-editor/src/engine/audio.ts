@@ -21,7 +21,7 @@ function reverseBuffer(ctx: BaseAudioContext, b: AudioBuffer): AudioBuffer {
 
 export function isAudible(c: Clip): boolean {
   if (c.track === 'voice' || c.track === 'music' || c.track === 'sfx') return true;
-  if (c.track === 'video' || c.track === 'overlay') return getAsset(c.assetId)?.kind === 'video' && c.volume > 0;
+  if (c.track === 'video' || c.track === 'overlay') return getAsset(c.assetId)?.kind === 'video' && c.volume > 0 && !c.freeze;
   return false;
 }
 

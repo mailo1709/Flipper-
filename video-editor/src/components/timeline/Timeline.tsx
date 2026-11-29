@@ -19,7 +19,7 @@ const LONG_PRESS_MS = 380;
 
 type Mode = 'pending' | 'move' | 'trimL' | 'trimR' | 'scrub';
 interface Gesture {
-  mode: Mode; id?: string; pointerId: number; x0: number; y0: number; grab: number; orig?: Clip;
+  mode: Mode; id?: string; pointerId: number; x0: number; y0: number; grab: number; orig?: Clip; group?: Record<string, number>;
   moved: boolean; timer?: number; snapped: boolean; mouse: boolean;
 }
 
@@ -161,7 +161,7 @@ export default function Timeline() {
     const c = clips.find((x) => x.id === id);
     if (!c) return;
     const handle = target.dataset.handle;
-    const cur: Gesture = { mode: 'pending', id, pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, grab: timeAt(e.clientX) - c.start, orig: { ...c }, moved: false, snapped: false, mouse };
+    const cur: Gesture = { mode: 'pending', id, pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, grab: timeAt(e.clientX) - c.start, orig: { ...c }, group: L.groupStarts(useProject.getState().project!.data, c), moved: false, snapped: false, mouse };
     g.current = cur;
     if (handle && id === selectedId) {
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -202,6 +202,7 @@ export default function Timeline() {
       if (cur.mode === 'move') {
         const row = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest('[data-row]') as HTMLElement | null;
         snapped = L.moveClip(d, o.id, o, timeAt(e.clientX) - cur.grab - o.start, { ...opts, track: row?.dataset.row as TrackKind | undefined });
+        if (cur.group) L.moveGroup(d, o.id, o.start, cur.group);
       } else if (cur.mode === 'trimL') {
         snapped = L.trimLeft(d, o.id, o, timeAt(e.clientX) - o.start, opts);
       } else if (cur.mode === 'trimR') {

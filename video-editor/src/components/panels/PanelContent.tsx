@@ -1,7 +1,9 @@
+import { pasteAtPlayhead, exportFrame } from '../../store/editActions';
+import { shareOrDownload } from '../../ui/share';
 // Inhalt von Bottom-Sheet (Handy) bzw. Seitenleiste (Tablet)
 import type { ReactNode } from 'react';
 import type { PanelId } from '../../store/uiStore';
-import { useUI } from '../../store/uiStore';
+import { useUI, toast } from '../../store/uiStore';
 import { useProject } from '../../store/projectStore';
 import LibraryPanel, { TextTab, TransitionsTab } from '../LibraryPanel';
 import ProjectSettings from '../inspector/ProjectSettings';
@@ -35,11 +37,13 @@ function EditPanel() {
     <div className="p-3 grid grid-cols-3 sm:grid-cols-4 gap-2 overflow-y-auto h-full content-start">
       <Tile icon="✂︎" label="Teilen" onClick={splitAtPlayhead} />
       <Tile icon="🎙️" label="Voiceover" onClick={() => ui.setModal('record')} />
-      <Tile icon="⚙️" label="Projekt" onClick={() => ui.setPanel('project')} />
+      <Tile icon="⚙️" label="Projekt" onClick={() => ui.setPanel('project')} testid="tile-project" />
       <Tile icon="📱" label="Medien" onClick={() => ui.setPanel('library')} />
       <Tile icon="T" label="Text" onClick={() => ui.setPanel('text')} />
       <Tile icon="📤" label="Exportieren" onClick={() => ui.setModal('export')} />
       <Tile icon="📝" label="Vorlage" onClick={() => ui.setPanel('templates')} testid="tile-templates" />
+      <Tile icon="📋" label="Einfügen" onClick={pasteAtPlayhead} testid="tile-paste" />
+      <Tile icon="🖼" label="Bild speichern" onClick={async () => { try { toast('Bild wird erstellt …'); await shareOrDownload(await exportFrame()); } catch (e: any) { toast(String(e?.message || e), 'error'); } }} testid="tile-frame" />
     </div>
   );
 }
