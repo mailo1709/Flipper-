@@ -2,7 +2,7 @@ import type { TextStyle } from '../../types';
 import { updateText } from '../../store/actions';
 import { useProject } from '../../store/projectStore';
 import { useAllFonts } from '../../library/fonts';
-import { TEXT_ANIMS } from '../../engine/effects';
+import { TEXT_ANIMS, TEXT_LOOPS } from '../../engine/effects';
 import { Row, Slider, Seg, pct } from './controls';
 
 const mk = (id: string) => (p: Partial<TextStyle>, live = false) => updateText(id, p, live);
@@ -60,9 +60,13 @@ export function TextAnimSection({ id, t }: { id: string; t: TextStyle }) {
   const set = mk(id);
   return (
     <>
-      <Row label="Einblenden"><Seg value={t.animIn} options={TEXT_ANIMS} onChange={(v) => set({ animIn: v })} /></Row>
-      <Row label="Ausblenden"><Seg value={t.animOut} options={TEXT_ANIMS.filter((x) => x.id !== 'typewriter')} onChange={(v) => set({ animOut: v })} /></Row>
-      <Row label="Dauer"><Slider value={t.animDuration} min={0.1} max={2} step={0.05} onChange={(v, l) => set({ animDuration: v }, l)} fmt={(v) => v.toFixed(2) + 's'} /></Row>
+      <Row label="Einblenden"><Seg value={t.animIn} options={TEXT_ANIMS} onChange={(v) => set({ animIn: v })} testid="anim-in" /></Row>
+      <Row label="Ausblenden"><Seg value={t.animOut} options={TEXT_ANIMS.filter((x) => x.id !== 'typewriter' && x.id !== 'words')} onChange={(v) => set({ animOut: v })} testid="anim-out" /></Row>
+      <Row label="Dauer Ein/Aus"><Slider value={t.animDuration} min={0.1} max={2} step={0.05} onChange={(v, l) => set({ animDuration: v }, l)} fmt={(v) => v.toFixed(2) + 's'} /></Row>
+      <Row label="Dauer-Animation (die ganze Zeit)"><Seg value={t.loop ?? 'none'} options={TEXT_LOOPS} onChange={(v) => set({ loop: v })} testid="loop" /></Row>
+      {t.loop && t.loop !== 'none' && (
+        <Row label={t.loop === 'marquee' ? 'Lauftext-Tempo' : 'Tempo'}><Slider value={t.loopSpeed ?? 1} min={0.2} max={4} step={0.05} onChange={(v, l) => set({ loopSpeed: v }, l)} fmt={(v) => v.toFixed(2) + '×'} testid="loop-speed" /></Row>
+      )}
     </>
   );
 }

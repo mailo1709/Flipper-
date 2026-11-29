@@ -1,3 +1,4 @@
+import { marqueeOffset } from './effects';
 import type { TextStyle } from '../types';
 
 export const FONTS: { family: string; label: string; weight?: number }[] = [
@@ -94,14 +95,28 @@ export function activeWord(s: TextStyle, local: number): number {
   return -1;
 }
 
-export function drawText(ctx: CanvasRenderingContext2D, s: TextStyle, W: number, H: number, charsFrac = 1, active = -1): { cx: number; cy: number } {
+export function drawText(ctx: CanvasRenderingContext2D, s: TextStyle, W: number, H: number, charsFrac = 1, active = -1, opts: { words?: number; marquee?: { local: number; speed: number } } = {}): { cx: number; cy: number } {
+  if (opts.marquee) s = { ...s, align: 'center' };
   const k = Math.min(W, H) / 1080;
   const size = s.size * k;
   ctx.save();
   ctx.font = `${s.italic ? 'italic ' : ''}${s.bold ? 'bold ' : ''}${size}px "${s.font}", sans-serif`;
   ctx.textBaseline = 'middle';
   let content = s.uppercase ? s.content.toUpperCase() : s.content;
-  const lines = wrap(ctx, content, s.maxWidth * W);
+  // Lauftext: eine Zeile, die durchs Bild läuft
+  const lines = opts.marquee ? [content.replace(/\s*\n\s*/g, '   ')] : wrap(ctx, content, s.maxWidth * W);
+  if (opts.words !== undefined && opts.words < 1) {
+    // Wort für Wort: nur die ersten n Wörter zeigen
+    const total = lines.join(' ').split(/\s+/).filter(Boolean).length;
+    let n = Math.ceil(total * Math.max(0, opts.words));
+    for (let i = 0; i < lines.length; i++) {
+      const ws = lines[i].split(' ').filter(Boolean);
+      if (n >= ws.length) { n -= ws.length; continue; }
+      lines[i] = ws.slice(0, n).join(' ');
+      lines.length = i + 1;
+      break;
+    }
+  }
   if (charsFrac < 1) {
     let n = Math.floor(content.replace(/\s+/g, ' ').length * charsFrac);
     for (let i = 0; i < lines.length; i++) {
@@ -116,7 +131,11 @@ export function drawText(ctx: CanvasRenderingContext2D, s: TextStyle, W: number,
   { let n = 0; for (const ln of lines) { lineStart.push(n); n += ln.split(' ').filter(Boolean).length; } }
   const lh = size * 1.18;
   const blockH = lh * lines.length;
-  const cx = s.x * W;
+  let cx = s.x * W;
+  if (opts.marquee) {
+    const tw = ctx.measureText(lines[0] || '').width / W;
+    cx = (0.5 + marqueeOffset(opts.marquee.local, opts.marquee.speed, tw)) * W;
+  }
   const cy = s.y * H;
   const top = cy - blockH / 2 + lh / 2;
   ctx.textAlign = s.align;

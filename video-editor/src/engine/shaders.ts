@@ -27,6 +27,9 @@ uniform float uZoom;
 uniform vec2 uOffset;
 uniform float uOpacity;
 uniform vec2 uFlip;
+uniform highp sampler3D uLut;
+uniform float uLutMix;
+uniform float uLutSize;
 uniform vec4 uCrop;
 // Filter
 uniform bool uFilter;
@@ -178,6 +181,10 @@ void main() {
     col = mix(vec3(uFade), vec3(1.0 - uFade * 0.3), col);
     col *= 1.0 - uVignette * smoothstep(0.3, 0.85, distance(q, vec2(0.5)));
     col += (hash(q * 1000.0) - 0.5) * uGrain;
+  }
+  if (uLutMix > 0.0) {
+    vec3 lc = clamp(col, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize;
+    col = mix(col, texture(uLut, lc).rgb, uLutMix);
   }
   if (uEffect > 0) col = fxColor(col, b);
   a *= ma * uOpacity;

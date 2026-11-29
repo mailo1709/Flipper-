@@ -114,6 +114,10 @@ try {
   await page.waitForTimeout(300);
   const galleryPx = await page.evaluate(() => { const c = document.querySelector('[data-testid=gallery-canvas]'); const t = document.createElement('canvas'); t.width = 20; t.height = 20; const g = t.getContext('2d'); g.drawImage(c, 0, 0, 20, 20); const d = g.getImageData(0, 0, 20, 20).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s; });
   galleryPx > 1000 ? ok('Effekt-Galerie zeigt Live-Vorschau') : fail('Galerie-Vorschau leer');
+  await page.click('[data-testid=effects-gallery] button:has-text("Looks")');
+  await page.waitForTimeout(400);
+  const looksPx = await page.evaluate(() => { const c = document.querySelector('[data-testid=gallery-canvas]'); const t = document.createElement('canvas'); t.width = 20; t.height = 20; const g = t.getContext('2d'); g.drawImage(c, 0, 0, 20, 20); const d = g.getImageData(0, 0, 20, 20).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s; });
+  looksPx > 1000 ? ok('Looks (3D-LUT) in der Galerie sichtbar') : fail('Looks-Vorschau schwarz');
   await closeModal();
   await page.click('[data-testid=home-fonts]');
   await page.setInputFiles('[data-testid=font-input]', fx('font.ttf'));
@@ -394,6 +398,46 @@ try {
   await page.keyboard.press('Home');
   await page.click('[data-testid=play]'); await sleep(1500); await page.click('[data-testid=play]');
   pageErrors.length === errsBefore ? ok('Wiedergabe mit Klang-Effekten ohne Fehler') : fail('Fehler bei Wiedergabe: ' + pageErrors.slice(errsBefore).join(' | '));
+
+  step('Looks (LUT), Lauftext, Text-Animationen, Vorlagen-Kategorien, Effekt-Tempo, Übergangs-Bewegung');
+  await selectClip(vclips.nth(0));
+  await tool('clip-filter');
+  await page.click('[data-testid=lut-teal-orange]');
+  await page.setInputFiles('[data-testid=lut-input]', fx('warm.cube'));
+  await page.waitForFunction(() => document.body.innerText.includes('LUT „Warm Test“ geladen'), null, { timeout: 10000 });
+  await page.locator('[data-testid=lut-mix]').fill('0.6');
+  await closePanel();
+  await selectClip(vclips.nth(2));
+  await tool('clip-effect'); await page.locator('[data-testid=fx-speed]').fill('2.5'); await closePanel();
+  await tool('clip-transition'); await page.click('[data-testid=ease-bounce]'); await closePanel();
+  await selectClip(page.locator('[data-testid=clip-text]').first());
+  await tool('clip-anim');
+  await page.click('[data-testid=anim-in-bounce]');
+  await page.click('[data-testid=loop-marquee]');
+  await page.locator('[data-testid=loop-speed]').fill('2');
+  await closePanel();
+  pd = await saved();
+  const lutClip = pd.clips.find((c) => c.lut);
+  const mq = pd.clips.find((c) => c.text?.loop === 'marquee');
+  const fxc = pd.clips.find((c) => c.effectSpeed === 2.5);
+  const easeC = pd.clips.find((c) => c.transitionIn?.ease === 'bounce');
+  lutClip?.lut?.startsWith('lut-') && lutClip.lutIntensity === 0.6 ? ok('Eigene .cube-LUT importiert und angewendet (60 %)') : fail('LUT ' + JSON.stringify(lutClip && { l: lutClip.lut, m: lutClip.lutIntensity }));
+  mq && mq.text.animIn === 'bounce' && mq.text.loopSpeed === 2 ? ok('Lauftext (Tempo 2×) + Hüpfen') : fail('Lauftext');
+  fxc && easeC ? ok('Effekt-Tempo 2,5× und federnder Übergang') : fail('Effekt-Tempo/Übergang');
+  // Lauftext bewegt sich in der Vorschau
+  await page.locator('[data-testid=tool-back]').click();
+  const mqStart = mq.start;
+  const shotAt = async (t) => { await page.keyboard.press('Home'); for (let i = 0; i < Math.round(t * 30); i++) await page.keyboard.press('ArrowRight'); await sleep(350); return (await page.locator('[data-testid=preview-canvas]').screenshot()).toString('base64'); };
+  const s1 = await shotAt(mqStart + 0.6), s2 = await shotAt(mqStart + 1.2);
+  s1 !== s2 ? ok('Lauftext bewegt sich in der Vorschau') : fail('Lauftext steht still');
+  await openPanel('edit'); await page.click('[data-testid=tile-templates]');
+  await page.click('[data-testid="tplcat-Werbung & Business"]');
+  const visibleTpl = await page.locator('[data-testid^=tpl-]').count();
+  await page.click('[data-testid=tpl-sale]');
+  await sleep(500);
+  pd = await saved();
+  visibleTpl >= 2 && visibleTpl < 10 && pd.clips.filter((c) => c.text?.loop === 'marquee').length >= 2 ? ok(`Vorlagen-Kategorie „Werbung & Business“ (${visibleTpl} Vorlagen), Sale-Vorlage mit Lauftext eingefügt`) : fail('Vorlagen-Kategorie ' + visibleTpl);
+  await closePanel();
 
   for (const t of [0.5, 2.0, 4.6, 7.5]) {
     await page.evaluate(() => 0);

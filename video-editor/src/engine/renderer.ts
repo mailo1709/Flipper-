@@ -4,6 +4,7 @@ import { VERT, LAYER_FRAG, TRANSITION_FRAG } from './shaders';
 import { resolveFrame, visualFade, type VisualRef } from './resolve';
 import { getAsset } from './assets';
 import { getImage, getVideo, imageReady, seekExact, pauseAllVideos } from './media';
+import { getLut } from '../library/lut';
 import { filterParams, kenBurns, shake, textAnimState, TRANSITION_INDEX, EFFECT_INDEX, NEUTRAL, type FilterParams } from './effects';
 import { transformAt, rateAt } from './motion';
 import type { ChromaKey, Mask } from '../types';
@@ -77,6 +78,8 @@ export class Renderer {
     this.imgTex.clear();
     this.vidTex.clear();
     this.textTex.clear();
+    this.lutTex.clear();
+    this.emptyLutTex = null;
     this.layer = compile(gl, VERT, LAYER_FRAG);
     this.trans = compile(gl, VERT, TRANSITION_FRAG);
     this.vao = gl.createVertexArray()!;
@@ -98,6 +101,38 @@ export class Renderer {
     this.textTex.clear();
     this.fbA = this.makeTarget();
     this.fbB = this.makeTarget();
+  }
+
+  private lutTex = new Map<string, { tex: WebGLTexture; size: number }>();
+  private emptyLutTex: WebGLTexture | null = null;
+  private tex3d(size: number, data: Uint8Array): WebGLTexture {
+    const gl = this.gl;
+    const t = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_3D, t);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, w, gl.CLAMP_TO_EDGE);
+    // 3D-Texturen dürfen nicht mit Premultiply/Flip hochgeladen werden → kurz abschalten
+    const pm = gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL), fy = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, size, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, pm);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, fy);
+    return t;
+  }
+  private emptyLut() { return (this.emptyLutTex ??= this.tex3d(2, new Uint8Array(32))); }
+  private lutTexture(id: string) {
+    let e = this.lutTex.get(id);
+    if (!e) {
+      const d = getLut(id);
+      if (!d) return null;
+      e = { tex: this.tex3d(d.size, d.data), size: d.size };
+      this.lutTex.set(id, e);
+    }
+    return e;
   }
 
   private newTex(): WebGLTexture {
@@ -158,6 +193,7 @@ export class Renderer {
     tex: WebGLTexture, tw: number, th: number,
     o: {
       fit: 'cover' | 'contain' | 'full'; zoom: number; ox: number; oy: number; pivot?: [number, number]; opacity: number; filter?: FilterParams; seed?: number;
+      lut?: string; lutMix?: number;
       scale?: number; rot?: number; recenter?: boolean; flipX?: boolean; flipY?: boolean; crop?: { l: number; t: number; r: number; b: number }; chroma?: ChromaKey; mask?: Mask; effect?: number; fx?: number; time?: number;
     },
   ) {
@@ -167,6 +203,13 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.uniform1i(L.u.uTex, 0);
+    gl.uniform1i(L.u.uLut, 1);
+    const lt = o.lut ? this.lutTexture(o.lut) : null;
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_3D, lt?.tex ?? this.emptyLut());
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1f(L.u.uLutMix, lt ? Math.max(0, Math.min(1, o.lutMix ?? 1)) : 0);
+    gl.uniform1f(L.u.uLutSize, lt?.size ?? 2);
     const cr = o.crop ?? { l: 0, t: 0, r: 0, b: 0 };
     const cw = Math.max(0.02, 1 - cr.l - cr.r), ch = Math.max(0.02, 1 - cr.t - cr.b);
     gl.uniform4f(L.u.uCrop, cr.l, cr.t, cr.l + cw, cr.t + ch);
@@ -226,12 +269,12 @@ export class Renderer {
       ox: kb.ox + sh.ox,
       oy: kb.oy + sh.oy,
       pivot: [tr.x, tr.y], scale: tr.scale, rot: (tr.rotation * Math.PI) / 180, recenter: true,
-      flipX: c.flipX, flipY: c.flipY, crop: c.crop,
+      flipX: c.flipX, flipY: c.flipY, crop: c.crop, lut: c.lut, lutMix: c.lutIntensity ?? 1,
       opacity: visualFade(r) * tr.opacity * opacityMul,
       filter: c.filter && c.filter !== 'none' ? filterParams(c.filter, c.filterIntensity ?? 1) : undefined,
       seed: Math.floor(t * 24) * 0.37,
       chroma: c.chroma, mask: c.mask && c.mask.shape !== 'none' ? c.mask : undefined,
-      effect: c.effect ? EFFECT_INDEX[c.effect] ?? 0 : 0, fx: c.effectIntensity ?? 0.7, time: r.local,
+      effect: c.effect ? EFFECT_INDEX[c.effect] ?? 0 : 0, fx: c.effectIntensity ?? 0.7, time: r.local * (c.effectSpeed ?? 1),
     });
     return true;
   }
@@ -252,17 +295,20 @@ export class Renderer {
     const s = c.text;
     if (!s) return;
     const gl = this.gl;
-    const anim = textAnimState(s.animIn, s.animOut, s.animDuration, r.local, c.duration);
+    const anim = textAnimState(s.animIn, s.animOut, s.animDuration, r.local, c.duration, s.loop, s.loopSpeed ?? 1);
     const chars = Math.round(anim.chars * 200) / 200;
+    const words = Math.round(anim.words * 200) / 200;
     const active = activeWord(s, r.local);
-    const key = JSON.stringify(s) + '|' + chars + '|' + this.W + '|' + active;
+    // Lauftext: Position wird direkt ins Textbild gezeichnet (Text darf breiter als das Bild sein)
+    const marquee = s.loop === 'marquee' ? { local: Math.round(r.local * 120) / 120, speed: s.loopSpeed ?? 1 } : undefined;
+    const key = JSON.stringify(s) + '|' + chars + '|' + words + '|' + this.W + '|' + active + '|' + (marquee?.local ?? '');
     let e = this.textTex.get(c.id);
     if (!e || e.key !== key) {
       const cv = this.textCanvas;
       if (cv.width !== this.W || cv.height !== this.H) { cv.width = this.W; cv.height = this.H; }
       const ctx = cv.getContext('2d')!;
       ctx.clearRect(0, 0, cv.width, cv.height);
-      drawText(ctx, s, this.W, this.H, chars, active);
+      drawText(ctx, s, this.W, this.H, chars, active, { words, marquee });
       const tex = e?.tex ?? this.newTex();
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
@@ -271,7 +317,7 @@ export class Renderer {
     }
     this.setBlend('normal');
     this.drawLayer(e.tex, this.W, this.H, {
-      fit: 'full', zoom: 1, scale: anim.scale, ox: anim.dx, oy: anim.dy, pivot: [s.x, s.y], recenter: false, opacity: anim.opacity * visualFade(r),
+      fit: 'full', zoom: 1, scale: anim.scale, rot: anim.rot, ox: anim.dx, oy: anim.dy, pivot: [s.x, s.y], recenter: false, opacity: anim.opacity * visualFade(r),
     });
   }
 
@@ -381,7 +427,7 @@ export class Renderer {
   }
 
   /** Galerie-Vorschau: ein Bild (oder zwei für Übergänge) mit Filter/Effekt/Übergang zeichnen */
-  previewSample(a: TexImageSource & { width: number; height: number }, opts: { filter?: string; effect?: string; fx?: number; time: number; transition?: string; p?: number; b?: TexImageSource & { width: number; height: number } }) {
+  previewSample(a: TexImageSource & { width: number; height: number }, opts: { filter?: string; lut?: string; effect?: string; fx?: number; time: number; transition?: string; p?: number; b?: TexImageSource & { width: number; height: number } }) {
     if (this.lost) return;
     const gl = this.gl;
     const up = (src: TexImageSource, key: string) => {
@@ -394,6 +440,7 @@ export class Renderer {
       fit: 'cover', zoom: 1, ox: 0, oy: 0, opacity: 1, recenter: true,
       filter: opts.filter && opts.filter !== 'none' ? filterParams(opts.filter, 1) : undefined,
       effect: opts.effect ? EFFECT_INDEX[opts.effect] ?? 0 : 0, fx: opts.fx ?? 0.8, time: opts.time, seed: Math.floor(opts.time * 24) * 0.37,
+      lut: opts.lut, lutMix: 1,
     });
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

@@ -1,5 +1,5 @@
 // Bestimmt, was zur Zeit t sichtbar ist (rein funktional, für Vorschau UND Export).
-import type { Clip, ProjectData } from '../types';
+import type { Clip, ProjectData, Transition } from '../types';
 import { getAsset } from './assets';
 import { sourceTime } from './motion';
 
@@ -24,6 +24,18 @@ function ref(clip: Clip, t: number): VisualRef {
 
 const EPS = 0.06;
 
+/** Fortschritt eines Übergangs je nach Bewegungsart */
+export function easeTransition(e: Transition['ease'], p: number): number {
+  p = Math.max(0, Math.min(1, p));
+  switch (e) {
+    case 'smooth': return p * p * (3 - 2 * p);
+    case 'fast': return 1 - Math.pow(1 - p, 3);
+    case 'slow': return p * p * p;
+    case 'bounce': { const c1 = 1.70158, c3 = c1 + 1; return Math.min(1.08, 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2)); }
+    default: return p;
+  }
+}
+
 export function resolveFrame(d: ProjectData, t: number): Frame {
   const vids = d.clips.filter((c) => c.track === 'video');
   let main: Frame['main'] = null;
@@ -36,7 +48,7 @@ export function resolveFrame(d: ProjectData, t: number): Frame {
     if (!prev) continue;
     const half = Math.min(tr.duration / 2, prev.duration / 2, b.duration / 2);
     if (t >= b.start - half && t < b.start + half) {
-      main = { a: ref(prev, t), b: ref(b, t), p: (t - (b.start - half)) / (half * 2), type: tr.type };
+      main = { a: ref(prev, t), b: ref(b, t), p: easeTransition(tr.ease, (t - (b.start - half)) / (half * 2)), type: tr.type };
     }
   }
   if (!main) {

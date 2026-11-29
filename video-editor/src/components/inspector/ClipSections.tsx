@@ -1,3 +1,4 @@
+import { LutSection } from './LutSection';
 import { VolumeKeysSection } from './AudioFxSections';
 import type { Clip } from '../../types';
 import { updateClip, setTransition, maxDurationFor } from '../../store/actions';
@@ -80,13 +81,21 @@ export function TransitionSection({ c }: { c: Clip }) {
           </button>
         ))}
       </div>
-      {c.transitionIn && <Slider value={c.transitionIn.duration} min={0.2} max={2} step={0.05} onChange={(v, l) => set(c, { transitionIn: { ...c.transitionIn!, duration: v } }, l)} fmt={(v) => v.toFixed(2) + 's'} />}
+      {c.transitionIn && <Slider value={c.transitionIn.duration} min={0.2} max={2} step={0.05} onChange={(v, l) => set(c, { transitionIn: { ...c.transitionIn!, duration: v } }, l)} fmt={(v) => 'Dauer ' + v.toFixed(2) + 's'} />}
+      {c.transitionIn && (
+        <div className="flex flex-wrap gap-1.5 mt-1">
+          {([['linear', 'Gleichmäßig'], ['smooth', 'Weich'], ['fast', 'Schnell → langsam'], ['slow', 'Langsam → schnell'], ['bounce', 'Federnd']] as const).map(([id, l]) => (
+            <button key={id} className={(c.transitionIn!.ease ?? 'linear') === id ? 'opt-on' : 'opt'} onClick={() => set(c, { transitionIn: { ...c.transitionIn!, ease: id } })} data-testid={`ease-${id}`}>{l}</button>
+          ))}
+        </div>
+      )}
     </Row>
   );
 }
 
 export function FilterSection({ c }: { c: Clip }) {
   return (
+    <>
     <Row label="Farbfilter">
       <div className="grid grid-cols-4 gap-1.5">
         {FILTERS.map((f) => (
@@ -98,6 +107,8 @@ export function FilterSection({ c }: { c: Clip }) {
       </div>
       {c.filter && c.filter !== 'none' && <Slider value={c.filterIntensity ?? 1} min={0} max={1} step={0.01} onChange={(v, l) => set(c, { filterIntensity: v }, l)} fmt={pct} />}
     </Row>
+    <LutSection c={c} />
+    </>
   );
 }
 

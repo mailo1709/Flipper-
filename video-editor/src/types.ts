@@ -60,11 +60,17 @@ export type TransitionType =
   | 'clock' | 'blinds' | 'checker' | 'dissolve' | 'ripple' | 'doorway' | 'squeeze' | 'filmburn'
   | 'swirl' | 'zoomblur' | 'rgbsplit' | 'diamond' | 'barn' | 'flashblack';
 
-export interface Transition { type: TransitionType; duration: number }
+/** Bewegungsart eines Übergangs */
+export type TransitionEase = 'linear' | 'smooth' | 'fast' | 'slow' | 'bounce';
+export interface Transition { type: TransitionType; duration: number; ease?: TransitionEase }
 
 export type KenBurnsPreset = 'none' | 'zoomin' | 'zoomout' | 'panleft' | 'panright' | 'panup' | 'pandown' | 'zoominleft' | 'zoominright';
 
-export type TextAnim = 'none' | 'fade' | 'pop' | 'slideup' | 'slidedown' | 'typewriter' | 'zoom' | 'blur';
+export type TextAnim = 'none' | 'fade' | 'pop' | 'slideup' | 'slidedown' | 'typewriter' | 'zoom' | 'blur'
+  | 'words' | 'bounce' | 'drop' | 'spin' | 'glitch' | 'slideleft' | 'slideright' | 'rise';
+
+/** Dauer-Animation, solange der Text sichtbar ist */
+export type TextLoop = 'none' | 'marquee' | 'pulse' | 'wave' | 'shake' | 'swing' | 'blink' | 'float' | 'heartbeat';
 
 export interface TextStyle {
   content: string;
@@ -92,6 +98,9 @@ export interface TextStyle {
   /** Wort-für-Wort-Untertitel: Zeitstempel je Wort (Sekunden ab Clip-Start) */
   words?: { w: string; s: number; e: number }[];
   highlightColor?: string;
+  /** Dauer-Animation (Lauftext, Pulsieren …) und ihr Tempo (1 = normal) */
+  loop?: TextLoop;
+  loopSpeed?: number;
 }
 
 /** Transformation eines visuellen Clips (Mitte x/y normiert, Größe 1 = bildfüllend) */
@@ -143,6 +152,8 @@ export interface Clip {
   /** Visueller Effekt (siehe engine/effects.ts) */
   effect?: string;
   effectIntensity?: number;
+  /** Tempo des Effekts (1 = normal) */
+  effectSpeed?: number;
   transform?: Transform;
   keyframes?: Keyframe[];
   chroma?: ChromaKey;
@@ -151,6 +162,9 @@ export interface Clip {
   speedCurve?: SpeedCurve;
   /** Automatisch erzeugter Untertitel (wird beim erneuten Erkennen ersetzt) */
   autoSub?: boolean;
+  /** Farb-Look (3D-LUT, siehe library/lut.ts) */
+  lut?: string;
+  lutIntensity?: number;
   /** Spiegeln */
   flipX?: boolean;
   flipY?: boolean;
