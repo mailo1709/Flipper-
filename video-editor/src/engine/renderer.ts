@@ -375,6 +375,51 @@ export class Renderer {
     gl.flush();
   }
 
+  /** Galerie-Vorschau: ein Bild (oder zwei für Übergänge) mit Filter/Effekt/Übergang zeichnen */
+  previewSample(a: TexImageSource & { width: number; height: number }, opts: { filter?: string; effect?: string; fx?: number; time: number; transition?: string; p?: number; b?: TexImageSource & { width: number; height: number } }) {
+    if (this.lost) return;
+    const gl = this.gl;
+    const up = (src: TexImageSource, key: string) => {
+      let e = this.imgTex.get(key);
+      if (!e) { const tex = this.newTex(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); e = { tex, w: (src as any).width, h: (src as any).height }; this.imgTex.set(key, e); }
+      return e;
+    };
+    const ta = up(a, '__sampleA');
+    const layer = (t: { tex: WebGLTexture; w: number; h: number }) => this.drawLayer(t.tex, t.w, t.h, {
+      fit: 'cover', zoom: 1, ox: 0, oy: 0, opacity: 1, recenter: true,
+      filter: opts.filter && opts.filter !== 'none' ? filterParams(opts.filter, 1) : undefined,
+      effect: opts.effect ? EFFECT_INDEX[opts.effect] ?? 0 : 0, fx: opts.fx ?? 0.8, time: opts.time, seed: Math.floor(opts.time * 24) * 0.37,
+    });
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (opts.transition && opts.b) {
+      const tb = up(opts.b, '__sampleB');
+      for (const [target, t] of [[this.fbA, ta], [this.fbB, tb]] as const) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target.fb); gl.viewport(0, 0, this.W, this.H); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); layer(t);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, this.W, this.H);
+      const T = this.trans;
+      gl.useProgram(T.p);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.fbA.tex); gl.uniform1i(T.u.uA, 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.fbB.tex); gl.uniform1i(T.u.uB, 1);
+      gl.uniform1f(T.u.uP, opts.p ?? 0.5);
+      gl.uniform1i(T.u.uType, TRANSITION_INDEX[opts.transition as keyof typeof TRANSITION_INDEX] ?? 0);
+      gl.uniform1f(T.u.uSeed, 1.234);
+      gl.uniform2f(T.u.uRes, this.W, this.H);
+      gl.disable(gl.BLEND);
+      gl.bindVertexArray(this.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      gl.activeTexture(gl.TEXTURE0);
+      return;
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.W, this.H);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    layer(ta);
+  }
+
   /** Texturen für Clips freigeben, die nicht mehr existieren */
   gc(d: ProjectData) {
     const ids = new Set(d.clips.map((c) => c.id));

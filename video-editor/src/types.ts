@@ -159,7 +159,20 @@ export interface Project {
   updatedAt: number;
   data: ProjectData;
   thumb?: string; // data-URL
+  archived?: boolean;
 }
+
+export interface ProjectVersion { id?: number; projectId: string; at: number; name: string; data: ProjectData }
+
+/** Seitenverhältnisse für neue Projekte (Breite × Höhe in Pixeln bei 1080p) */
+export const ASPECTS: { id: string; label: string; w: number; h: number; hint: string }[] = [
+  { id: '9:16', label: '9:16', w: 1080, h: 1920, hint: 'TikTok, Reels, Shorts' },
+  { id: '16:9', label: '16:9', w: 1920, h: 1080, hint: 'YouTube' },
+  { id: '1:1', label: '1:1', w: 1080, h: 1080, hint: 'Instagram-Post' },
+  { id: '4:5', label: '4:5', w: 1080, h: 1350, hint: 'Instagram-Hochformat' },
+  { id: '3:4', label: '3:4', w: 1080, h: 1440, hint: 'iPad' },
+  { id: '21:9', label: '21:9', w: 2520, h: 1080, hint: 'Kino' },
+];
 
 export function emptyProjectData(): ProjectData {
   return {

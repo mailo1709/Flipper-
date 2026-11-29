@@ -1,7 +1,7 @@
 import type { TextStyle } from '../../types';
 import { updateText } from '../../store/actions';
 import { useProject } from '../../store/projectStore';
-import { FONTS } from '../../engine/text';
+import { useAllFonts } from '../../library/fonts';
 import { TEXT_ANIMS } from '../../engine/effects';
 import { Row, Slider, Seg, pct } from './controls';
 
@@ -9,6 +9,7 @@ const mk = (id: string) => (p: Partial<TextStyle>, live = false) => updateText(i
 
 export function TextContentSection({ id, t }: { id: string; t: TextStyle }) {
   const set = mk(id);
+  const fonts = useAllFonts();
   return (
     <>
       <Row label="Text">
@@ -16,7 +17,7 @@ export function TextContentSection({ id, t }: { id: string; t: TextStyle }) {
       </Row>
       <Row label="Schrift">
         <div className="flex gap-1.5 overflow-x-auto scroll-thin pb-1">
-          {FONTS.map((f) => (
+          {fonts.map((f) => (
             <button key={f.family} className={t.font === f.family ? 'opt-on' : 'opt'} style={{ fontFamily: `"${f.family}"` }} onClick={() => set({ font: f.family })}>{f.label}</button>
           ))}
         </div>

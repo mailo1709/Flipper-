@@ -17,7 +17,10 @@ function iosSwitch() {
   label.click();
 }
 
+export const hapticsEnabled = () => { try { return localStorage.getItem('seacut.haptics') !== 'off'; } catch { return true; } };
+
 export function haptic(kind: 'tick' | 'tap' | 'heavy' = 'tap') {
+  if (!hapticsEnabled()) return;
   try {
     if (typeof navigator.vibrate === 'function') {
       navigator.vibrate(kind === 'heavy' ? 25 : kind === 'tick' ? 5 : 10);

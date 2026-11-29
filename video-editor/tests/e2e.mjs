@@ -105,8 +105,33 @@ try {
   ok('Demo-Paket + Testpaket importiert');
   await page.click('.fixed.inset-0 button[aria-label=Schließen]');
 
+  step('Startseite: Bereiche');
+  const closeModal = () => page.click('.fixed.inset-0 button[aria-label=Schließen]');
+  await page.click('[data-testid=home-effects]');
+  await page.waitForSelector('[data-testid=gallery-canvas]');
+  await page.click('[data-testid=effects-gallery] button:has-text("Übergänge")');
+  await page.waitForTimeout(300);
+  const galleryPx = await page.evaluate(() => { const c = document.querySelector('[data-testid=gallery-canvas]'); const t = document.createElement('canvas'); t.width = 20; t.height = 20; const g = t.getContext('2d'); g.drawImage(c, 0, 0, 20, 20); const d = g.getImageData(0, 0, 20, 20).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s; });
+  galleryPx > 1000 ? ok('Effekt-Galerie zeigt Live-Vorschau') : fail('Galerie-Vorschau leer');
+  await closeModal();
+  await page.click('[data-testid=home-fonts]');
+  await page.setInputFiles('[data-testid=font-input]', fx('font.ttf'));
+  await page.waitForFunction(() => document.body.innerText.includes('hinzugefügt'), null, { timeout: 10000 });
+  ok('Eigene Schrift importiert');
+  await closeModal();
+  await page.click('[data-testid=home-ai]');
+  (await page.locator('[data-testid=ai-tools]').innerText()).includes('nicht möglich') ? ok('KI-Werkzeuge mit ehrlichem Status') : fail('KI-Liste');
+  await closeModal();
+  await page.click('[data-testid=home-settings]');
+  await page.click('[data-testid=haptics-toggle]');
+  (await page.evaluate(() => localStorage.getItem('seacut.haptics'))) === 'off' ? ok('Haptik abschaltbar') : fail('Haptik-Schalter');
+  await page.click('[data-testid=haptics-toggle]');
+  await closeModal();
+
   step('Projekt anlegen');
   await page.click('[data-testid=new-project]');
+  await page.click('[data-testid=np-aspect-9\\:16]');
+  await page.click('[data-testid=np-create]');
   await page.waitForSelector('[data-testid=preview-canvas]');
   const layout = await page.locator('[data-layout]').getAttribute('data-layout');
   layout === (DEVICE === 'phone' ? 'phone' : 'tablet') ? ok(`Layout: ${layout}`) : fail('Layout ' + layout);
@@ -320,6 +345,36 @@ try {
     vs?.codec_name === 'h264' && vs.height === wantH && vs.r_frame_rate === wantR ? ok(`Video h264 ${vs.width}x${vs.height} ${vs.r_frame_rate}`) : fail('Video-Stream ' + JSON.stringify(vs && { c: vs.codec_name, w: vs.width, h: vs.height, r: vs.r_frame_rate }));
     as?.codec_name === 'aac' ? ok(`Audio aac ${as.sample_rate} Hz`) : fail('Audio-Stream ' + as?.codec_name);
   }
+
+  step('Projektverwaltung');
+  await page.click('[data-testid=back]');
+  await page.waitForSelector('[data-testid=all-projects]');
+  page.on('dialog', (d) => d.accept(d.type() === 'prompt' ? 'Mein Test' : undefined));
+  const menu = async () => { await page.locator('[data-testid=all-projects] [data-testid=project-menu]').first().click(); };
+  await menu(); await page.click('[data-testid=pa-rename]');
+  await page.waitForFunction(() => document.body.innerText.includes('Mein Test'));
+  await menu(); await page.click('[data-testid=pa-duplicate]');
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid=all-projects] [data-testid=project-card]').length === 2);
+  ok('Umbenennen + Duplizieren');
+  await page.locator('[data-testid=all-projects] [data-testid=project-menu]').last().click(); await page.click('[data-testid=pa-versions]');
+  await page.waitForSelector('[data-testid=versions] .panel');
+  ok('Sicherungsstände vorhanden');
+  await closeModal();
+  const [dl] = await Promise.all([page.waitForEvent('download'), (async () => { await menu(); await page.click('[data-testid=pa-export]'); })()]);
+  const pkg = out + 'test.seacut';
+  await dl.saveAs(pkg);
+  await page.setInputFiles('[data-testid=import-input]', pkg);
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid=all-projects] [data-testid=project-card]').length === 3, null, { timeout: 30000 });
+  ok('Projektpaket exportiert + importiert');
+  await menu(); await page.click('[data-testid=pa-archive]');
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid=all-projects] [data-testid=project-card]').length === 2);
+  await page.click('[data-testid=tab-archive]');
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid=all-projects] [data-testid=project-card]').length === 1);
+  ok('Archivieren');
+  await menu(); await page.click('[data-testid=pa-delete]');
+  await page.waitForFunction(() => !document.querySelector('[data-testid=all-projects]'));
+  ok('Löschen');
+  await page.screenshot({ path: out + `${DEVICE}-home.png` });
 
   external.length ? fail('Externe Anfragen: ' + external.join(', ')) : ok('Keine einzige externe Netzwerkanfrage');
 } catch (e) {

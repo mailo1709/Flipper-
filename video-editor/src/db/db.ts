@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { Asset, Project } from '../types';
+import type { Asset, Project, ProjectVersion } from '../types';
 import { tokenize } from '../library/tokenize';
 
 export interface BlobRow { path: string; blob: Blob }
@@ -31,6 +31,8 @@ class SeaCutDB extends Dexie {
   peaks!: Table<PeaksRow, string>;
   settings!: Table<SettingRow, string>;
   dlItems!: Table<DlItemRow, string>;
+  /** Automatische Sicherungsstände je Projekt (Wiederherstellung) */
+  versions!: Table<ProjectVersion, number>;
   constructor() {
     super('seacut');
     this.version(1).stores({
@@ -54,6 +56,7 @@ class SeaCutDB extends Dexie {
           a.words = tokenize([a.title, a.sub, a.author, ...(a.tags || [])].join(' '));
         });
       });
+    this.version(3).stores({ versions: '++id, projectId, [projectId+at]' });
   }
 }
 
