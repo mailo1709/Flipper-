@@ -49,6 +49,8 @@ async function openPanel(id) {
 async function closePanel() {
   const c = page.locator('[data-testid=sheet-close]');
   if (await c.isVisible()) await c.click();
+  // Fokus von Reglern nehmen, sonst landen spätere Pfeiltasten im Regler (Tablet: Seitenleiste bleibt offen)
+  await page.evaluate(() => document.activeElement?.blur?.());
 }
 async function tool(id) { await page.locator(`[data-testid=tool-${id}]`).click(); }
 async function center(loc) { const b = await loc.boundingBox(); return { x: b.x + Math.min(b.width / 2, 40), y: b.y + b.height / 2 }; }
