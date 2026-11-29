@@ -394,6 +394,8 @@ try {
   }
 
   step('Projektverwaltung');
+  const modalClose = page.locator('.fixed.inset-0 button[aria-label=Schließen]');
+  if (await modalClose.count()) await modalClose.first().click(); // Export-Fenster schließen
   await page.click('[data-testid=back]');
   await page.waitForSelector('[data-testid=all-projects]');
   page.on('dialog', (d) => d.accept(d.type() === 'prompt' ? 'Mein Test' : undefined));
