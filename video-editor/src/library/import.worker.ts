@@ -67,7 +67,9 @@ self.onmessage = async (e: MessageEvent) => {
       if (done) { unzip.push(new Uint8Array(0), true); break; }
       readBytes += value.length;
       // Große Blöcke stückeln, damit Puffer klein bleiben
-      const STEP = 1 << 20;
+      // Kleine Blöcke: fflate verarbeitet alle Dateien eines Blocks rekursiv – bei hunderten
+      // winzigen Dateien (Thumbnails) pro MB liefe sonst der (im Worker kleinere) Stack über
+      const STEP = 1 << 16;
       for (let o = 0; o < value.length; o += STEP) unzip.push(value.subarray(o, Math.min(value.length, o + STEP)));
       // Auf ausstehende Handle-Öffnungen warten (Backpressure)
       if (pendingDone.length > 8) { await Promise.all(pendingDone); pendingDone.length = 0; }

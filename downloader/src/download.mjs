@@ -4,7 +4,7 @@ import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
 import { join, relative, dirname } from 'node:path';
 import { fetchRetry, writeJsonAtomic, readJson, slug, pool, Limiter } from './util.mjs';
-import { processAudio, processImage, processVideo, probe, peaks, sha1File } from './media.mjs';
+import { processAudio, processImage, processVideo, probe, peaks, sha1File, bpm } from './media.mjs';
 import * as pixabay from './sources/pixabay.mjs';
 import * as freesound from './sources/freesound.mjs';
 import * as openverse from './sources/openverse.mjs';
@@ -42,8 +42,15 @@ function targets(cfg) {
     t.push({ kind: 'music', category: 'music', sub: mood, count: m.count, queries: m.queries, sources: cfg.music.sources, minDuration: cfg.music.minDuration, maxDuration: cfg.music.maxDuration });
   for (const [type, s] of Object.entries(cfg.sfx?.types || {}))
     t.push({ kind: 'sfx', category: 'sfx', sub: type, count: s.count, queries: s.queries, sources: cfg.sfx.sources, minDuration: 0, maxDuration: cfg.sfx.maxDuration });
-  if (cfg.images) t.push({ kind: 'image', category: 'image', count: cfg.images.count, queries: cfg.images.queries, sources: cfg.images.sources, orientation: cfg.images.orientation });
-  if (cfg.overlays) t.push({ kind: 'overlay', category: 'overlay', count: cfg.overlays.count, queries: cfg.overlays.queries, sources: cfg.overlays.sources });
+  // Stock-Videos/B-Roll (neu): Kategorie „video“ mit Unterkategorien
+  for (const [sub, v] of Object.entries(cfg.videos?.subs || {}))
+    t.push({ kind: 'video', category: 'video', sub, count: v.count, queries: v.queries, sources: v.sources || cfg.videos.sources, quality: cfg.videos.quality, video: { maxSeconds: cfg.videos.maxSeconds ?? 60, max: cfg.videos.maxSize ?? 1920, keepAudio: cfg.videos.keepAudio !== false } });
+  // Bilder: entweder alte Form (count/queries) oder Unterkategorien (subs)
+  if (cfg.images?.subs) {
+    for (const [sub, im] of Object.entries(cfg.images.subs))
+      t.push({ kind: 'image', category: 'image', sub, count: im.count, queries: im.queries, sources: im.sources || cfg.images.sources, orientation: sub === 'sticker' ? 'all' : cfg.images.orientation, imageType: im.imageType });
+  } else if (cfg.images) t.push({ kind: 'image', category: 'image', count: cfg.images.count, queries: cfg.images.queries, sources: cfg.images.sources, orientation: cfg.images.orientation });
+  if (cfg.overlays) t.push({ kind: cfg.overlays.images ? 'image' : 'overlay', category: 'overlay', count: cfg.overlays.count, queries: cfg.overlays.queries, sources: cfg.overlays.sources });
   return t;
 }
 
@@ -68,7 +75,7 @@ export async function processCandidate(store, cfg, target, c, localFile) {
     claimed = hash;
 
     const sub = target.sub ? `${target.sub}/` : '';
-    const folder = target.category === 'image' ? 'images' : target.category === 'overlay' ? 'overlays' : target.category;
+    const folder = target.category === 'image' ? 'images' : target.category === 'overlay' ? 'overlays' : target.category === 'video' ? 'videos' : target.category;
     const base = `${folder}/${sub}${slug(c.title, 40)}-${id}`;
     let rel, thumbRel, meta = {};
     if (c.type === 'audio') {
@@ -79,14 +86,15 @@ export async function processCandidate(store, cfg, target, c, localFile) {
       renameSync(outFile + '.part', outFile);
       const p = await probe(outFile);
       meta = { duration: Math.round(p.duration * 100) / 100, peaks: await peaks(outFile) };
+      if (target.kind === 'music') { const b = await bpm(outFile).catch(() => undefined); if (b) meta.bpm = b; }
       if (target.kind === 'music' && target.minDuration && p.duration < target.minDuration - 1) { unlinkSync(outFile); delete store.state.hashes[claimed]; store.state.seen[c.key] = 'short'; return 'skip'; }
     } else if (c.type === 'image') {
-      rel = `${base}.jpg`;
+      rel = `${base}.${target.sub === 'sticker' || c.ext === '.png' ? 'png' : 'jpg'}`;
       thumbRel = `thumbs/${base}.jpg`;
       const outFile = join(store.mediaDir, rel);
       mkdirSync(dirname(outFile), { recursive: true });
       mkdirSync(dirname(join(store.mediaDir, thumbRel)), { recursive: true });
-      await processImage(raw, outFile, join(store.mediaDir, thumbRel), { max: cfg.maxImageSize ?? 1920 });
+      await processImage(raw, outFile, join(store.mediaDir, thumbRel), { max: cfg.maxImageSize ?? 1920, png: target.sub === 'sticker' || c.ext === '.png' });
       const p = await probe(outFile);
       meta = { width: p.width, height: p.height };
     } else {
@@ -95,7 +103,7 @@ export async function processCandidate(store, cfg, target, c, localFile) {
       const outFile = join(store.mediaDir, rel);
       mkdirSync(dirname(outFile), { recursive: true });
       mkdirSync(dirname(join(store.mediaDir, thumbRel)), { recursive: true });
-      await processVideo(raw, outFile + '.part.mp4', join(store.mediaDir, thumbRel));
+      await processVideo(raw, outFile + '.part.mp4', join(store.mediaDir, thumbRel), target.video ?? {});
       renameSync(outFile + '.part.mp4', outFile);
       const p = await probe(outFile);
       meta = { width: p.width, height: p.height, duration: Math.round(p.duration * 100) / 100 };
@@ -150,7 +158,7 @@ export async function runDownload(cfg, outDir, { only } = {}) {
         const lane = open[li++ % open.length];
         let res;
         try {
-          res = await lane.s.search({ kind: t.kind, query: lane.q, page: lane.cur.page, minDuration: t.minDuration, maxDuration: t.maxDuration, orientation: t.orientation });
+          res = await lane.s.search({ kind: t.kind, query: lane.q, page: lane.cur.page, minDuration: t.minDuration, maxDuration: t.maxDuration, orientation: t.orientation, quality: t.quality, imageType: t.imageType });
         } catch (e) {
           // Nur für diesen Lauf aussetzen (z. B. Tageslimit) – beim nächsten Start erneut versuchen
           console.log(`   ✗ Suche ${lane.s.name} „${lane.q}“: ${e.message.slice(0, 160)} – später erneut`);

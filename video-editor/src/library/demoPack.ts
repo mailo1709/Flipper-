@@ -5,7 +5,7 @@ import { writeFile } from '../storage/files';
 import { encodeWav } from '../engine/wav';
 import { computePeaks, canvasToBlob, makeImageThumb } from './thumbs';
 import type { Asset, AssetCategory } from '../types';
-import { buildSearch } from './importer';
+import { saveAsset as storeAsset } from './assetStore';
 
 const SR = 44100;
 
@@ -196,8 +196,7 @@ async function saveAsset(blob: Blob, a: Omit<Asset, 'search' | 'favorite' | 'cre
   if (thumb) { thumbPath = `thumbs/demo/${a.id.replace(/[^a-z0-9-]/gi, '_')}.jpg`; await writeFile(thumbPath, thumb); }
   const { ext, ...rest } = a;
   const full: Asset = { ...rest, path, thumbPath, search: '', favorite: 0, createdAt: Date.now(), size: blob.size };
-  full.search = buildSearch(full);
-  await db.assets.put(full);
+  await storeAsset(full);
 }
 
 export async function installDemoPack(onProgress?: (done: number, total: number) => void) {
@@ -245,5 +244,5 @@ export async function installDemoPack(onProgress?: (done: number, total: number)
     await saveAsset(blob, { ...base, id: `demo:ovl:${title}`, kind: 'image', category: 'overlay', title, tags: ['demo', 'overlay'], width: 1080, height: 1920, ext: '.png' }, t.blob);
     tick();
   }
-  await db.packs.put({ id: 'demo', name: 'Demo-Paket', importedAt: Date.now(), count: total });
+  await db.packs.put({ id: 'demo', name: 'Demo-Paket', importedAt: Date.now(), count: total, source: 'demo' });
 }

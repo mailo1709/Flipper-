@@ -1,12 +1,23 @@
 /// <reference lib="webworker" />
 // Gemeinsame OPFS-Helfer für Worker (Import-Worker + Schreib-Worker)
 
+// Ordner-Handles cachen: bei zehntausenden Dateien pro Paket spart das die Pfad-Auflösung ab der Wurzel
+const dirCache = new Map<string, Promise<FileSystemDirectoryHandle>>();
+function dirHandle(parts: string[], create: boolean): Promise<FileSystemDirectoryHandle> {
+  const key = parts.join('/');
+  let p = dirCache.get(key);
+  if (!p) {
+    p = (parts.length ? dirHandle(parts.slice(0, -1), create).then((d) => d.getDirectoryHandle(parts[parts.length - 1], { create })) : navigator.storage.getDirectory());
+    p.catch(() => dirCache.delete(key));
+    dirCache.set(key, p);
+  }
+  return p;
+}
+
 export async function getDirFor(path: string, create = true): Promise<[FileSystemDirectoryHandle, string]> {
   const parts = path.split('/').filter(Boolean);
   const name = parts.pop()!;
-  let dir = await navigator.storage.getDirectory();
-  for (const p of parts) dir = await dir.getDirectoryHandle(p, { create });
-  return [dir, name];
+  return [await dirHandle(parts, create), name];
 }
 
 export interface SyncWriter { write(chunk: Uint8Array): void; close(): Promise<void>; abort(): void }

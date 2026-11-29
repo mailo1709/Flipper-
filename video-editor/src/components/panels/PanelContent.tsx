@@ -11,12 +11,13 @@ import * as TS from '../inspector/TextSections';
 import { getAsset } from '../../engine/assets';
 import { splitAtPlayhead } from '../../store/actions';
 import { extraPanel, extraPanelTitle } from './registry';
+import TemplatePicker from '../TemplatePicker';
 
 export const PANEL_TITLES: Partial<Record<PanelId, string>> = {
   edit: 'Bearbeiten', audio: 'Audio', text: 'Text', effects: 'Effekte', transitions: 'Übergänge', library: 'Mediathek',
   'clip-basic': 'Länge', 'clip-speed': 'Tempo', 'clip-volume': 'Lautstärke', 'clip-filter': 'Filter', 'clip-motion': 'Bewegung',
   'clip-transition': 'Übergang', 'clip-text': 'Text', 'clip-textstyle': 'Stil', 'clip-anim': 'Animation', 'clip-overlay': 'Mischen',
-  project: 'Projekt',
+  project: 'Projekt', templates: 'Vorlagen',
 };
 export const panelTitle = (p: PanelId) => PANEL_TITLES[p] ?? extraPanelTitle(p) ?? '';
 
@@ -38,6 +39,7 @@ function EditPanel() {
       <Tile icon="📱" label="Medien" onClick={() => ui.setPanel('library')} />
       <Tile icon="T" label="Text" onClick={() => ui.setPanel('text')} />
       <Tile icon="📤" label="Exportieren" onClick={() => ui.setModal('export')} />
+      <Tile icon="📝" label="Vorlage" onClick={() => ui.setPanel('templates')} testid="tile-templates" />
     </div>
   );
 }
@@ -66,7 +68,7 @@ function ClipPanel({ panel }: { panel: PanelId }) {
   const c = useTargetClip();
   if (!c) return <p className="p-4 text-sm text-slate-400">Wähle zuerst einen Clip in der Timeline aus (antippen) oder stelle den Abspielkopf über ein Bild/Video.</p>;
   const extra = extraPanel(panel, c);
-  if (extra) return <Section>{extra}</Section>;
+  if (extra) return <Section>{panel === 'clip-speed' && <CS.SpeedSection c={c} />}{extra}</Section>;
   const body: ReactNode = (() => {
     switch (panel) {
       case 'clip-basic': return <><CS.ClipHeader c={c} /><CS.DurationSection c={c} /><CS.FadeSection c={c} /></>;
@@ -90,10 +92,16 @@ export default function PanelContent({ panel }: { panel: PanelId }) {
   switch (panel) {
     case 'edit': return <EditPanel />;
     case 'audio': return <AudioPanel />;
-    case 'text': return <TextTab />;
+    case 'text': return (
+      <div className="flex flex-col h-full min-h-0">
+        <div className="px-2 pb-1 shrink-0"><button className="opt w-full !bg-violet-500/20 !text-violet-200" onClick={() => useUI.getState().setModal('subtitles')} data-testid="auto-subs">🗣 Auto-Untertitel aus Voiceover</button></div>
+        <div className="flex-1 min-h-0"><TextTab /></div>
+      </div>
+    );
     case 'transitions': return <TransitionsTab />;
-    case 'library': return <LibraryPanel tabs={['user', 'image', 'overlay']} />;
+    case 'library': return <LibraryPanel tabs={['user', 'video', 'image', 'overlay']} />;
     case 'project': return <ProjectSettings />;
+    case 'templates': return <div className="p-2 overflow-y-auto h-full"><TemplatePicker mode="insert" onDone={() => useUI.getState().setPanel(null)} /></div>;
     default: return <ClipPanel panel={panel} />;
   }
 }

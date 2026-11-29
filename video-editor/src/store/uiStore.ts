@@ -4,12 +4,12 @@ export type PanelId =
   | 'edit' | 'audio' | 'text' | 'effects' | 'transitions' | 'library'
   | 'clip-basic' | 'clip-speed' | 'clip-volume' | 'clip-filter' | 'clip-effect' | 'clip-motion' | 'clip-transform'
   | 'clip-transition' | 'clip-text' | 'clip-textstyle' | 'clip-anim' | 'clip-overlay' | 'clip-chroma' | 'clip-mask'
-  | 'clip-audio' | 'project' | 'templates';
+  | 'clip-audio' | 'clip-voice' | 'project' | 'templates';
 
 interface Toast { id: number; text: string; kind: 'info' | 'error' | 'ok' }
 interface UI {
   toasts: Toast[];
-  modal: null | 'export' | 'record' | 'library-manage' | 'downloads' | 'settings';
+  modal: null | 'export' | 'record' | 'library-manage' | 'downloads' | 'settings' | 'subtitles';
   /** Offenes Bottom-Sheet (Handy) bzw. Inhalt der Seitenleiste (Tablet) */
   panel: PanelId | null;
   libraryTab: string;

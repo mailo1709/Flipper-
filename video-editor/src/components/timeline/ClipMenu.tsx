@@ -11,13 +11,18 @@ export default function ClipMenu() {
   const clip = useProject((s) => s.project?.data.clips.find((c) => c.id === m?.id));
   if (!m || !clip) return null;
   const close = () => useUI.getState().setMenuClip(null);
-  const run = (fn: () => void) => () => { haptic('tap'); fn(); close(); };
+  // Klicks direkt nach dem Loslassen ignorieren (sonst löst der Finger sofort einen Menüpunkt aus)
+  const fresh = () => Date.now() - m.at < 400;
+  const run = (fn: () => void) => () => { if (fresh()) return; haptic('tap'); fn(); close(); };
   const tools = clipTools(clip, getAsset(clip.assetId)?.kind).slice(0, 6);
   const W = 230;
+  const H = (tools.length + 3) * 44 + 12;
   const x = Math.min(window.innerWidth - W - 8, Math.max(8, m.x - W / 2));
-  const y = Math.max(60, m.y - 300);
+  // Menü nie unter den Finger legen: bevorzugt darüber, sonst darunter
+  let y = m.y - 28 - H;
+  if (y < 56) y = Math.min(window.innerHeight - H - 8, m.y + 28);
   return (
-    <div className="fixed inset-0 z-50" onClick={(e) => { if (e.target === e.currentTarget && Date.now() - m.at > 400) close(); }} data-testid="clip-menu">
+    <div className="fixed inset-0 z-50" onClick={(e) => { if (e.target === e.currentTarget && !fresh()) close(); }} data-testid="clip-menu">
       <div className="absolute panel shadow-2xl p-1.5 flex flex-col" style={{ left: x, top: y, width: W }}>
         <button className="opt !justify-start bg-transparent" onClick={run(splitAtPlayhead)}>✂︎ Teilen am Abspielkopf</button>
         <button className="opt !justify-start bg-transparent" onClick={run(duplicateSelected)}>⧉ Duplizieren</button>

@@ -3,14 +3,32 @@ import { useUI } from './store/uiStore';
 import ProjectsScreen from './components/ProjectsScreen';
 import Editor from './components/Editor';
 import UpdateBanner from './components/UpdateBanner';
+import DownloadCenter from './components/DownloadCenter';
+import AudioTrimmer from './components/library/AudioTrimmer';
+import { useEffect, useState } from 'react';
+import { interruptedDownloads } from './downloads/center';
 
 export default function App() {
   const project = useProject((s) => s.project);
   const toasts = useUI((s) => s.toasts);
+  const modal = useUI((s) => s.modal);
+  const [resume, setResume] = useState<string[] | null>(null);
+  const [resumeNow, setResumeNow] = useState<string[] | undefined>();
+  useEffect(() => { interruptedDownloads().then((r) => r?.length && setResume(r)); }, []);
   return (
     <div className="h-full w-full flex flex-col">
       {project ? <Editor /> : <ProjectsScreen />}
       <UpdateBanner />
+      <AudioTrimmer />
+      {resume && !modal && (
+        <div className="fixed inset-x-2 bottom-4 z-[80] mx-auto max-w-md panel shadow-2xl p-3 flex items-center gap-3" style={{ marginBottom: 'env(safe-area-inset-bottom)' }} data-testid="resume-banner">
+          <span className="text-2xl">⬇️</span>
+          <div className="flex-1 text-sm"><b>Downloads unterbrochen</b><div className="text-xs text-slate-400">Im WLAN fortsetzen?</div></div>
+          <button className="opt" onClick={() => setResume(null)}>Später</button>
+          <button className="opt-on" onClick={() => { setResumeNow(resume); setResume(null); useUI.getState().setModal('downloads'); }}>Fortsetzen</button>
+        </div>
+      )}
+      {modal === 'downloads' && <DownloadCenter autoResume={resumeNow} onClose={() => { setResumeNow(undefined); useUI.getState().setModal(null); }} />}
       <div className="fixed left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 items-center pointer-events-none" style={{ top: "calc(env(safe-area-inset-top) + 56px)" }}>
         {toasts.map((t) => (
           <div key={t.id} className={`px-4 py-2 rounded-xl shadow-xl text-sm font-medium ${t.kind === 'error' ? 'bg-hot text-white' : t.kind === 'ok' ? 'bg-emerald-500 text-ink-950' : 'bg-ink-600 text-white'}`}>

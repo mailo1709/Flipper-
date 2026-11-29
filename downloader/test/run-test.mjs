@@ -23,6 +23,10 @@ console.log('▶ Testdateien erzeugen');
 for (let i = 1; i <= 8; i++) ff('-f', 'lavfi', '-i', `sine=frequency=${200 + i * 70}:duration=${i <= 4 ? 40 : 2}`, join(files, `snd${i}.wav`));
 for (let i = 1; i <= 5; i++) ff('-f', 'lavfi', '-i', `color=c=0x${(i * 0x332211).toString(16).padStart(6, '0')}:s=2400x3600:d=1`, '-frames:v', '1', join(files, `img${i}.png`));
 ff('-f', 'lavfi', '-i', 'testsrc2=s=1920x1080:d=3', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', join(files, 'vid1.mp4'));
+// B-Roll mit Ton und 2400 px Höhe (soll auf 1920 verkleinert werden, Ton bleibt)
+ff('-f', 'lavfi', '-i', 'testsrc=s=1350x2400:d=3', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', join(files, 'vid2.mp4'));
+// Musik mit klarem Beat (120 BPM) für die BPM-Erkennung
+ff('-f', 'lavfi', '-i', "aevalsrc='0.8*sin(2*PI*60*t)*exp(-25*mod(t,0.5))':d=40", join(files, 'beat.wav'));
 
 // ── Mock-Server ──
 let freesound429 = true;
@@ -44,6 +48,8 @@ const server = http.createServer((req, res) => {
     return json({ totalHits: 3, hits: [1, 2, 3].map((i) => ({ id: 100 + i, pageURL: `https://pixabay.com/x-${i}`, tags: 'ocean, sea, blue', user: 'tester', largeImageURL: `${B}/files/img${i}.png`, imageWidth: 2400, imageHeight: 3600 })) });
   }
   if (u.pathname === '/pixabay/videos/') {
+    const broll = u.searchParams.get('q') === 'nature';
+    if (broll) return json({ totalHits: 1, hits: [{ id: 901, pageURL: 'https://pixabay.com/v2', tags: 'nature, forest', user: 'tester', duration: 3, videos: { large: { url: `${B}/files/vid2.mp4`, width: 1350, height: 2400 }, medium: { url: `${B}/files/vid1.mp4`, width: 1920, height: 1080 } } }] });
     return json({ totalHits: 1, hits: [{ id: 900, pageURL: 'https://pixabay.com/v', tags: 'light leak', user: 'tester', duration: 3, videos: { medium: { url: `${B}/files/vid1.mp4`, width: 1920, height: 1080 } } }] });
   }
   if (u.pathname === '/freesound/search/text/') {
@@ -53,7 +59,7 @@ const server = http.createServer((req, res) => {
     const music = u.searchParams.get('filter').includes('[30 TO');
     const page = +u.searchParams.get('page');
     const mk = (id, file, lic = 'http://creativecommons.org/publicdomain/zero/1.0/') => ({ id, name: `Sound ${id}.wav`, tags: ['test'], duration: 5, license: lic, username: 'fs', url: `https://freesound.org/s/${id}`, previews: { 'preview-hq-mp3': `${B}/files/${file}` } });
-    if (music) return json({ next: page < 2 ? 'more' : null, results: page === 1 ? [mk(1, 'snd1.wav'), mk(2, 'snd1.wav' /* Duplikat */), mk(3, 'snd2.wav', 'http://creativecommons.org/licenses/by/4.0/' /* falsche Lizenz */)] : [mk(4, 'snd3.wav')] });
+    if (music) return json({ next: page < 2 ? 'more' : null, results: page === 1 ? [mk(1, 'beat.wav'), mk(2, 'beat.wav' /* Duplikat */), mk(3, 'snd2.wav', 'http://creativecommons.org/licenses/by/4.0/' /* falsche Lizenz */)] : [mk(4, 'snd3.wav')] });
     return json({ next: null, results: [mk(11, 'snd5.wav'), mk(12, 'snd6.wav'), mk(13, 'snd7.wav')] });
   }
   if (u.pathname === '/openverse/audio/') {
@@ -77,6 +83,7 @@ const cfg = {
   sfx: { sources: ['freesound'], maxDuration: 30, types: { whoosh: { count: 2, queries: ['whoosh'] } } },
   images: { sources: ['pixabay', 'openverse'], count: 4, orientation: 'vertical', queries: ['ocean'] },
   overlays: { sources: ['pixabay'], count: 1, queries: ['light leak'] },
+  videos: { sources: ['pixabay'], quality: 'large', maxSeconds: 60, maxSize: 1920, keepAudio: true, subs: { natur: { count: 1, queries: ['nature'] } } },
 };
 // packSizeGB wird durch 32-MB-Puffer negativ → eigenen Wert setzen
 cfg.packSizeGB = (32 * 1024 ** 2 + 300 * 1024) / 1024 ** 3;
@@ -118,6 +125,15 @@ const ov = catalog.items.find((i) => i.category === 'overlay');
 const pv = probe(join(cfg.outputDir, 'media', ov.file));
 pv.streams[0].codec_name === 'h264' && pv.streams.length === 1 ? ok(`Overlay-Video → H.264 ${pv.streams[0].width}×${pv.streams[0].height}, ohne Ton`) : fail('Overlay-Video');
 
+const vid = catalog.items.find((i) => i.category === 'video');
+if (vid) {
+  const pv2 = probe(join(cfg.outputDir, 'media', vid.file));
+  const vs2 = pv2.streams.find((x) => x.codec_type === 'video');
+  vs2.height <= 1920 && pv2.streams.some((x) => x.codec_type === 'audio') && vid.sub === 'natur' ? ok(`B-Roll-Video → ${vs2.width}×${vs2.height} mit Ton (videos/natur)`) : fail('B-Roll ' + JSON.stringify({ h: vs2.height, a: pv2.streams.length }));
+} else fail('kein B-Roll-Video');
+const beat = catalog.items.find((i) => i.category === 'music' && i.title === 'Sound 1');
+beat?.bpm && Math.abs(beat.bpm - 120) <= 2 ? ok(`BPM erkannt: ${beat.bpm}`) : fail('BPM ' + beat?.bpm);
+
 console.log('▶ Download (2. Lauf → fortsetzen, nichts doppelt)');
 const before = reqLog.filter((p) => p.startsWith('/files/')).length;
 r = await runAsync('download');
@@ -130,6 +146,7 @@ r = await runAsync('pack');
 console.log(r.out.split('\n').filter(Boolean).map((l) => '   | ' + l).join('\n'));
 const packDir = join(cfg.outputDir, 'packs');
 const packs = (await import('node:fs')).readdirSync(packDir).filter((f) => f.endsWith('.zip'));
+packs.some((p) => p.startsWith('seacut-videos-')) ? ok('Paket „seacut-videos-…“ für B-Roll') : fail('kein Video-Paket');
 packs.length >= 4 ? ok(`${packs.length} Pakete erzeugt`) : fail('Pakete ' + packs);
 let allItems = 0;
 for (const p of packs) {

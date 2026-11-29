@@ -66,7 +66,15 @@ async function syncCheck(label) {
   await sleep(250);
   const r = await page.locator('[data-testid=timeline]').evaluate((el) => ({ sl: el.scrollLeft, z: +el.dataset.zoom, t: +el.dataset.time, max: el.scrollWidth - el.clientWidth }));
   const want = Math.min(r.t * r.z, r.max);
-  Math.abs(r.sl - want) < 3 ? ok(`Abspielkopf synchron (${label})`) : fail(`Abspielkopf asynchron (${label}): scroll ${r.sl.toFixed(0)} ≠ ${want.toFixed(0)} (t=${r.t}, z=${r.z})`);
+  // Sichtbar prüfen: Lineal-Markierung 0:00 + t·Zoom muss genau unter dem Abspielkopf (Mitte) liegen
+  const vis = await page.evaluate(() => {
+    const tl = document.querySelector('[data-testid=timeline]');
+    const tick = tl.querySelector('[data-tick="0"]');
+    const tr = tl.getBoundingClientRect();
+    return { tickX: tick.getBoundingClientRect().left, center: tr.left + tr.width / 2 };
+  });
+  const under = (vis.center - vis.tickX) / r.z;
+  Math.abs(r.sl - want) < 3 && Math.abs(under - Math.min(r.t, r.max / r.z)) < 0.05 ? ok(`Abspielkopf synchron (${label})`) : fail(`Abspielkopf asynchron (${label}): scroll ${r.sl.toFixed(0)}/${want.toFixed(0)}, sichtbar ${under.toFixed(2)} s statt ${r.t} s`);
 }
 const clipStart = (loc) => loc.evaluate((el) => parseFloat(el.style.left));
 
@@ -167,6 +175,7 @@ try {
   await touch('touchEnd', []);
   await sleep(250);
   (await page.locator('[data-testid=clip-menu]').isVisible()) ? ok('Long-Press öffnet Kontextmenü') : fail('kein Kontextmenü');
+  await page.screenshot({ path: out + 'menu.png' });
   await sleep(450);
   await page.locator('[data-testid=clip-menu]').click({ position: { x: 5, y: 300 } }).catch(() => {});
   await page.locator('[data-testid=clip-menu]').waitFor({ state: 'hidden' }).catch(() => {});
@@ -249,10 +258,50 @@ try {
   await page.screenshot({ path: out + `${DEVICE}-sheet.png` });
   await closePanel();
 
+  step('Effekte, Keyframes, Maske, Rückwärts, Tempokurve, Chroma Key');
+  const vclips = page.locator('[data-testid=clip-video]');
+  await selectClip(vclips.nth(2));
+  await tool('clip-effect'); await page.click('[data-testid=fx-vhs]'); await closePanel();
+  await tool('clip-transform'); await page.click('[data-testid=kf-add]');
+  await page.locator('[data-testid=tr-scale]').fill('0.6'); await closePanel();
+  await tool('clip-mask'); await page.click('[data-testid=mask-heart]'); await closePanel();
+  // Video-Clip aus „Meine“ (WebM): Rückwärts + Bullet-Time, Ton trennen
+  let webm = null;
+  for (let i = 0; i < await vclips.count(); i++) if (/clip/i.test(await vclips.nth(i).innerText())) webm = vclips.nth(i);
+  await selectClip(webm);
+  await tool('clip-speed'); await page.click('[data-testid=reverse]'); await page.click('[data-testid=curve-bullet]'); await closePanel();
+  const sfxBefore = await page.locator('[data-testid=clip-sfx]').count();
+  await tool('clip-audio'); await page.click('[data-testid=detach-audio]');
+  await page.waitForFunction((n) => document.querySelectorAll('[data-testid=clip-sfx]').length > n, sfxBefore, { timeout: 20000 });
+  await closePanel();
+  ok('Effekt VHS, Keyframe + Größe, Herz-Maske, Rückwärts, Bullet-Time, Ton getrennt');
+  await selectClip(page.locator('[data-testid=clip-overlay]').first());
+  await tool('clip-chroma'); await page.click('[data-testid=chroma-green]'); await closePanel();
+  await selectClip(page.locator('[data-testid=clip-voice]').first());
+  await tool('clip-voice'); await page.click('[data-testid=vfx-radio]'); await page.click('[data-testid=vfx-apply]');
+  await page.waitForFunction(() => /Stimme bearbeitet/.test(document.body.innerText), null, { timeout: 30000 });
+  await closePanel();
+  ok('Chroma Key + Radio-Stimme angewendet');
+  const txtBefore = await page.locator('[data-testid=clip-text]').count();
+  await openPanel('edit'); await page.click('[data-testid=tile-templates]'); await page.click('[data-testid=tpl-mystery]');
+  await sleep(500);
+  const txtAfter = await page.locator('[data-testid=clip-text]').count();
+  txtAfter >= txtBefore + 5 ? ok(`Vorlage „Mystery“ eingefügt (+${txtAfter - txtBefore} Texte)`) : fail(`Vorlage: ${txtBefore} → ${txtAfter}`);
+  await closePanel();
+  for (const t of [0.5, 2.0, 4.6, 7.5]) {
+    await page.evaluate(() => 0);
+    await page.keyboard.press('Home');
+    for (let i = 0; i < Math.round(t * 30); i++) await page.keyboard.press('ArrowRight');
+    await sleep(300);
+  }
+  await page.screenshot({ path: out + `${DEVICE}-effects.png` });
+
   if (ONLY !== 'noexport') {
     step('Export');
     await page.click('[data-testid=export]');
     await page.waitForSelector('[data-testid=export-start]:not([disabled])');
+    const fast = DEVICE === 'phone';
+    if (fast) { await page.click('[data-testid=res-720]'); await page.click('[data-testid=fps-60]'); }
     const t0 = Date.now();
     await page.click('[data-testid=export-start]');
     await page.waitForSelector('[data-testid=export-done]', { timeout: 600000 });
@@ -267,7 +316,8 @@ try {
     const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', out + `${DEVICE}-export.mp4`]).toString());
     const vs = probe.streams.find((s) => s.codec_type === 'video');
     const as = probe.streams.find((s) => s.codec_type === 'audio');
-    vs?.codec_name === 'h264' && vs.height === 1920 ? ok(`Video h264 ${vs.width}x${vs.height} ${vs.r_frame_rate}`) : fail('Video-Stream ' + JSON.stringify(vs && { c: vs.codec_name, w: vs.width, h: vs.height }));
+    const wantH = fast ? 1280 : 1920, wantR = fast ? '60/1' : '30/1';
+    vs?.codec_name === 'h264' && vs.height === wantH && vs.r_frame_rate === wantR ? ok(`Video h264 ${vs.width}x${vs.height} ${vs.r_frame_rate}`) : fail('Video-Stream ' + JSON.stringify(vs && { c: vs.codec_name, w: vs.width, h: vs.height, r: vs.r_frame_rate }));
     as?.codec_name === 'aac' ? ok(`Audio aac ${as.sample_rate} Hz`) : fail('Audio-Stream ' + as?.codec_name);
   }
 

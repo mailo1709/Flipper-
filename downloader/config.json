@@ -6,17 +6,34 @@
   "maxImageSize": 1920,
   "concurrency": 3,
 
+  "videos": {
+    "sources": ["pixabay"],
+    "quality": "large",
+    "maxSeconds": 60,
+    "maxSize": 1920,
+    "keepAudio": true,
+    "subs": {
+      "natur":       { "count": 600, "queries": ["forest", "waterfall", "mountains", "flowers", "clouds timelapse", "sunset", "river", "rain", "snow", "autumn leaves", "desert", "aerial landscape"] },
+      "meer":        { "count": 600, "queries": ["ocean waves", "sea", "beach", "underwater", "ship", "cruise", "harbor", "surf", "island", "coral reef", "storm sea", "lighthouse"] },
+      "stadt":       { "count": 550, "queries": ["city night", "traffic", "skyline", "street", "neon lights", "subway", "people walking", "timelapse city", "rooftop", "bridge", "downtown"] },
+      "weltraum":    { "count": 400, "queries": ["space", "galaxy", "stars", "planet", "nebula", "earth from space", "moon", "milky way", "astronaut", "universe"] },
+      "horror":      { "count": 450, "queries": ["dark forest", "fog", "abandoned", "creepy", "haunted house", "candle dark", "storm night", "cemetery", "smoke dark", "old corridor"] },
+      "hintergrund": { "count": 600, "queries": ["abstract background", "particles", "bokeh", "loop background", "gradient", "light rays", "smoke", "ink", "geometric", "liquid", "glitter", "light leak"] },
+      "greenscreen": { "count": 400, "queries": ["green screen", "greenscreen", "chroma key", "green background", "green screen effect", "green screen animation"] }
+    }
+  },
+
   "music": {
     "sources": ["freesound", "openverse"],
     "minDuration": 30,
     "maxDuration": 420,
     "moods": {
-      "spannend": { "count": 85, "queries": ["suspense music", "tension music", "thriller soundtrack", "mystery music", "dramatic tension"] },
-      "traurig":  { "count": 85, "queries": ["sad piano", "melancholic music", "emotional piano", "sad strings", "nostalgic music"] },
-      "episch":   { "count": 85, "queries": ["epic orchestral", "cinematic music", "epic trailer", "heroic music", "epic drums"] },
-      "chill":    { "count": 85, "queries": ["lofi", "chill music", "ambient music", "relaxing music", "chillhop"] },
-      "horror":   { "count": 80, "queries": ["horror music", "creepy music", "dark ambient", "scary soundtrack", "horror drone"] },
-      "lustig":   { "count": 80, "queries": ["funny music", "comedy music", "happy ukulele", "quirky music", "cartoon music"] }
+      "spannend": { "count": 250, "queries": ["suspense", "tension", "thriller", "mystery", "dramatic", "investigation"] },
+      "traurig":  { "count": 250, "queries": ["sad piano", "melancholic", "emotional", "sad strings", "nostalgic", "heartbreak"] },
+      "episch":   { "count": 250, "queries": ["epic orchestral", "cinematic", "trailer", "heroic", "epic drums", "battle"] },
+      "chill":    { "count": 250, "queries": ["lofi", "chill", "ambient music", "relaxing", "chillhop", "jazz loop"] },
+      "horror":   { "count": 250, "queries": ["horror music", "creepy music", "dark ambient", "scary", "drone dark", "halloween"] },
+      "lustig":   { "count": 250, "queries": ["funny music", "comedy", "ukulele", "quirky", "cartoon", "happy"] }
     }
   },
 
@@ -24,28 +41,33 @@
     "sources": ["freesound", "openverse"],
     "maxDuration": 30,
     "types": {
-      "whoosh":   { "count": 200, "queries": ["whoosh", "swoosh", "swish", "transition whoosh", "air whoosh"] },
-      "hit":      { "count": 200, "queries": ["impact", "cinematic hit", "boom", "punch", "thud"] },
-      "riser":    { "count": 150, "queries": ["riser", "uplifter", "build up", "tension riser", "reverse cymbal"] },
-      "ambience": { "count": 250, "queries": ["ocean waves", "ship ambience", "rain ambience", "night crickets", "wind", "crowd ambience", "city ambience", "forest ambience"] },
-      "ui":       { "count": 200, "queries": ["ui click", "pop", "notification", "button click", "ding", "typing"] }
+      "whoosh":   { "count": 1200, "queries": ["whoosh", "swoosh", "swish", "transition", "air pass", "fast by"] },
+      "hit":      { "count": 1100, "queries": ["hit", "punch", "slam", "knock", "thud", "smack"] },
+      "impact":   { "count": 1000, "queries": ["impact", "cinematic boom", "explosion", "trailer hit", "bass drop", "braam"] },
+      "riser":    { "count": 800,  "queries": ["riser", "uplifter", "build up", "tension rise", "reverse cymbal", "sweep"] },
+      "ambience": { "count": 1500, "queries": ["ambience", "ocean waves", "ship engine", "rain", "wind", "crowd", "city ambience", "forest ambience", "night", "room tone"] },
+      "horror":   { "count": 1200, "queries": ["scream", "creepy", "ghost", "horror", "heartbeat", "door creak", "whisper", "monster"] },
+      "comedy":   { "count": 1000, "queries": ["cartoon", "boing", "funny", "fail", "laugh", "squeak", "slide whistle", "pop"] },
+      "ui":       { "count": 1100, "queries": ["click", "notification", "pop", "button", "ding", "typing", "beep", "swipe"] },
+      "natur":    { "count": 1100, "queries": ["birds", "water stream", "thunder", "fire crackling", "insects", "waves", "leaves", "rain drops"] }
     }
   },
 
   "images": {
     "sources": ["pixabay", "openverse"],
-    "count": 2000,
     "orientation": "vertical",
-    "queries": [
-      "ocean", "cruise ship", "sunset sea", "night sky", "stars", "storm", "lighthouse", "beach",
-      "city night", "forest", "fog", "mountains", "desert", "space", "abstract background", "texture",
-      "old house", "dark corridor", "candle", "rain window", "road", "mystery", "ancient ruins", "island"
-    ]
+    "subs": {
+      "hintergrund": { "count": 7000, "queries": ["background", "wallpaper", "sky", "sunset", "night sky", "ocean", "city night", "fog", "mountains", "space", "abstract", "gradient", "beach", "forest", "storm", "desert", "texture paper", "dark background"] },
+      "natur":       { "count": 5000, "queries": ["nature", "travel", "cruise ship", "island", "harbor", "lighthouse", "waterfall", "animals", "flowers", "landscape", "tropical", "snow"] },
+      "textur":      { "count": 3000, "queries": ["texture", "grunge", "paper", "wood", "concrete", "metal", "fabric", "marble", "rust"] },
+      "sticker":     { "count": 3000, "sources": ["pixabay"], "imageType": "vector", "queries": ["emoji", "arrow", "icon", "star", "heart", "speech bubble", "badge", "frame", "sticker", "cartoon"] }
+    }
   },
 
   "overlays": {
     "sources": ["pixabay"],
-    "count": 60,
-    "queries": ["light leak", "film grain", "bokeh", "dust particles", "lens flare", "smoke", "rain overlay", "snow falling"]
+    "count": 2000,
+    "images": true,
+    "queries": ["light leak", "bokeh", "lens flare", "film grain", "dust", "smoke overlay", "sparkle", "rain overlay", "snow overlay"]
   }
 }

@@ -32,11 +32,11 @@ function getWorker() {
   return worker;
 }
 
-function callWorker(msg: any): Promise<void> {
+function callWorker(msg: any, transfer: Transferable[] = []): Promise<void> {
   const id = ++seq;
   return new Promise((res, rej) => {
     pending.set(id, { res, rej });
-    getWorker().postMessage({ ...msg, id });
+    getWorker().postMessage({ ...msg, id }, transfer);
   });
 }
 
@@ -46,12 +46,21 @@ export async function writeFile(path: string, blob: Blob): Promise<void> {
   await db.blobs.put({ path, blob });
 }
 
+const dirs = new Map<string, Promise<FileSystemDirectoryHandle>>();
+function dirOf(parts: string[]): Promise<FileSystemDirectoryHandle> {
+  const key = parts.join('/');
+  let p = dirs.get(key);
+  if (!p) {
+    p = parts.length ? dirOf(parts.slice(0, -1)).then((d) => d.getDirectoryHandle(parts[parts.length - 1])) : navigator.storage.getDirectory();
+    p.catch(() => dirs.delete(key));
+    dirs.set(key, p);
+  }
+  return p;
+}
 async function getHandle(path: string): Promise<FileSystemFileHandle> {
   const parts = path.split('/').filter(Boolean);
   const name = parts.pop()!;
-  let dir = await navigator.storage.getDirectory();
-  for (const p of parts) dir = await dir.getDirectoryHandle(p);
-  return dir.getFileHandle(name);
+  return (await dirOf(parts)).getFileHandle(name);
 }
 
 export async function readFile(path: string): Promise<File | Blob> {
@@ -71,6 +80,31 @@ export async function deleteFile(path: string) {
   urlCache.delete(path);
   if (await hasOpfs()) await callWorker({ op: 'delete', path });
   await db.blobs.delete(path);
+}
+
+export interface FileWriter { write(chunk: Uint8Array): Promise<void>; close(): Promise<void>; abort(): Promise<void> }
+let sidSeq = 0;
+/** Datei stückweise schreiben (Downloads, Restore) – nie komplett im Arbeitsspeicher */
+export async function openFileWriter(path: string): Promise<FileWriter> {
+  urlCache.delete(path);
+  if (await hasOpfs()) {
+    const sid = ++sidSeq;
+    await callWorker({ op: 'open', path, sid });
+    return {
+      write: (chunk) => {
+        const buf = chunk.byteOffset === 0 && chunk.byteLength === chunk.buffer.byteLength ? chunk.buffer : chunk.slice().buffer;
+        return callWorker({ op: 'chunk', sid, chunk: buf }, [buf as ArrayBuffer]);
+      },
+      close: () => callWorker({ op: 'close', sid }),
+      abort: () => callWorker({ op: 'abort', sid }),
+    };
+  }
+  const parts: BlobPart[] = [];
+  return {
+    write: async (c) => { parts.push(c.slice()); },
+    close: async () => { await db.blobs.put({ path, blob: new Blob(parts) }); },
+    abort: async () => { parts.length = 0; },
+  };
 }
 
 const urlCache = new Map<string, Promise<string>>();

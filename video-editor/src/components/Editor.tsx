@@ -13,6 +13,9 @@ import Sheet from './Sheet';
 import PanelContent, { panelTitle } from './panels/PanelContent';
 import RecorderModal from './RecorderModal';
 import ExportModal from './ExportModal';
+import SubtitlesModal from './SubtitlesModal';
+import './inspector/AdvancedSections'; // registriert Effekte/Keyframes/Chroma/Maske/Tempo
+import './inspector/AudioSections'; // Ton trennen, Ausschnitt speichern, Stimm-Effekte
 
 export default function Editor() {
   useShortcuts();
@@ -55,6 +58,7 @@ export default function Editor() {
       <ClipMenu />
       {modal === 'record' && <RecorderModal onClose={() => setModal(null)} />}
       {modal === 'export' && <ExportModal onClose={() => setModal(null)} />}
+      {modal === 'subtitles' && <SubtitlesModal onClose={() => setModal(null)} />}
     </div>
   );
 }

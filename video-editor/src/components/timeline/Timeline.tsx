@@ -257,7 +257,7 @@ export default function Timeline() {
         <div style={{ width: contentW + pad * 2, paddingLeft: pad, paddingRight: pad, position: 'relative' }}>
           <div data-ruler className="sticky top-0 z-20 bg-ink-950/95" style={{ height: RULER_H }}>
             {ticks.map((t) => (
-              <div key={t} className="absolute top-0 h-full border-l border-ink-600 text-[10px] text-slate-500 pl-1 leading-[22px]" style={{ left: pad + t * zoom }}>
+              <div key={t} className="absolute top-0 h-full border-l border-ink-600 text-[10px] text-slate-500 pl-1 leading-[22px]" style={{ left: t * zoom }} data-tick={t}>
                 {fmtTime(t)}{t % 1 ? '.5' : ''}
               </div>
             ))}
@@ -269,7 +269,7 @@ export default function Timeline() {
               <div key={tr.kind} data-row={tr.kind} className={`relative border-b border-ink-800 ${lifted ? 'bg-ink-900/60' : ''}`} style={{ height: h }}>
                 <span className="sticky left-1 z-10 inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-ink-800/90 pointer-events-none" style={{ color: tr.color }}>{tr.label}</span>
                 {clips.filter((c) => c.track === tr.kind).map((c) => (
-                  <ClipView key={c.id} c={c} zoom={zoom} left={pad + c.start * zoom} lane={Ln.lanes.get(c.id) ?? 0} h={laneH(tr.kind)} color={tr.color} selected={c.id === selectedId} lifted={c.id === lifted} />
+                  <ClipView key={c.id} c={c} zoom={zoom} left={c.start * zoom} lane={Ln.lanes.get(c.id) ?? 0} h={laneH(tr.kind)} color={tr.color} selected={c.id === selectedId} lifted={c.id === lifted} />
                 ))}
               </div>
             );

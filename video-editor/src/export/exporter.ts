@@ -11,6 +11,9 @@ import { muxWithAudio, encodeWithFFmpeg } from './ffmpegFallback';
 
 export interface ExportOptions {
   bitrate: number; // bit/s
+  /** 1080 oder 720 (Breite bei 9:16) */
+  width?: number;
+  fps?: 30 | 60;
   onProgress: (p: number, label: string) => void;
   signal: AbortSignal;
   forceFFmpeg?: boolean;
@@ -18,7 +21,8 @@ export interface ExportOptions {
 
 export interface ExportResult { blob: Blob; method: string; seconds: number; thumb?: string }
 
-const H264_CANDIDATES = ['avc1.640028', 'avc1.4d0028', 'avc1.640032', 'avc1.42e028', 'avc1.42002a'];
+// 1080p60 braucht Level 4.2 (0x2a); 720p reicht Level 3.1/4.0
+const H264_CANDIDATES = ['avc1.640028', 'avc1.64002a', 'avc1.4d0028', 'avc1.4d002a', 'avc1.640032', 'avc1.42e028', 'avc1.42002a'];
 
 async function pickVideoConfig(w: number, h: number, fps: number, bitrate: number): Promise<VideoEncoderConfig | null> {
   if (typeof (window as any).VideoEncoder === 'undefined') return null;
@@ -56,7 +60,9 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 export async function exportProject(project: Project, opts: ExportOptions): Promise<ExportResult> {
   const t0 = performance.now();
   const d = project.data;
-  const W = d.width, H = d.height, fps = d.fps;
+  const W = opts.width ?? d.width;
+  const H = Math.round((W * d.height) / d.width / 2) * 2;
+  const fps = opts.fps ?? d.fps;
   const duration = projectDuration(d);
   if (duration <= 0) throw new Error('Das Projekt ist leer.');
   const frames = Math.ceil(duration * fps);

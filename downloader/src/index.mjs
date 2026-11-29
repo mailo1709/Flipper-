@@ -5,6 +5,7 @@ import { loadEnv, loadConfig, ROOT, readJson, fmtBytes } from './util.mjs';
 import { runDownload } from './download.mjs';
 import { runPack } from './pack.mjs';
 import { runAddLocal } from './addLocal.mjs';
+import { runModel } from './model.mjs';
 import { FFMPEG } from './media.mjs';
 
 loadEnv();
@@ -39,6 +40,9 @@ switch (cmd) {
   case 'status':
     status();
     break;
+  case 'model':
+    await runModel(outDir);
+    break;
   case 'add-local':
     await runAddLocal(cfg, outDir, args);
     break;
@@ -48,5 +52,6 @@ switch (cmd) {
   npm run download -- --only music/episch,sfx   nur bestimmte Kategorien
   npm run pack                  ZIP-Pakete (≤ ${cfg.packSizeGB} GB) bauen → ${outDir}/packs
   npm run status                Übersicht
+  npm run model                 Untertitel-Modell (Whisper, ~45 MB) als ZIP für den Offline-Import
   npm run add-local -- --dir <Ordner> --category music --sub episch --license "Pixabay Content License" --source Pixabay`);
 }

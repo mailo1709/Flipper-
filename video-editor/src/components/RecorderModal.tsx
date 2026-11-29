@@ -8,6 +8,8 @@ import { probeAudio } from '../library/thumbs';
 import { addAsset } from '../store/actions';
 import { toast } from '../store/uiStore';
 import { fmtTime } from './format';
+import { processVoice } from '../library/audioTools';
+import { putAsset } from '../engine/assets';
 
 type Phase = 'setup' | 'countdown' | 'recording' | 'saving';
 
@@ -27,6 +29,7 @@ export default function RecorderModal({ onClose }: { onClose: () => void }) {
   const [err, setErr] = useState<string | null>(null);
   const [withPlayback, setWithPlayback] = useState(true);
   const [useCountdown, setUseCountdown] = useState(true);
+  const [autoClean, setAutoClean] = useState(true);
   const streamRef = useRef<MediaStream | null>(null);
   const recRef = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
@@ -118,7 +121,10 @@ export default function RecorderModal({ onClose }: { onClose: () => void }) {
       let duration = (performance.now() - t0.current) / 1000, peaks: number[] | undefined;
       try { const p = await probeAudio(blob); duration = p.duration; peaks = p.peaks; } catch {}
       const n = new Date();
-      const asset = await saveBlobAsset(blob, { title: `Voiceover ${n.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`, category: 'voice', ext, duration, peaks });
+      let asset = await saveBlobAsset(blob, { title: `Voiceover ${n.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`, category: 'voice', ext, duration, peaks });
+      if (autoClean) {
+        try { putAsset(asset); asset = await processVoice(asset, { denoise: true, normalize: true, fx: 'clean' }); } catch (e) { console.warn('Säubern fehlgeschlagen', e); }
+      }
       addAsset(asset, { track: 'voice', at: startAt.current });
       useProject.getState().setTime(startAt.current + duration);
       toast('Voiceover gespeichert', 'ok');
@@ -145,7 +151,8 @@ export default function RecorderModal({ onClose }: { onClose: () => void }) {
         {phase === 'setup' && (
           <>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={withPlayback} onChange={(e) => setWithPlayback(e.target.checked)} /> Video während der Aufnahme abspielen (Kopfhörer empfohlen)</label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={useCountdown} onChange={(e) => setUseCountdown(e.target.checked)} /> 3-Sekunden-Countdown</label>
+            <label className="flex items-center gap-2 text-sm min-h-[44px]"><input type="checkbox" checked={useCountdown} onChange={(e) => setUseCountdown(e.target.checked)} /> 3-Sekunden-Countdown</label>
+            <label className="flex items-center gap-2 text-sm min-h-[44px]"><input type="checkbox" checked={autoClean} onChange={(e) => setAutoClean(e.target.checked)} data-testid="auto-clean" /> Automatisch säubern & Lautheit angleichen</label>
             <p className="text-xs text-slate-400">Aufnahme startet am Abspielkopf ({fmtTime(useProject.getState().time, true)}).</p>
             <button className="btn-danger !py-4 !text-lg" onClick={start} disabled={!!err && !streamRef.current} data-testid="rec-start">● Aufnahme starten</button>
           </>

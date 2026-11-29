@@ -6,12 +6,13 @@ import { putAsset, getAsset } from '../engine/assets';
 import { defaultText, ensureFont } from '../engine/text';
 import { toast } from './uiStore';
 import { packMainTrack, insertMain, splitClip, maxDuration, type SourceInfo } from '../timeline/logic';
+import { realignWords } from '../subtitles/build';
 
 export function trackForAsset(a: Asset): TrackKind {
   if (a.category === 'music') return 'music';
   if (a.category === 'sfx') return 'sfx';
   if (a.category === 'voice') return 'voice';
-  if (a.category === 'overlay') return 'overlay';
+  if (a.category === 'overlay' || a.sub === 'sticker') return 'overlay';
   if (a.kind === 'audio') return 'music';
   return 'video';
 }
@@ -40,7 +41,8 @@ export function addAsset(a: Asset, opts: { track?: TrackKind; at?: number } = {}
   const clip = baseClip(track, t, duration, { assetId: a.id });
   if (a.kind !== 'audio') { clip.fit = 'cover'; clip.filter = 'none'; clip.kenBurns = a.kind === 'image' && track === 'video' ? 'zoomin' : 'none'; }
   if (a.kind === 'video') clip.volume = 1;
-  if (track === 'overlay') { clip.blend = 'screen'; clip.opacity = 0.8; clip.duration = Math.min(duration, Math.max(3, projectDuration(st.project.data) - t)); }
+  if (track === 'overlay' && a.sub === 'sticker') { clip.blend = 'normal'; clip.fit = 'contain'; clip.transform = { x: 0.5, y: 0.4, scale: 0.45, rotation: 0, opacity: 1 }; }
+  else if (track === 'overlay') { clip.blend = 'screen'; clip.opacity = 0.8; clip.duration = Math.min(duration, Math.max(3, projectDuration(st.project.data) - t)); }
   if (track === 'music') { clip.volume = 0.6; clip.fadeIn = 0.5; clip.fadeOut = 1.5; }
   st.commit((d) => {
     if (track === 'video') {
@@ -80,7 +82,11 @@ export function updateText(id: string, patch: Partial<TextStyle>, live = false) 
   const st = useProject.getState();
   const fn = (d: ProjectData) => {
     const c = d.clips.find((x) => x.id === id);
-    if (c?.text) c.text = { ...c.text, ...patch };
+    if (!c?.text) return;
+    const next = { ...c.text, ...patch };
+    // Untertitel-Text geändert → Wort-Zeiten für das Highlight neu zuordnen
+    if (patch.content !== undefined && c.text.words) next.words = realignWords(patch.content, c.text.words, c.duration);
+    c.text = next;
   };
   if (patch.font) ensureFont(patch.font);
   live ? st.live(fn) : st.commit(fn);

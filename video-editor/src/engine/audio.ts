@@ -5,6 +5,19 @@ import type { Clip, ProjectData } from '../types';
 import { getAsset } from './assets';
 import { decodeAudio } from './audioContext';
 import { readFile } from '../storage/files';
+import { sourceTime, rateAt } from './motion';
+
+const reversed = new WeakMap<AudioBuffer, AudioBuffer>();
+/** Umgedrehte Kopie eines Puffers (gecacht) */
+function reverseBuffer(ctx: BaseAudioContext, b: AudioBuffer): AudioBuffer {
+  let r = reversed.get(b);
+  if (!r) {
+    r = ctx.createBuffer(b.numberOfChannels, b.length, b.sampleRate);
+    for (let ch = 0; ch < b.numberOfChannels; ch++) { const src = b.getChannelData(ch), dst = r.getChannelData(ch); for (let i = 0, n = src.length; i < n; i++) dst[i] = src[n - 1 - i]; }
+    reversed.set(b, r);
+  }
+  return r;
+}
 
 export function isAudible(c: Clip): boolean {
   if (c.track === 'voice' || c.track === 'music' || c.track === 'sfx') return true;
@@ -99,16 +112,28 @@ export function scheduleAudio(
     if (end <= from) continue;
     const tlStart = Math.max(from, c.start);
     const offsetInClip = tlStart - c.start;
-    const srcOffset = c.inPoint + offsetInClip * c.speed;
-    if (srcOffset >= buf.duration) continue;
+    const hasCurve = !!c.speedCurve && c.speedCurve !== 'none';
+    const srcAt = sourceTime(c, tlStart);
+    if (srcAt >= buf.duration) continue;
+    // Rückwärts: im umgedrehten Puffer vorwärts spielen
+    const useBuf = c.reverse ? reverseBuffer(ctx, buf) : buf;
+    const srcOffset = c.reverse ? Math.max(0, buf.duration - srcAt) : srcAt;
     const startAt = when + (tlStart - from);
-    const playDur = Math.min((c.duration - offsetInClip) * c.speed, buf.duration - srcOffset);
-    const tlDur = playDur / c.speed;
+    const tlDur = Math.min(c.duration - offsetInClip, hasCurve ? Infinity : (buf.duration - srcOffset) / c.speed);
+    const playDur = tlDur * c.speed;
     if (tlDur <= 0.01) continue;
 
     const src = ctx.createBufferSource();
-    src.buffer = buf;
+    src.buffer = useBuf;
     src.playbackRate.value = c.speed;
+    if (hasCurve) {
+      // Tempokurve: Abspielrate über die Zeit automatisieren
+      const n = Math.max(2, Math.ceil(tlDur * 20));
+      const rates = new Float32Array(n);
+      for (let i = 0; i < n; i++) rates[i] = rateAt(c, (offsetInClip + (i / (n - 1)) * tlDur) / c.duration);
+      src.playbackRate.setValueAtTime(rates[0], startAt);
+      try { src.playbackRate.setValueCurveAtTime(rates, startAt, tlDur); } catch { /* konstant */ }
+    }
     const g = ctx.createGain();
     const n = Math.max(2, Math.ceil(tlDur * RATE) + 1);
     const curve = new Float32Array(n);
@@ -124,7 +149,8 @@ export function scheduleAudio(
       g.gain.value = curve[0];
     }
     src.connect(g).connect(master);
-    src.start(startAt, srcOffset, playDur);
+    if (hasCurve) { src.start(startAt, srcOffset); src.stop(startAt + tlDur); }
+    else src.start(startAt, srcOffset, playDur);
     sources.push(src);
   }
   return {

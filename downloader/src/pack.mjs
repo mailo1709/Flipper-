@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { ZipWriter } from './zip.mjs';
 import { readJson, fmtBytes } from './util.mjs';
 
-const NAMES = { music: 'musik', sfx: 'sounds', image: 'bilder', overlay: 'overlays' };
+const NAMES = { video: 'videos', music: 'musik', sfx: 'sounds', image: 'bilder', overlay: 'overlays' };
 
 function csvEscape(s) { s = String(s ?? ''); return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }
 
@@ -25,7 +25,7 @@ export async function runPack(cfg, outDir) {
   writeFileSync(join(outDir, 'CREDITS.csv'), creditsCsv(items));
 
   const made = [];
-  for (const cat of ['music', 'sfx', 'image', 'overlay']) {
+  for (const cat of ['video', 'music', 'sfx', 'image', 'overlay']) {
     const list = items.filter((i) => i.category === cat).sort((a, b) => String(a.sub).localeCompare(String(b.sub)) || a.title.localeCompare(b.title));
     if (!list.length) continue;
     // Gierig in Pakete ≤ limit aufteilen

@@ -49,6 +49,20 @@ export const TEXT_PRESETS: { label: string; style: Partial<TextStyle> & { kind: 
   { label: 'Kino', style: { kind: 'title', font: 'Playfair Display', uppercase: false, outlineWidth: 0, size: 96, italic: true, animIn: 'blur', animOut: 'blur', animDuration: 0.8 } },
   { label: 'Comic', style: { kind: 'title', font: 'Bangers', color: '#fde047', outlineColor: '#7c2d12', outlineWidth: 10, size: 130 } },
   { label: 'Schreibmaschine', style: { kind: 'subtitle', animIn: 'typewriter', animDuration: 1.2, box: true, font: 'Inter' } },
+  { label: 'Karaoke-Untertitel', style: { kind: 'subtitle', box: false, color: '#ffffff', highlightColor: '#facc15', outlineWidth: 7, font: 'Montserrat', bold: true, size: 70, uppercase: true, animIn: 'pop', animDuration: 0.2 } },
+  { label: 'Neon', style: { kind: 'title', font: 'Bebas Neue', color: '#f0abfc', outlineWidth: 0, shadowColor: '#d946ef', shadowBlur: 40, shadowOffset: 0, size: 130, animIn: 'blur' } },
+  { label: 'Breaking News', style: { kind: 'subtitle', font: 'Oswald', bold: true, uppercase: true, box: true, boxColor: 'rgba(220,38,38,0.95)', size: 64, y: 0.85, animIn: 'slideup' } },
+  { label: 'Zitat', style: { kind: 'title', font: 'Playfair Display', italic: true, uppercase: false, outlineWidth: 0, size: 78, content: '„Dein Zitat hier“', animIn: 'fade', animDuration: 0.8 } },
+  { label: 'Kapitel', style: { kind: 'title', font: 'Bebas Neue', size: 90, content: 'KAPITEL 1', y: 0.45, outlineWidth: 0, shadowBlur: 0, box: true, boxColor: 'rgba(0,0,0,0.7)', animIn: 'zoom' } },
+  { label: 'Große Zahl', style: { kind: 'title', font: 'Anton', size: 260, content: '3', y: 0.45, animIn: 'pop', animOut: 'zoom' } },
+  { label: 'Warnung', style: { kind: 'subtitle', font: 'Oswald', bold: true, uppercase: true, box: true, boxColor: 'rgba(250,204,21,0.95)', color: '#111111', size: 58, content: '⚠ Achtung Spoiler', y: 0.15, animIn: 'pop' } },
+  { label: 'Handschrift', style: { kind: 'title', font: 'Permanent Marker', uppercase: false, size: 96, outlineWidth: 0, shadowBlur: 12, content: 'Ganz ehrlich…', animIn: 'typewriter', animDuration: 1 } },
+  { label: 'Elegant', style: { kind: 'title', font: 'Pacifico', uppercase: false, size: 92, outlineWidth: 0, color: '#fde68a', content: 'Sommernacht', animIn: 'blur', animDuration: 0.9 } },
+  { label: 'Minimal', style: { kind: 'subtitle', font: 'Inter', bold: false, box: false, outlineWidth: 0, shadowBlur: 6, size: 48, uppercase: false, animIn: 'fade' } },
+  { label: 'Retro', style: { kind: 'title', font: 'Bangers', color: '#22d3ee', outlineColor: '#db2777', outlineWidth: 8, size: 120, animIn: 'slidedown' } },
+  { label: 'Hook oben', style: { kind: 'title', font: 'Montserrat', bold: true, size: 76, y: 0.16, uppercase: false, box: true, boxColor: 'rgba(255,255,255,0.95)', color: '#111111', outlineWidth: 0, shadowBlur: 0, content: 'Wusstest du, dass …?', animIn: 'pop' } },
+  { label: 'Teil 2', style: { kind: 'subtitle', font: 'Oswald', bold: true, size: 56, x: 0.82, y: 0.08, box: true, boxColor: 'rgba(0,0,0,0.6)', content: 'Teil 2', uppercase: true, animIn: 'fade' } },
+  { label: 'Grusel-Untertitel', style: { kind: 'subtitle', font: 'Creepster', box: false, color: '#f87171', outlineWidth: 4, size: 64, uppercase: false, animIn: 'blur' } },
 ];
 
 export async function ensureFont(family: string) {
@@ -73,7 +87,14 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number): string
  * Zeichnet Text in ein Canvas in Ausgabegröße. charsFrac für Schreibmaschine.
  * Liefert den Mittelpunkt des Textblocks (normiert), als Pivot für Animationen.
  */
-export function drawText(ctx: CanvasRenderingContext2D, s: TextStyle, W: number, H: number, charsFrac = 1): { cx: number; cy: number } {
+/** Index des gerade gesprochenen Wortes (Wort-für-Wort-Untertitel) oder -1 */
+export function activeWord(s: TextStyle, local: number): number {
+  if (!s.words?.length) return -1;
+  for (let i = s.words.length - 1; i >= 0; i--) if (local >= s.words[i].s) return local <= s.words[i].e + 0.25 || i === s.words.length - 1 ? i : -1;
+  return -1;
+}
+
+export function drawText(ctx: CanvasRenderingContext2D, s: TextStyle, W: number, H: number, charsFrac = 1, active = -1): { cx: number; cy: number } {
   const k = W / 1080;
   const size = s.size * k;
   ctx.save();
@@ -90,6 +111,9 @@ export function drawText(ctx: CanvasRenderingContext2D, s: TextStyle, W: number,
       break;
     }
   }
+  // Wortindex, mit dem jede Zeile beginnt (für das Highlight)
+  const lineStart: number[] = [];
+  { let n = 0; for (const ln of lines) { lineStart.push(n); n += ln.split(' ').filter(Boolean).length; } }
   const lh = size * 1.18;
   const blockH = lh * lines.length;
   const cx = s.x * W;
@@ -125,8 +149,24 @@ export function drawText(ctx: CanvasRenderingContext2D, s: TextStyle, W: number,
       ctx.strokeText(ln, ax, y);
       ctx.shadowColor = 'transparent';
     }
-    ctx.fillStyle = s.color;
-    ctx.fillText(ln, ax, y);
+    if (active >= 0 && s.highlightColor) {
+      // Wort für Wort zeichnen, aktives Wort hervorheben
+      const words = ln.split(' ');
+      const total = ctx.measureText(ln).width;
+      let x = s.align === 'center' ? ax - total / 2 : s.align === 'left' ? ax : ax - total;
+      const saveAlign = ctx.textAlign;
+      ctx.textAlign = 'left';
+      words.forEach((w, wi) => {
+        const gi = lineStart[i] + wi;
+        ctx.fillStyle = gi === active ? s.highlightColor! : s.color;
+        ctx.fillText(w, x, y);
+        x += ctx.measureText(w + ' ').width;
+      });
+      ctx.textAlign = saveAlign;
+    } else {
+      ctx.fillStyle = s.color;
+      ctx.fillText(ln, ax, y);
+    }
     ctx.shadowColor = 'transparent';
   });
   ctx.restore();
