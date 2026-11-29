@@ -5,16 +5,20 @@ import { useUI } from '../../store/uiStore';
 
 const TOOLS: { icon: string; name: string; how: string; status: 'ok' | 'model' | 'soon' | 'no' }[] = [
   { icon: '💬', name: 'Automatische Untertitel (Wort für Wort)', how: 'Editor → Text → Auto-Untertitel', status: 'model' },
-  { icon: '🎙', name: 'Stimme säubern (Rauschen weg, Lautheit angleichen)', how: 'Audio-Clip antippen → Audio → Stimme säubern', status: 'ok' },
-  { icon: '🥁', name: 'Tempo-Erkennung (BPM) für Musik', how: 'Läuft automatisch beim Import, Suche nach BPM in Musik', status: 'ok' },
-  { icon: '🗣', name: 'Stimm-Effekte (Roboter, Monster, Helium …)', how: 'Audio-Clip antippen → Audio → Stimm-Effekt', status: 'ok' },
-  { icon: '🟩', name: 'Greenscreen entfernen (Chroma-Key)', how: 'Clip antippen → Freistellen', status: 'ok' },
-  { icon: '✂️', name: 'Hintergrund entfernen / Personen freistellen', how: 'In Arbeit (lokales Modell)', status: 'soon' },
-  { icon: '🔇', name: 'Stille automatisch herausschneiden', how: 'In Arbeit', status: 'soon' },
-  { icon: '🎬', name: 'Szenen erkennen & automatisch teilen', how: 'In Arbeit', status: 'soon' },
-  { icon: '🎵', name: 'Schnitte im Takt der Musik (Beat-Sync)', how: 'In Arbeit', status: 'soon' },
-  { icon: '🎨', name: 'Automatische Farbkorrektur', how: 'In Arbeit', status: 'soon' },
+  { icon: '✂️', name: 'Person freistellen (Hintergrund entfernen)', how: 'Clip antippen → ✨ KI → Person freistellen', status: 'ok' },
+  { icon: '🔇', name: 'Stille automatisch herausschneiden', how: 'Sprach- oder Video-Clip → ✨ KI → Stille entfernen', status: 'ok' },
+  { icon: '🎬', name: 'Szenen erkennen & automatisch teilen', how: 'Video-Clip → ✨ KI → Szenen teilen', status: 'ok' },
+  { icon: '🥁', name: 'Im Takt schneiden (Beat-Sync)', how: 'Musik-Clip → ✨ KI → Im Takt schneiden', status: 'ok' },
+  { icon: '🎨', name: 'Automatische Farbkorrektur', how: 'Clip → ✨ KI → Auto-Farbe (oder Filter → Anpassen → ✨ Auto)', status: 'ok' },
+  { icon: '🎯', name: 'Bewegung verfolgen (Sticker/Text folgt einem Objekt)', how: 'Overlay- oder Text-Clip → ✨ KI → Verfolgen', status: 'ok' },
+  { icon: '🎙', name: 'Stimme säubern (Rauschen weg, Lautheit angleichen)', how: 'Audio-Clip → Audio → Stimme säubern', status: 'ok' },
+  { icon: '🗣', name: 'Stimm-Effekte (Roboter, Monster, Helium …)', how: 'Audio-Clip → Stimme', status: 'ok' },
+  { icon: '🥁', name: 'Tempo-Erkennung (BPM) für Musik', how: 'Läuft automatisch beim Import', status: 'ok' },
+  { icon: '🟩', name: 'Greenscreen entfernen (Chroma-Key)', how: 'Overlay-Clip → Chroma', status: 'ok' },
+  { icon: '🔍', name: 'Objekte erkennen (Hund, Auto, Tasse …)', how: 'Braucht ein großes Erkennungs-Modell aus dem Internet – kommt evtl. später als Download.', status: 'soon' },
+  { icon: '⬆️', name: 'KI-Hochskalieren', how: 'Echte KI-Hochskalierung ist für Handys im Browser zu langsam. Export in 2K/4K skaliert klassisch hoch.', status: 'no' },
   { icon: '🎥', name: 'KI-Videos erzeugen', how: 'Nicht möglich: braucht Rechenzentren mit großen Grafikkarten. Ein iPhone/iPad im Browser schafft das offline nicht.', status: 'no' },
+  { icon: '🖼', name: 'KI-Bilder erzeugen', how: 'Nicht möglich offline auf dem Handy: Bild-KIs brauchen mehrere GB Speicher und eine starke Grafikkarte.', status: 'no' },
 ];
 
 export default function AiToolsModal({ onClose }: { onClose: () => void }) {

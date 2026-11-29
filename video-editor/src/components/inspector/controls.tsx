@@ -18,7 +18,7 @@ export function Slider({ value, min, max, step, onChange, fmt, testid }: { value
         onPointerDown={() => useProject.getState().beginGesture()}
         onPointerUp={() => useProject.getState().undoIfUnchanged()}
         onChange={(e) => onChange(+e.target.value, true)} />
-      <span className="text-xs tabular-nums text-slate-300 w-12 text-right shrink-0">{fmt ? fmt(value) : value}</span>
+      <span className="text-xs tabular-nums text-slate-300 min-w-[3rem] text-right shrink-0 whitespace-nowrap">{fmt ? fmt(value) : value}</span>
     </div>
   );
 }

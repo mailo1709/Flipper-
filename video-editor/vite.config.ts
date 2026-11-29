@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { execSync } from 'node:child_process';
+import { cpSync, mkdirSync, existsSync } from 'node:fs';
 import pkg from './package.json';
 
 // Basis-Pfad: lokal/Vercel relativ, auf GitHub Pages z. B. /Flipper-/seacut/
@@ -10,6 +11,15 @@ let sha = (process.env.GITHUB_SHA || '').slice(0, 7);
 try { if (!sha) sha = execSync('git rev-parse --short HEAD').toString().trim(); } catch { sha = 'dev'; }
 const version = `${pkg.version}+${sha}`;
 const buildDate = new Date().toISOString().slice(0, 16).replace('T', ' ');
+
+// Personen-Freistellung (MediaPipe, Apache-2.0) als statische Dateien mitliefern → offline nutzbar
+const MP = 'node_modules/@mediapipe/selfie_segmentation';
+if (existsSync(MP)) {
+  mkdirSync('public/mediapipe', { recursive: true });
+  for (const f of ['selfie_segmentation.js', 'selfie_segmentation.binarypb', 'selfie_segmentation.tflite',
+    'selfie_segmentation_solution_simd_wasm_bin.js', 'selfie_segmentation_solution_simd_wasm_bin.wasm', 'selfie_segmentation_solution_simd_wasm_bin.data',
+    'selfie_segmentation_solution_wasm_bin.js', 'selfie_segmentation_solution_wasm_bin.wasm']) cpSync(`${MP}/${f}`, `public/mediapipe/${f}`);
+}
 
 export default defineConfig({
   plugins: [
@@ -38,7 +48,7 @@ export default defineConfig({
       },
       workbox: {
         // App-Shell inkl. ffmpeg.wasm (≈31 MB) und aller Fonts komplett vorab cachen
-        globPatterns: ['**/*.{js,css,html,wasm,woff2,woff,png,svg,ico,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,wasm,woff2,woff,png,svg,ico,webmanifest,tflite,binarypb,data}'],
         maximumFileSizeToCacheInBytes: 64 * 1024 * 1024,
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,

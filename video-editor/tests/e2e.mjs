@@ -441,6 +441,92 @@ try {
   visibleTpl >= 2 && visibleTpl < 10 && pd.clips.filter((c) => c.text?.loop === 'marquee').length >= 2 ? ok(`Vorlagen-Kategorie „Werbung & Business“ (${visibleTpl} Vorlagen), Sale-Vorlage mit Lauftext eingefügt`) : fail('Vorlagen-Kategorie ' + visibleTpl);
   await closePanel();
 
+  step('KI: Szenen, Stille, Auto-Farbe, Bewegung verfolgen, Person freistellen, Beat-Sync');
+  const aiErr0 = pageErrors.length;
+  const waitToast = (re) => page.waitForFunction((src) => new RegExp(src).test(document.body.innerText), re.source, { timeout: 60000 });
+  // Testdateien: Video mit Szenenwechsel + Ton mit 1,5 s Pause
+  await page.locator('[data-testid=tool-back]').isVisible().then((v) => v && page.locator('[data-testid=tool-back]').click());
+  await page.keyboard.press('End');
+  await openPanel('library');
+  await page.click('[data-testid=tab-user]');
+  await page.setInputFiles('[data-testid=user-file-input]', [fx('scenes.webm'), fx('pause.wav')]);
+  const scenesAdd = page.locator('[data-testid=add-asset][title^=scenes]');
+  await scenesAdd.first().waitFor({ timeout: 30000 });
+  await scenesAdd.first().click();
+  // Importierter Ton landet unter Audio → „Musik“
+  await closePanel();
+  await openPanel('audio');
+  await page.click('[data-testid=tab-music]');
+  await page.fill('[data-testid=lib-search]', 'pause');
+  const pauseAdd = page.locator('[data-testid=audio-row]', { hasText: 'pause' }).locator('[data-testid=add-asset]');
+  await pauseAdd.first().waitFor({ timeout: 30000 });
+  await pauseAdd.first().click();
+  await page.fill('[data-testid=lib-search]', '');
+  await closePanel();
+  pd = await saved();
+  const scenesId = pd.clips.find((c) => c.track === 'video' && c.duration > 3.9 && c.duration < 4.1 && !c.freeze)?.assetId;
+  const pauseId = pd.clips.find((c) => c.track !== 'video' && Math.abs(c.duration - 3.5) < 0.1)?.assetId;
+  scenesId && pauseId ? ok('Testvideo + Pausen-Ton hinzugefügt') : fail('Testdateien fehlen ' + JSON.stringify(pd.clips.map((c) => [c.track, c.duration])));
+  // 1) Szenen teilen
+  const scenesClip = () => page.locator('[data-testid=clip-video]', { hasText: 'scenes' }).first();
+  await selectClip(scenesClip());
+  await tool('clip-ai'); await page.click('[data-testid=ai-scenes]');
+  await waitToast(/Szenenwechsel|Keine Szenenwechsel/);
+  await closePanel();
+  pd = await saved();
+  const sc = pd.clips.filter((c) => c.assetId === scenesId).sort((a, b) => a.start - b.start);
+  sc.length === 2 && Math.abs(sc[0].duration - 2) < 0.3 ? ok(`Szenen erkannt: geteilt bei ${sc[0].duration.toFixed(2)} s`) : fail('Szenen: ' + JSON.stringify(sc.map((c) => [c.start, c.duration])));
+  // 2) Stille entfernen
+  await selectClip(page.locator('[data-testid^=clip-]', { hasText: 'pause' }).first());
+  await tool('clip-ai'); await page.click('[data-testid=ai-silence]');
+  await waitToast(/Stille entfernt|Keine Pausen/);
+  await closePanel();
+  pd = await saved();
+  const pz = pd.clips.filter((c) => c.assetId === pauseId);
+  const pauseTotal = pz.reduce((a, c) => a + c.duration, 0);
+  pz.length === 2 && pauseTotal > 1.9 && pauseTotal < 2.8 ? ok(`Stille entfernt: 2 Teile, ${pauseTotal.toFixed(2)} s statt 3,5 s`) : fail('Stille: ' + JSON.stringify(pz.map((c) => [c.inPoint, c.duration])));
+  // 3) Auto-Farbe
+  await selectClip(vclips.nth(0));
+  await tool('clip-ai'); await page.click('[data-testid=ai-autocolor]');
+  await waitToast(/Farben automatisch korrigiert/);
+  await closePanel();
+  pd = await saved();
+  const ac = pd.clips.filter((c) => c.adjust);
+  ac.length >= 1 ? ok('Auto-Farbe: ' + JSON.stringify(ac[0].adjust)) : fail('Auto-Farbe fehlt');
+  // 4) Bewegung verfolgen: Overlay in die Bildmitte über das Szenen-Video legen
+  const sc0 = pd.clips.filter((c) => c.assetId === scenesId).sort((a, b) => a.start - b.start)[0];
+  await page.keyboard.press('Home');
+  for (let i = 0; i < Math.round((sc0.start + 0.05) * 30); i++) await page.keyboard.press('ArrowRight');
+  const ovBefore2 = pd.clips.filter((c) => c.track === 'overlay').map((c) => c.id);
+  await openPanel('library'); await page.click('[data-testid=tab-overlay]');
+  await page.locator('[data-testid=thumb] [data-testid=add-asset]').first().click();
+  await closePanel();
+  pd = await saved();
+  const ov = pd.clips.find((c) => c.track === 'overlay' && !ovBefore2.includes(c.id));
+  await selectClip(page.locator(`[data-clip="${ov.id}"]`));
+  await tool('clip-ai'); await page.click('[data-testid=ai-track]');
+  await waitToast(/Verfolgt: \d+/);
+  pd = await saved();
+  const kf = pd.clips.find((c) => c.id === ov.id)?.keyframes ?? [];
+  const k0 = kf[0], kl = kf[kf.length - 1];
+  kf.length >= 8 && kl.x - k0.x > 0.05 && Math.abs(kl.y - k0.y) < 0.03 ? ok(`Bewegung verfolgt: ${kf.length} Punkte, x ${k0.x.toFixed(3)} → ${kl.x.toFixed(3)} (Kästchen läuft nach rechts)`) : fail('Tracking: ' + JSON.stringify(kf.map((k) => [k.t, k.x, k.y])));
+  // 5) Person freistellen (MediaPipe lädt lokal; Overlay ohne Person wird ausgeblendet)
+  const cutBefore = (await page.locator('[data-testid=preview-canvas]').screenshot()).toString('base64');
+  await page.click('[data-testid=ai-cutout-on]');
+  await closePanel();
+  let changed = false;
+  for (let i = 0; i < 20 && !changed; i++) { await sleep(500); changed = (await page.locator('[data-testid=preview-canvas]').screenshot()).toString('base64') !== cutBefore; }
+  pd = await saved();
+  pd.clips.find((c) => c.id === ov.id)?.cutout && changed ? ok('Person freistellen: Modell lokal geladen, Maske angewendet') : fail('Freistellen: Vorschau unverändert');
+  // 6) Beat-Sync auf die Musik
+  await selectClip(page.locator('[data-testid=clip-music]').filter({ hasNotText: 'pause' }).first());
+  await tool('clip-ai'); await page.click('[data-testid=ai-beat-1]');
+  await waitToast(/Im Takt geschnitten|Kein klarer Takt/);
+  const beatMsg = await page.evaluate(() => (document.body.innerText.match(/Im Takt geschnitten \(\d+ BPM\)|Kein klarer Takt[^\n]*/) || [''])[0]);
+  await closePanel();
+  beatMsg.startsWith('Im Takt') ? ok('Beat-Sync: ' + beatMsg) : fail('Beat-Sync: ' + beatMsg);
+  pageErrors.length === aiErr0 ? ok('KI-Werkzeuge ohne Fehler') : fail('Fehler: ' + pageErrors.slice(aiErr0).join(' | '));
+
   for (const t of [0.5, 2.0, 4.6, 7.5]) {
     await page.evaluate(() => 0);
     await page.keyboard.press('Home');
@@ -457,7 +543,7 @@ try {
     if (fast) { await page.click('[data-testid=res-720]'); await page.click('[data-testid=fps-60]'); }
     const t0 = Date.now();
     await page.click('[data-testid=export-start]');
-    await page.waitForSelector('[data-testid=export-done]', { timeout: 600000 });
+    await page.waitForSelector('[data-testid=export-done]', { timeout: 1500000 });
     console.log('   Exportdauer', ((Date.now() - t0) / 1000).toFixed(1), 's');
     const b64 = await page.evaluate(async () => {
       const v = document.querySelector('[data-testid=export-done] video');

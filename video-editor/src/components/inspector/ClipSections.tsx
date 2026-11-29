@@ -1,3 +1,4 @@
+import { AdjustSection } from './AiSections';
 import { LutSection } from './LutSection';
 import { VolumeKeysSection } from './AudioFxSections';
 import type { Clip } from '../../types';
@@ -107,6 +108,7 @@ export function FilterSection({ c }: { c: Clip }) {
       </div>
       {c.filter && c.filter !== 'none' && <Slider value={c.filterIntensity ?? 1} min={0} max={1} step={0.01} onChange={(v, l) => set(c, { filterIntensity: v }, l)} fmt={pct} />}
     </Row>
+    <AdjustSection c={c} />
     <LutSection c={c} />
     </>
   );

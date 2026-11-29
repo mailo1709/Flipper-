@@ -77,6 +77,16 @@ export const FILTERS: { id: string; label: string; params: FilterParams; swatch:
   { id: 'cyber', label: 'Cyberpunk', params: P({ tint: [1.05, 0.85, 1.2], saturation: 1.35, contrast: 1.2, shadows: [0, -0.02, 0.08], highlights: [0.08, 0, 0.05] }), swatch: '#a855f7' },
 ];
 
+/** Filter + Farbkorrektur eines Clips (undefined = nichts zu tun) */
+export function clipFilter(c: { filter?: string; filterIntensity?: number; adjust?: { exposure: number; contrast: number; saturation: number; temperature: number } }): FilterParams | undefined {
+  const hasF = !!c.filter && c.filter !== 'none';
+  if (!hasF && !c.adjust) return undefined;
+  const f = hasF ? filterParams(c.filter, c.filterIntensity ?? 1) : NEUTRAL;
+  if (!c.adjust) return f;
+  const a = c.adjust;
+  return { ...f, exposure: f.exposure + a.exposure, contrast: f.contrast * a.contrast, saturation: f.saturation * a.saturation, temperature: f.temperature + a.temperature };
+}
+
 export function filterParams(id: string | undefined, intensity = 1): FilterParams {
   const f = FILTERS.find((x) => x.id === id)?.params ?? NEUTRAL;
   if (intensity >= 0.999) return f;

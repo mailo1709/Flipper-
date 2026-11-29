@@ -162,6 +162,10 @@ export interface Clip {
   speedCurve?: SpeedCurve;
   /** Automatisch erzeugter Untertitel (wird beim erneuten Erkennen ersetzt) */
   autoSub?: boolean;
+  /** Person freistellen (Hintergrund entfernen, MediaPipe) */
+  cutout?: boolean;
+  /** Farbkorrektur (manuell oder Auto-Farbe), wirkt zusätzlich zum Filter */
+  adjust?: { exposure: number; contrast: number; saturation: number; temperature: number };
   /** Farb-Look (3D-LUT, siehe library/lut.ts) */
   lut?: string;
   lutIntensity?: number;

@@ -3,9 +3,10 @@ import type { Clip, ProjectData } from '../types';
 import { VERT, LAYER_FRAG, TRANSITION_FRAG } from './shaders';
 import { resolveFrame, visualFade, type VisualRef } from './resolve';
 import { getAsset } from './assets';
-import { getImage, getVideo, imageReady, seekExact, pauseAllVideos } from './media';
+import { getImage, getVideo, imageReady, seekExact, pauseAllVideos, notify as notifyMedia } from './media';
 import { getLut } from '../library/lut';
-import { filterParams, kenBurns, shake, textAnimState, TRANSITION_INDEX, EFFECT_INDEX, NEUTRAL, type FilterParams } from './effects';
+import { segment } from './segment';
+import { clipFilter, filterParams, kenBurns, shake, textAnimState, TRANSITION_INDEX, EFFECT_INDEX, NEUTRAL, type FilterParams } from './effects';
 import { transformAt, rateAt } from './motion';
 import type { ChromaKey, Mask } from '../types';
 
@@ -80,6 +81,8 @@ export class Renderer {
     this.textTex.clear();
     this.lutTex.clear();
     this.emptyLutTex = null;
+    this.matteTex.clear();
+    this.blank = null;
     this.layer = compile(gl, VERT, LAYER_FRAG);
     this.trans = compile(gl, VERT, TRANSITION_FRAG);
     this.vao = gl.createVertexArray()!;
@@ -101,6 +104,56 @@ export class Renderer {
     this.textTex.clear();
     this.fbA = this.makeTarget();
     this.fbB = this.makeTarget();
+  }
+
+  // ── Freistell-Masken (je Clip; Vorschau asynchron, Export exakt) ──
+  private matteTex = new Map<string, { tex: WebGLTexture; t: number; busy: boolean; canvas: HTMLCanvasElement }>();
+  private blank: WebGLTexture | null = null;
+  private blankTex() {
+    if (!this.blank) { this.blank = this.newTex(); this.gl.texImage2D(this.gl.TEXTURE_2D, 0, this.gl.RGBA, 1, 1, 0, this.gl.RGBA, this.gl.UNSIGNED_BYTE, new Uint8Array(4)); }
+    return this.blank;
+  }
+  private matteSource(c: Clip): { src: CanvasImageSource; w: number; h: number } | null {
+    const a = getAsset(c.assetId);
+    if (a?.kind === 'image') { const img = getImage(a.id); return img ? { src: img as CanvasImageSource, w: img.width, h: img.height } : null; }
+    if (a?.kind === 'video') { const v = getVideo(c); return v && v.el.readyState >= 2 && v.el.videoWidth ? { src: v.el, w: v.el.videoWidth, h: v.el.videoHeight } : null; }
+    return null;
+  }
+  private uploadMatte(c: Clip, cv: HTMLCanvasElement, t: number) {
+    const gl = this.gl;
+    let e = this.matteTex.get(c.id);
+    if (!e) { e = { tex: this.newTex(), t: -1, busy: false, canvas: cv }; this.matteTex.set(c.id, e); }
+    gl.bindTexture(gl.TEXTURE_2D, e.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+    e.t = t; e.canvas = cv;
+  }
+  /** Vorschau: letzte Maske benutzen und im Hintergrund eine neue rechnen */
+  private matteFor(c: Clip, t: number): WebGLTexture | null {
+    const e = this.matteTex.get(c.id);
+    const imgAsset = getAsset(c.assetId)?.kind === 'image';
+    const stale = !e || (!imgAsset && Math.abs(e.t - t) > 1 / 60);
+    if (stale && !e?.busy && !this.exactMattes) {
+      const s = this.matteSource(c);
+      if (s) {
+        if (e) e.busy = true; else this.matteTex.set(c.id, { tex: this.newTex(), t: -1, busy: true, canvas: document.createElement('canvas') });
+        segment(s.src, s.w, s.h).then((cv) => { if (!this.lost) { this.uploadMatte(c, cv, t); notifyMedia(); } })
+          .catch((err) => console.warn('Freistellen:', err))
+          .finally(() => { const x = this.matteTex.get(c.id); if (x) x.busy = false; });
+      }
+    }
+    return e && e.t >= 0 ? e.tex : null;
+  }
+  /** Export: Maske exakt für dieses Bild rechnen (wird von prepareExact aufgerufen) */
+  private exactMattes = false;
+  async prepareMattes(refs: VisualRef[]) {
+    this.exactMattes = true;
+    for (const r of refs) {
+      if (!r.clip.cutout) continue;
+      const s = this.matteSource(r.clip);
+      if (!s) continue;
+      const cv = await segment(s.src, s.w, s.h);
+      this.uploadMatte(r.clip, cv, r.srcTime);
+    }
   }
 
   private lutTex = new Map<string, { tex: WebGLTexture; size: number }>();
@@ -193,7 +246,7 @@ export class Renderer {
     tex: WebGLTexture, tw: number, th: number,
     o: {
       fit: 'cover' | 'contain' | 'full'; zoom: number; ox: number; oy: number; pivot?: [number, number]; opacity: number; filter?: FilterParams; seed?: number;
-      lut?: string; lutMix?: number;
+      lut?: string; lutMix?: number; matte?: WebGLTexture | null;
       scale?: number; rot?: number; recenter?: boolean; flipX?: boolean; flipY?: boolean; crop?: { l: number; t: number; r: number; b: number }; chroma?: ChromaKey; mask?: Mask; effect?: number; fx?: number; time?: number;
     },
   ) {
@@ -203,6 +256,11 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.uniform1i(L.u.uTex, 0);
+    gl.uniform1i(L.u.uMatte, 2);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, o.matte ?? this.blankTex());
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(L.u.uUseMatte, o.matte ? 1 : 0);
     gl.uniform1i(L.u.uLut, 1);
     const lt = o.lut ? this.lutTexture(o.lut) : null;
     gl.activeTexture(gl.TEXTURE1);
@@ -270,8 +328,9 @@ export class Renderer {
       oy: kb.oy + sh.oy,
       pivot: [tr.x, tr.y], scale: tr.scale, rot: (tr.rotation * Math.PI) / 180, recenter: true,
       flipX: c.flipX, flipY: c.flipY, crop: c.crop, lut: c.lut, lutMix: c.lutIntensity ?? 1,
+      matte: c.cutout ? this.matteFor(c, r.srcTime) : null,
       opacity: visualFade(r) * tr.opacity * opacityMul,
-      filter: c.filter && c.filter !== 'none' ? filterParams(c.filter, c.filterIntensity ?? 1) : undefined,
+      filter: clipFilter(c),
       seed: Math.floor(t * 24) * 0.37,
       chroma: c.chroma, mask: c.mask && c.mask.shape !== 'none' ? c.mask : undefined,
       effect: c.effect ? EFFECT_INDEX[c.effect] ?? 0 : 0, fx: c.effectIntensity ?? 0.7, time: r.local * (c.effectSpeed ?? 1),
@@ -315,9 +374,11 @@ export class Renderer {
       e = { key, tex };
       this.textTex.set(c.id, e);
     }
+    // Keyframes (z. B. aus „Bewegung verfolgen“) verschieben den Text
+    const kt = c.keyframes?.length ? transformAt(c, r.local) : { x: s.x, y: s.y, scale: 1, rotation: 0, opacity: 1 };
     this.setBlend('normal');
     this.drawLayer(e.tex, this.W, this.H, {
-      fit: 'full', zoom: 1, scale: anim.scale, rot: anim.rot, ox: anim.dx, oy: anim.dy, pivot: [s.x, s.y], recenter: false, opacity: anim.opacity * visualFade(r),
+      fit: 'full', zoom: 1, scale: anim.scale * kt.scale, rot: anim.rot + (kt.rotation * Math.PI) / 180, ox: anim.dx + kt.x - s.x, oy: anim.dy + kt.y - s.y, pivot: [kt.x, kt.y], recenter: false, opacity: anim.opacity * visualFade(r) * kt.opacity,
     });
   }
 
@@ -374,6 +435,7 @@ export class Renderer {
         else if (a.kind === 'video') { const v = getVideo(r.clip); if (v) await seekExact(v, r.srcTime); }
       }),
     );
+    if (refs.some((r) => r.clip.cutout)) await this.prepareMattes(refs);
   }
 
   render(d: ProjectData, t: number) {
