@@ -102,6 +102,21 @@ export type MaskShape = 'none' | 'circle' | 'rect' | 'rounded' | 'heart' | 'star
 export interface Mask { shape: MaskShape; x: number; y: number; w: number; h: number; feather: number; invert: boolean }
 export type SpeedCurve = 'none' | 'rampup' | 'rampdown' | 'bullet' | 'montage' | 'flash';
 
+/** Equalizer-Bänder (Hz) – Reihenfolge der Werte in AudioFx.eq */
+export const EQ_BANDS = [60, 250, 1000, 4000, 12000] as const;
+
+export interface AudioFx {
+  /** Verstärkung je Band in dB (−12..+12) */
+  eq?: number[];
+  bass?: number;    // dB, Tiefen-Regler (Low-Shelf 120 Hz)
+  treble?: number;  // dB, Höhen-Regler (High-Shelf 6 kHz)
+  echo?: { mix: number; time: number; feedback: number };
+  reverb?: { mix: number; size: number };
+  distortion?: number; // 0..1
+  pan?: number;        // −1 (links) .. +1 (rechts)
+  mono?: boolean;
+}
+
 export interface Clip {
   id: string;
   track: TrackKind;
@@ -145,6 +160,10 @@ export interface Clip {
   freeze?: boolean;
   /** Gruppe: Clips mit gleicher Gruppen-ID bewegen sich gemeinsam */
   group?: string;
+  /** Live-Tonbearbeitung (zerstörungsfrei) */
+  audioFx?: AudioFx;
+  /** Lautstärke-Verlauf: Faktor v (0..2) zur Zeit t (Sekunden ab Clip-Start), linear verbunden */
+  volumeKeys?: { t: number; v: number }[];
   /** Stimm-Effekt für Voiceover/Audio */
   voiceFx?: string;
   // Text

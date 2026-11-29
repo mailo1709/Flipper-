@@ -16,7 +16,8 @@ import ExportModal from './ExportModal';
 import SubtitlesModal from './SubtitlesModal';
 import './inspector/AdvancedSections'; // registriert Effekte/Keyframes/Chroma/Maske/Tempo
 import './inspector/AudioSections'; // Ton trennen, Ausschnitt speichern, Stimm-Effekte
-import './inspector/EditSections'; // Zuschneiden, Spiegeln, Standbild, Kopieren, Gruppen
+import './inspector/EditSections';
+import './inspector/AudioFxSections'; // Klang: EQ, Bass/Höhen, Echo, Hall, Verzerrung, Stereo/Mono // Zuschneiden, Spiegeln, Standbild, Kopieren, Gruppen
 
 export default function Editor() {
   useShortcuts();

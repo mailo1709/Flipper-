@@ -36,7 +36,8 @@ const cdp = await ctx.newCDPSession(page);
 const external = [];
 page.on('request', (r) => { const u = r.url(); if (!u.startsWith(BASE) && !u.startsWith('blob:') && !u.startsWith('data:')) external.push(u); });
 page.on('console', (m) => { if (m.type() === 'error') console.log('   [console]', m.text().slice(0, 300)); });
-page.on('pageerror', (e) => console.log('   [pageerror]', e.message));
+const pageErrors = [];
+page.on('pageerror', (e) => { pageErrors.push(e.message); console.log('   [pageerror]', e.message); });
 
 // ── Helfer ──
 const sleep = (ms) => page.waitForTimeout(ms);
@@ -359,6 +360,40 @@ try {
   await closePanel(); await openPanel('edit'); await page.click('[data-testid=tile-project]');
   await page.click('[data-testid=aspect-9\\:16]');
   await closePanel();
+
+  step('Klang: Equalizer, Hall, Echo, Verzerrung, Stereo/Mono, Lautstärke-Verlauf');
+  const errsBefore = pageErrors.length;
+  await selectClip(page.locator('[data-testid=clip-voice]').first());
+  await tool('clip-audiofx');
+  await page.click('[data-testid=afx-cave]');
+  await page.locator('[data-testid=eq-2]').fill('6');
+  await page.locator('[data-testid=afx-dist]').fill('0.3');
+  await closePanel();
+  await selectClip(page.locator('[data-testid=clip-music]').first());
+  await tool('clip-audiofx');
+  await page.click('[data-testid=afx-mono]');
+  await page.locator('[data-testid=afx-pan]').fill('-1');
+  await page.locator('[data-testid=afx-bass]').fill('8');
+  await closePanel();
+  await page.keyboard.press('Home');
+  for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowRight');
+  await tool('clip-volume');
+  await page.click('[data-testid=volkey-add]');
+  for (let i = 0; i < 60; i++) await page.keyboard.press('ArrowRight');
+  await page.click('[data-testid=volkey-add]');
+  await page.locator('[data-testid=volkey-1]').fill('0.2');
+  await closePanel();
+  pd = await saved();
+  const voiceFx = pd.clips.find((c) => c.track === 'voice')?.audioFx;
+  const musicClip = pd.clips.find((c) => c.track === 'music');
+  voiceFx?.reverb?.mix > 0 && voiceFx?.echo?.mix > 0 && voiceFx?.eq?.[2] === 6 && voiceFx?.distortion === 0.3 ? ok('Stimme: Höhle + EQ + Verzerrung gespeichert') : fail('Stimme-FX ' + JSON.stringify(voiceFx));
+  musicClip?.audioFx?.mono && musicClip.audioFx.pan === -1 && musicClip.audioFx.bass === 8 && musicClip.volumeKeys?.length === 2 && musicClip.volumeKeys[1].v === 0.2
+    ? ok('Musik: Mono, ganz links, Bass +8 dB, Lautstärke-Verlauf (2 Punkte)') : fail('Musik-FX ' + JSON.stringify({ fx: musicClip?.audioFx, k: musicClip?.volumeKeys }));
+  // Abspielen mit allen Effekten – darf keinen Fehler werfen
+  await page.locator('[data-testid=tool-back]').click();
+  await page.keyboard.press('Home');
+  await page.click('[data-testid=play]'); await sleep(1500); await page.click('[data-testid=play]');
+  pageErrors.length === errsBefore ? ok('Wiedergabe mit Klang-Effekten ohne Fehler') : fail('Fehler bei Wiedergabe: ' + pageErrors.slice(errsBefore).join(' | '));
 
   for (const t of [0.5, 2.0, 4.6, 7.5]) {
     await page.evaluate(() => 0);

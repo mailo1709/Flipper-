@@ -1,3 +1,4 @@
+import { VolumeKeysSection } from './AudioFxSections';
 import type { Clip } from '../../types';
 import { updateClip, setTransition, maxDurationFor } from '../../store/actions';
 import { getAsset } from '../../engine/assets';
@@ -50,6 +51,7 @@ export function VolumeSection({ c }: { c: Clip }) {
         <Slider value={c.volume} min={0} max={2} step={0.01} onChange={(v, l) => set(c, { volume: v }, l)} fmt={pct} testid="volume" />
       </Row>
       <FadeSection c={c} />
+      <VolumeKeysSection c={c} />
     </>
   );
 }

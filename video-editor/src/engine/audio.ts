@@ -6,6 +6,7 @@ import { getAsset } from './assets';
 import { decodeAudio } from './audioContext';
 import { readFile } from '../storage/files';
 import { sourceTime, rateAt } from './motion';
+import { buildFxChain, volumeKeyAt } from './audioFx';
 
 const reversed = new WeakMap<AudioBuffer, AudioBuffer>();
 /** Umgedrehte Kopie eines Puffers (gecacht) */
@@ -69,7 +70,7 @@ export function duckGain(d: ProjectData, ranges: [number, number][], t: number):
 
 export function clipGainAt(c: Clip, t: number): number {
   const local = t - c.start;
-  let g = c.volume;
+  let g = c.volume * volumeKeyAt(c, local);
   if (c.fadeIn > 0 && local < c.fadeIn) g *= Math.max(0, local / c.fadeIn);
   const rem = c.duration - local;
   if (c.fadeOut > 0 && rem < c.fadeOut) g *= Math.max(0, rem / c.fadeOut);
@@ -102,6 +103,7 @@ export function scheduleAudio(
   master.connect(comp).connect(dest);
   const ranges = voiceRanges(d);
   const sources: AudioBufferSourceNode[] = [];
+  const fxNodes: AudioNode[] = [];
   const RATE = 30; // Kurvenpunkte pro Sekunde
 
   for (const c of d.clips) {
@@ -148,7 +150,10 @@ export function scheduleAudio(
     } catch {
       g.gain.value = curve[0];
     }
-    src.connect(g).connect(master);
+    const fxc = buildFxChain(ctx, c.audioFx);
+    if (fxc) { src.connect(fxc.input); fxc.output.connect(g); fxNodes.push(...fxc.nodes); }
+    else src.connect(g);
+    g.connect(master);
     if (hasCurve) { src.start(startAt, srcOffset); src.stop(startAt + tlDur); }
     else src.start(startAt, srcOffset, playDur);
     sources.push(src);
@@ -156,6 +161,7 @@ export function scheduleAudio(
   return {
     stop() {
       for (const s of sources) { try { s.stop(); } catch {} try { s.disconnect(); } catch {} }
+      for (const n of fxNodes) { try { n.disconnect(); } catch {} }
       try { master.disconnect(); comp.disconnect(); } catch {}
     },
   };
