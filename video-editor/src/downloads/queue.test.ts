@@ -128,6 +128,17 @@ describe('DownloadQueue', () => {
   });
 });
 
+it('lädt in Fund-Reihenfolge, auch wenn mehrere Seiten in derselben Millisekunde kommen', async () => {
+  const s = setup({ perPage: 2 });
+  const order: string[] = [];
+  const fin = s.deps.finalize;
+  s.deps.finalize = async (i) => { order.push(i.key); await fin(i); };
+  s.deps.now = () => 1000; // eingefrorene Uhr
+  const q = new DownloadQueue(s.deps, { parallel: 1 });
+  await q.start([{ id: 'a', target: 6 }]);
+  expect(order).toEqual(['a:0', 'a:1', 'a:2', 'a:3', 'a:4', 'a:5']);
+});
+
 describe('Limiter', () => {
   it('hält den Mindestabstand ein und respektiert das Tageslimit', async () => {
     let t = 1_000_000;

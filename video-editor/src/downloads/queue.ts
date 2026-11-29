@@ -73,6 +73,8 @@ export class DownloadQueue {
   private listeners = new Set<() => void>();
   private loopPromise: Promise<void> | null = null;
   private wake: (() => void) | null = null;
+  /** Streng steigende Reihenfolge-Nummer (FIFO), auch wenn mehrere Seiten in derselben Millisekunde kommen */
+  private lastAdded = 0;
 
   constructor(private deps: QueueDeps, private opts: QueueOptions) {
     this.parallel = Math.max(1, opts.parallel);
@@ -135,10 +137,10 @@ export class DownloadQueue {
         const cursor = await this.deps.store.getCursor(pkg.id);
         if (cursor?.exhausted) { this.exhausted.add(pkg.id); break; }
         const res = await this.deps.discover(pkg.id, cursor, ac.signal);
-        const t = this.now();
-        const fresh = res.items.slice(0, Math.max(0, missing) + 4).map<QueueItem>((c, i) => ({
-          key: c.key, pkg: pkg.id, status: 'queued', url: c.url, meta: c.meta, expectedBytes: c.expectedBytes, attempts: 0, addedAt: t + i,
-        }));
+        const fresh = res.items.slice(0, Math.max(0, missing) + 4).map<QueueItem>((c) => {
+          this.lastAdded = Math.max(this.now(), this.lastAdded + 1);
+          return { key: c.key, pkg: pkg.id, status: 'queued', url: c.url, meta: c.meta, expectedBytes: c.expectedBytes, attempts: 0, addedAt: this.lastAdded };
+        });
         await this.deps.store.add(fresh);
         await this.deps.store.setCursor(pkg.id, res.next ?? { exhausted: true });
         if (res.next === null) { this.exhausted.add(pkg.id); break; }
