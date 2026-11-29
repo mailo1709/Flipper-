@@ -1,0 +1,87 @@
+// Keyframes, Geschwindigkeitskurven und Rückwärts – reine Funktionen (Vorschau, Export, Audio, Tests)
+import type { Clip, Keyframe, SpeedCurve, Transform } from '../types';
+
+export const IDENTITY: Transform = { x: 0.5, y: 0.5, scale: 1, rotation: 0, opacity: 1 };
+
+const ease = (u: number) => u * u * (3 - 2 * u);
+
+/** Transformation zur Zeit `local` (Sekunden ab Clip-Start) – Keyframes linear/weich interpoliert */
+export function transformAt(c: Pick<Clip, 'transform' | 'keyframes'>, local: number): Transform {
+  const base = { ...IDENTITY, ...c.transform };
+  const ks = c.keyframes;
+  if (!ks?.length) return base;
+  const sorted = [...ks].sort((a, b) => a.t - b.t);
+  if (local <= sorted[0].t) return pick(sorted[0]);
+  const last = sorted[sorted.length - 1];
+  if (local >= last.t) return pick(last);
+  for (let i = 0; i < sorted.length - 1; i++) {
+    const a = sorted[i], b = sorted[i + 1];
+    if (local >= a.t && local <= b.t) {
+      let u = (local - a.t) / Math.max(1e-6, b.t - a.t);
+      if (b.ease !== 'linear') u = ease(u);
+      const L = (p: number, q: number) => p + (q - p) * u;
+      return { x: L(a.x, b.x), y: L(a.y, b.y), scale: L(a.scale, b.scale), rotation: L(a.rotation, b.rotation), opacity: L(a.opacity, b.opacity) };
+    }
+  }
+  return base;
+}
+const pick = (k: Keyframe): Transform => ({ x: k.x, y: k.y, scale: k.scale, rotation: k.rotation, opacity: k.opacity });
+
+/** Keyframe an Zeit t setzen/aktualisieren (Toleranz 1/30 s) */
+export function upsertKeyframe(list: Keyframe[] | undefined, t: number, tr: Transform): Keyframe[] {
+  const ks = [...(list ?? [])];
+  const i = ks.findIndex((k) => Math.abs(k.t - t) < 1 / 30);
+  const k: Keyframe = { ...tr, t, ease: ks[i]?.ease ?? 'ease' };
+  if (i >= 0) ks[i] = k; else ks.push(k);
+  return ks.sort((a, b) => a.t - b.t);
+}
+
+// ── Geschwindigkeitskurven: relative Geschwindigkeit s(u) über den Clip (u = 0..1) ──
+export const SPEED_CURVES: { id: SpeedCurve; label: string; pts: number[] }[] = [
+  { id: 'none', label: 'Konstant', pts: [1, 1] },
+  { id: 'rampup', label: 'Schneller', pts: [0.4, 0.7, 1.3, 2.2] },
+  { id: 'rampdown', label: 'Langsamer', pts: [2.2, 1.3, 0.7, 0.4] },
+  { id: 'bullet', label: 'Bullet-Time', pts: [2, 2, 0.25, 0.25, 2, 2] },
+  { id: 'montage', label: 'Montage', pts: [0.5, 1.8, 1.8, 0.5] },
+  { id: 'flash', label: 'Flash-Ein', pts: [3, 0.6, 0.6, 0.6] },
+];
+
+function curvePts(id?: SpeedCurve) { return SPEED_CURVES.find((c) => c.id === id)?.pts ?? [1, 1]; }
+
+/** Relative Geschwindigkeit an Stelle u (stückweise linear) */
+export function curveValue(id: SpeedCurve | undefined, u: number): number {
+  const p = curvePts(id);
+  const x = Math.max(0, Math.min(1, u)) * (p.length - 1);
+  const i = Math.min(p.length - 2, Math.floor(x));
+  return p[i] + (p[i + 1] - p[i]) * (x - i);
+}
+
+/** Integral von s über [0,u], normiert auf [0,1] → Anteil des verbrauchten Quellmaterials */
+export function curveProgress(id: SpeedCurve | undefined, u: number, steps = 64): number {
+  if (!id || id === 'none') return Math.max(0, Math.min(1, u));
+  let total = 0, part = 0;
+  for (let i = 0; i < steps; i++) {
+    const v = curveValue(id, (i + 0.5) / steps) / steps;
+    total += v;
+    if ((i + 1) / steps <= u) part += v;
+    else if (i / steps < u) part += v * ((u - i / steps) * steps);
+  }
+  return part / total;
+}
+
+/** Quellzeit für Timeline-Zeit t: berücksichtigt Tempo, Kurve und Rückwärts */
+export function sourceTime(c: Pick<Clip, 'start' | 'duration' | 'inPoint' | 'speed' | 'speedCurve' | 'reverse'>, t: number): number {
+  const srcLen = c.duration * c.speed;
+  const u = Math.max(0, Math.min(1, (t - c.start) / c.duration));
+  let f = curveProgress(c.speedCurve, u);
+  if (c.reverse) f = 1 - f;
+  return c.inPoint + Math.max(0, Math.min(srcLen - 0.001, f * srcLen));
+}
+
+/** Momentane Abspielrate (für Audio-Automation) */
+export function rateAt(c: Pick<Clip, 'speed' | 'speedCurve'>, u: number): number {
+  if (!c.speedCurve || c.speedCurve === 'none') return c.speed;
+  const pts = curvePts(c.speedCurve);
+  const avg = pts.reduce((a, b, i) => (i ? a + (pts[i - 1] + b) / 2 : a), 0) / (pts.length - 1);
+  return (c.speed * curveValue(c.speedCurve, u)) / avg;
+}

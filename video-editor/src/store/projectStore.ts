@@ -21,6 +21,8 @@ interface State {
   /** Änderung ohne Undo-Eintrag (z. B. während eines Drags); vorher beginGesture() */
   live(fn: (d: ProjectData) => void): void;
   beginGesture(): void;
+  /** Letzten Undo-Schnappschuss verwerfen (Geste ohne Änderung) */
+  undoIfUnchanged(): void;
   undo(): void;
   redo(): void;
   select(id: string | null): void;
@@ -56,6 +58,11 @@ export const useProject = create<State>((set, get) => ({
     const { project, past } = get();
     if (!project) return;
     set({ past: [...past.slice(-MAX_HISTORY + 1), clone(project.data)], future: [] });
+  },
+  undoIfUnchanged: () => {
+    const { project, past } = get();
+    if (!project || !past.length) return;
+    if (JSON.stringify(past[past.length - 1]) === JSON.stringify(project.data)) set({ past: past.slice(0, -1) });
   },
   live: (fn) => {
     const { project } = get();

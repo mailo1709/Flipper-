@@ -4,13 +4,17 @@ import { useLive } from '../hooks/useLive';
 import { createProject, duplicateProject, useProject, projectDuration } from '../store/projectStore';
 import StorageBadge from './StorageBadge';
 import LibraryManager from './LibraryManager';
+import TemplatePicker from './TemplatePicker';
+import Modal from './Modal';
 import { fmtTime } from './format';
 import { useUI } from '../store/uiStore';
+import { APP_VERSION, BUILD_DATE } from '../pwa';
 
 export default function ProjectsScreen() {
   const projects = useLive(() => db.projects.orderBy('updatedAt').reverse().toArray(), [], []);
   const open = useProject((s) => s.open);
   const [manage, setManage] = useState(false);
+  const [tpl, setTpl] = useState(false);
   const counts = useLive(async () => ({ assets: await db.assets.count() }), [], { assets: 0 });
   const toast = useUI((s) => s.toast);
 
@@ -20,8 +24,8 @@ export default function ProjectsScreen() {
   };
 
   return (
-    <div className="flex-1 overflow-y-auto">
-      <div className="max-w-6xl mx-auto p-6 flex flex-col gap-6">
+    <div className="flex-1 overflow-y-auto" style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <div className="max-w-6xl mx-auto p-4 sm:p-6 flex flex-col gap-5">
         <header className="flex flex-wrap items-center gap-4 justify-between">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-400 to-fuchsia-500 grid place-items-center text-2xl font-black text-ink-950">S</div>
@@ -35,7 +39,9 @@ export default function ProjectsScreen() {
 
         <div className="flex flex-wrap gap-3">
           <button className="btn-primary !px-5 !py-3 !text-base" onClick={newProject} data-testid="new-project">＋ Neues Projekt</button>
-          <button className="btn !px-5 !py-3 !text-base" onClick={() => setManage(true)} data-testid="manage-library">📦 Mediathek verwalten ({counts.assets})</button>
+          <button className="btn !px-5 !py-3 !text-base" onClick={() => setTpl(true)} data-testid="from-template">📝 Aus Vorlage</button>
+          <button className="btn !px-5 !py-3 !text-base" onClick={() => setManage(true)} data-testid="manage-library">📦 Mediathek ({counts.assets.toLocaleString('de-DE')})</button>
+          <button className="btn !px-5 !py-3 !text-base" onClick={() => useUI.getState().setModal('downloads')} data-testid="open-downloads-home">⬇️ Download-Center</button>
         </div>
 
         {projects.length === 0 ? (
@@ -64,8 +70,10 @@ export default function ProjectsScreen() {
             ))}
           </div>
         )}
+        <footer className="text-center text-[11px] text-slate-500 pt-4" data-testid="version">SeaCut v{APP_VERSION} · {BUILD_DATE} · offline, ohne Konto, ohne Tracking</footer>
       </div>
       {manage && <LibraryManager onClose={() => setManage(false)} />}
+      {tpl && <Modal title="📝 Storytelling-Vorlagen" onClose={() => setTpl(false)}><TemplatePicker mode="new" onDone={() => setTpl(false)} /></Modal>}
     </div>
   );
 }

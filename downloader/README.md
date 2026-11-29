@@ -13,7 +13,9 @@ Bilder und Overlays über die **offiziellen APIs** von Pixabay, Freesound und Op
 - **Überspringt Duplikate** (gleiche ID oder gleicher Dateiinhalt)
 - **Fortsetzen nach Abbruch:** Strg+C drücken, später einfach neu starten – es geht da weiter, wo es aufgehört hat
 - Normalisiert **Audio** auf einheitliche Lautheit und **AAC 160 kbit/s** (einstellbar 128–192, oder MP3)
-- Verkleinert **Bilder** auf max. **1920 px** und erzeugt Vorschaubilder
+- Verkleinert **Bilder** auf max. **1920 px** (Sticker als PNG mit Transparenz) und erzeugt Vorschaubilder
+- Wandelt **Stock-Videos** in iPhone-kompatibles H.264 1080p mit AAC-Ton (max. 60 s) um
+- Erkennt das **Tempo (BPM)** jedes Songs
 - Wandelt **Overlay-Videos** in iPad-kompatibles H.264 (ohne Ton, max. 1280 px) um
 - Berechnet **Waveforms** vorab (damit die App auch bei 500 Songs flüssig bleibt)
 - Packt alles in **ZIP-Pakete ≤ 2 GB** mit `library.json` (Titel, Tags, Stimmung, Dauer, Quelle, Lizenz) und `CREDITS.csv`
@@ -43,18 +45,23 @@ FREESOUND_API_KEY=AbCdEf123...
 
 Alles steht in **`config.json`**. Standard:
 
-| Kategorie | Menge | Unterkategorien |
-| --- | --- | --- |
-| Musik | ≈ 500 | spannend, traurig, episch, chill, horror, lustig |
-| Soundeffekte | ≈ 1.000 | whoosh, hit, riser, ambience, ui |
-| Bilder | 2.000 | Suchbegriffe wie ocean, cruise ship, night sky, fog … |
-| Overlays | 60 | light leak, film grain, bokeh, dust … (kurze Videos) |
+| Kategorie | Menge | Unterkategorien | ca. Größe |
+| --- | --- | --- | --- |
+| Stock-Videos/B-Roll (1080p, mit Ton, max. 60 s) | 3.600 | natur, meer, stadt, weltraum, horror, hintergrund, greenscreen | ~84 GB |
+| Musik (mit BPM) | 1.500 | spannend, traurig, episch, chill, horror, lustig | ~7 GB |
+| Soundeffekte | 10.000 | whoosh, hit, impact, riser, ambience, horror, comedy, ui, natur | ~2,5 GB |
+| Bilder | 18.000 | hintergrund, natur, textur, sticker (PNG mit Transparenz) | ~7,5 GB |
+| Overlays | 2.000 | light leak, bokeh, lens flare, film grain … | ~1 GB |
+
+Zusammen ca. **100 GB**. Dieselben Pakete gibt es auch im Download-Center der App (direkt aufs Handy).
 
 Beispiel – mehr Horror-Musik mit eigenen Suchbegriffen:
 
 ```json
 "horror": { "count": 120, "queries": ["horror music", "creepy music", "dark ambient", "ghost", "haunted"] }
 ```
+
+Video-Einstellungen unter `videos`: `quality` (`large` = 1080p, `medium` = 720p), `maxSeconds`, `keepAudio`.
 
 Weitere Einstellungen: `audioBitrateKbps` (128–192), `audioFormat` (`m4a` oder `mp3`), `maxImageSize`, `packSizeGB`, `concurrency` (gleichzeitige Downloads).
 
@@ -88,10 +95,13 @@ seacut-musik-2.zip
 seacut-sounds-1.zip
 seacut-bilder-1.zip
 seacut-overlays-1.zip
+seacut-videos-1.zip … seacut-videos-42.zip
 ```
 
+**Untertitel-Modell:** `npm run model` lädt Whisper tiny (~45 MB) und legt `seacut-untertitel-modell.zip` in `output/packs/`. In SeaCut: Download-Center → Untertitel-Modell → „Aus ZIP“.
+
 Außerdem `output/CREDITS.csv` mit Titel, Urheber, Quelle und Lizenz jeder Datei (öffnet sich in Excel/Numbers).
-Speicherbedarf mit den Standardmengen: ca. **3–4 GB**.
+Speicherbedarf mit den Standardmengen: ca. **100 GB** (die Mengen in `config.json` kannst du beliebig verkleinern).
 
 Wie die Pakete aufs iPad kommen, steht in [`../video-editor/README.md`](../video-editor/README.md#5-medien-pakete-aufs-ipad-bringen).
 
@@ -119,7 +129,7 @@ npm test
 Startet einen lokalen **Mock-Server**, der Pixabay, Freesound und Openverse nachbildet, und prüft:
 Lizenzfilter, HTTP-429-Behandlung, Duplikat-Erkennung, Fortsetzen ohne doppelte Downloads,
 Audio-Normalisierung (AAC 128–192 kbit/s), Bildgröße ≤ 1920 px, Overlay-Video → H.264,
-Paket-Aufteilung, ZIP-Gültigkeit (unzip + streamendes Lesen wie in der App) und `add-local`.
+B-Roll-Video 1080p mit Ton, BPM-Erkennung, Paket-Aufteilung, ZIP-Gültigkeit (unzip + streamendes Lesen wie in der App) und `add-local`.
 (Benötigt `ffprobe` und `unzip` im System sowie `npm install` im Ordner `video-editor`.)
 
 ## Lizenzen kurz erklärt

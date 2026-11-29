@@ -5,12 +5,14 @@ import { uid } from '../types';
 import { putAsset, getAsset } from '../engine/assets';
 import { defaultText, ensureFont } from '../engine/text';
 import { toast } from './uiStore';
+import { packMainTrack, insertMain, splitClip, maxDuration, type SourceInfo } from '../timeline/logic';
+import { realignWords } from '../subtitles/build';
 
 export function trackForAsset(a: Asset): TrackKind {
   if (a.category === 'music') return 'music';
   if (a.category === 'sfx') return 'sfx';
   if (a.category === 'voice') return 'voice';
-  if (a.category === 'overlay') return 'overlay';
+  if (a.category === 'overlay' || a.sub === 'sticker') return 'overlay';
   if (a.kind === 'audio') return 'music';
   return 'video';
 }
@@ -19,11 +21,12 @@ export function baseClip(track: TrackKind, start: number, duration: number, extr
   return { id: uid(), track, start, duration, inPoint: 0, speed: 1, volume: 1, fadeIn: 0, fadeOut: 0, ...extra };
 }
 
-/** Clips auf der Hauptspur lückenlos aneinanderreihen (magnetische Spur) */
-export function packMainTrack(d: ProjectData) {
-  const vids = d.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start);
-  let t = 0;
-  for (const c of vids) { c.start = t; t += c.duration; }
+export { packMainTrack };
+
+/** Quell-Infos eines Clips für die Timeline-Logik */
+export function sourceInfo(c: Clip): SourceInfo {
+  const a = getAsset(c.assetId);
+  return a ? { kind: a.kind, duration: a.duration } : { kind: 'none' };
 }
 
 export function addAsset(a: Asset, opts: { track?: TrackKind; at?: number } = {}) {
@@ -38,18 +41,13 @@ export function addAsset(a: Asset, opts: { track?: TrackKind; at?: number } = {}
   const clip = baseClip(track, t, duration, { assetId: a.id });
   if (a.kind !== 'audio') { clip.fit = 'cover'; clip.filter = 'none'; clip.kenBurns = a.kind === 'image' && track === 'video' ? 'zoomin' : 'none'; }
   if (a.kind === 'video') clip.volume = 1;
-  if (track === 'overlay') { clip.blend = 'screen'; clip.opacity = 0.8; clip.duration = Math.min(duration, Math.max(3, projectDuration(st.project.data) - t)); }
+  if (track === 'overlay' && a.sub === 'sticker') { clip.blend = 'normal'; clip.fit = 'contain'; clip.transform = { x: 0.5, y: 0.4, scale: 0.45, rotation: 0, opacity: 1 }; }
+  else if (track === 'overlay') { clip.blend = 'screen'; clip.opacity = 0.8; clip.duration = Math.min(duration, Math.max(3, projectDuration(st.project.data) - t)); }
   if (track === 'music') { clip.volume = 0.6; clip.fadeIn = 0.5; clip.fadeOut = 1.5; }
   st.commit((d) => {
     if (track === 'video') {
       // Am Abspielkopf einfügen: hinter dem Clip unter dem Kopf, Rest nach hinten schieben
-      const vids = d.clips.filter((c) => c.track === 'video').sort((x, y) => x.start - y.start);
-      const under = vids.find((c) => t >= c.start && t < c.start + c.duration);
-      const insertAt = under ? under.start + under.duration : vids.length ? vids[vids.length - 1].start + vids[vids.length - 1].duration : 0;
-      for (const c of vids) if (c.start >= insertAt - 0.001) c.start += clip.duration;
-      clip.start = insertAt;
-      d.clips.push(clip);
-      packMainTrack(d);
+      insertMain(d, clip, t);
     } else {
       d.clips.push(clip);
     }
@@ -84,7 +82,11 @@ export function updateText(id: string, patch: Partial<TextStyle>, live = false) 
   const st = useProject.getState();
   const fn = (d: ProjectData) => {
     const c = d.clips.find((x) => x.id === id);
-    if (c?.text) c.text = { ...c.text, ...patch };
+    if (!c?.text) return;
+    const next = { ...c.text, ...patch };
+    // Untertitel-Text geändert → Wort-Zeiten für das Highlight neu zuordnen
+    if (patch.content !== undefined && c.text.words) next.words = realignWords(patch.content, c.text.words, c.duration);
+    c.text = next;
   };
   if (patch.font) ensureFont(patch.font);
   live ? st.live(fn) : st.commit(fn);
@@ -96,9 +98,7 @@ export function setTransition(id: string, tr: Transition | undefined) {
 
 /** Maximale Timeline-Dauer eines Clips ab inPoint (Quelllänge) */
 export function maxDurationFor(c: Clip): number {
-  const a = getAsset(c.assetId);
-  if (!a || a.kind === 'image' || !a.duration || c.track === 'text') return 3600;
-  return Math.max(0.1, (a.duration - c.inPoint) / c.speed);
+  return maxDuration(c, sourceInfo(c));
 }
 
 export function splitAtPlayhead() {
@@ -113,20 +113,8 @@ export function splitAtPlayhead() {
   let newId: string | null = null;
   st.commit((d) => {
     for (const tc of targets) {
-      const c = d.clips.find((x) => x.id === tc.id)!;
-      const leftDur = t - c.start;
-      const right: Clip = JSON.parse(JSON.stringify(c));
-      right.id = uid();
-      right.start = t;
-      right.duration = c.duration - leftDur;
-      right.inPoint = c.inPoint + leftDur * c.speed;
-      right.fadeIn = 0;
-      right.transitionIn = undefined;
-      if (right.text) right.text = { ...right.text };
-      c.duration = leftDur;
-      c.fadeOut = 0;
-      d.clips.push(right);
-      newId = right.id;
+      const right = splitClip(d, tc.id, t, uid());
+      if (right) newId = right.id;
     }
   });
   if (newId) st.select(newId);

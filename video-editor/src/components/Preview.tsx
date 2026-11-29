@@ -1,24 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { Renderer } from '../engine/renderer';
 import { attachRenderer, togglePlay, requestStill } from '../engine/player';
-import { useProject, projectDuration } from '../store/projectStore';
+import { useProject } from '../store/projectStore';
+import { useUI } from '../store/uiStore';
 import { updateText } from '../store/actions';
-import { fmtTime } from './format';
+import { previewDragHandler } from './previewDrag';
 
 const PREVIEW_W = 720;
 const PREVIEW_H = 1280;
 
+/** 9:16-Vorschau. Tippen = Play/Pause; ausgewählten Text/Clip direkt verschieben. */
 export default function Preview() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [size, setSize] = useState({ w: 270, h: 480 });
+  const [size, setSize] = useState({ w: 200, h: 356 });
   const [err, setErr] = useState<string | null>(null);
-  const playing = useProject((s) => s.playing);
-  const time = useProject((s) => s.time);
-  const project = useProject((s) => s.project);
-  const selectedId = useProject((s) => s.selectedId);
-  const dur = project ? projectDuration(project.data) : 0;
-  const sel = project?.data.clips.find((c) => c.id === selectedId);
+  const fullscreen = useUI((s) => s.fullscreen);
+  const sel = useProject((s) => s.project?.data.clips.find((c) => c.id === s.selectedId));
 
   useEffect(() => {
     if (!canvasRef.current) return;
@@ -37,49 +35,53 @@ export default function Preview() {
     if (!el) return;
     const ro = new ResizeObserver(() => {
       const W = el.clientWidth - 8, H = el.clientHeight - 8;
-      const h = Math.min(H, (W * 16) / 9);
+      const h = Math.max(100, Math.min(H, (W * 16) / 9));
       setSize({ w: Math.floor((h * 9) / 16), h: Math.floor(h) });
       requestStill();
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [fullscreen]);
 
-  // Text direkt in der Vorschau verschieben (Finger oder Pencil)
-  const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
+  // Ziehen: Text-Position bzw. (ab Etappe 4) Clip-Transformation
+  const drag = useRef<{ x: number; y: number; moved: boolean; apply?: (dx: number, dy: number) => void } | null>(null);
   const onDown = (e: React.PointerEvent) => {
-    if (!sel?.text) return;
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    useProject.getState().beginGesture();
-    drag.current = { x: e.clientX, y: e.clientY, ox: sel.text.x, oy: sel.text.y };
+    let apply: ((dx: number, dy: number) => void) | undefined;
+    if (sel?.text) {
+      const ox = sel.text.x, oy = sel.text.y, id = sel.id;
+      const snapC = (v: number) => (Math.abs(v - 0.5) < 0.02 ? 0.5 : v);
+      apply = (dx, dy) => updateText(id, { x: snapC(Math.max(0, Math.min(1, ox + dx))), y: snapC(Math.max(0, Math.min(1, oy + dy))) }, true);
+    } else if (sel) apply = previewDragHandler(sel);
+    drag.current = { x: e.clientX, y: e.clientY, moved: false, apply };
   };
   const onMove = (e: React.PointerEvent) => {
-    if (!drag.current || !sel?.text) return;
-    const nx = drag.current.ox + (e.clientX - drag.current.x) / size.w;
-    const ny = drag.current.oy + (e.clientY - drag.current.y) / size.h;
-    const snap = (v: number) => (Math.abs(v - 0.5) < 0.02 ? 0.5 : v);
-    updateText(sel.id, { x: snap(Math.max(0, Math.min(1, nx))), y: snap(Math.max(0, Math.min(1, ny))) }, true);
+    const d = drag.current;
+    if (!d) return;
+    const dx = (e.clientX - d.x) / size.w, dy = (e.clientY - d.y) / size.h;
+    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return;
+    if (!d.moved && d.apply) useProject.getState().beginGesture();
+    d.moved = true;
+    d.apply?.(dx, dy);
   };
-  const onUp = () => { drag.current = null; };
+  const onUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (d && !d.moved) togglePlay();
+  };
 
   return (
-    <div className="flex flex-col h-full min-h-0 items-center">
+    <div className={fullscreen ? 'fixed inset-0 z-[60] bg-black flex flex-col' : 'flex-1 min-h-0 flex flex-col'}>
       <div ref={wrapRef} className="flex-1 min-h-0 w-full grid place-items-center">
-        <div className="relative shadow-2xl ring-1 ring-ink-600 rounded-md overflow-hidden bg-black" style={{ width: size.w, height: size.h }}>
+        <div className="relative rounded-md overflow-hidden bg-black ring-1 ring-ink-700" style={{ width: size.w, height: size.h }}>
           <canvas ref={canvasRef} className="w-full h-full block touch-none" data-testid="preview-canvas"
-            onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
-            onDoubleClick={() => !sel?.text && togglePlay()} />
-          {sel?.text && <div className="absolute top-2 left-1/2 -translate-x-1/2 chip !bg-black/60 pointer-events-none">Text ziehen zum Verschieben</div>}
+            onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => (drag.current = null)} />
           {err && <div className="absolute inset-0 grid place-items-center p-4 text-center text-sm text-hot">{err}</div>}
         </div>
       </div>
-      <div className="flex items-center gap-3 py-2 shrink-0">
-        <span className="tabular-nums text-sm text-slate-300 w-16 text-right">{fmtTime(time, true)}</span>
-        <button className="w-12 h-12 rounded-full bg-white text-ink-950 text-xl grid place-items-center" onClick={togglePlay} data-testid="play" aria-label="Abspielen">
-          {playing ? '❚❚' : '▶'}
-        </button>
-        <span className="tabular-nums text-sm text-slate-500 w-16">{fmtTime(dur, true)}</span>
-      </div>
+      {fullscreen && (
+        <button className="absolute right-3 w-11 h-11 rounded-full bg-white/15 text-xl" style={{ top: 'calc(env(safe-area-inset-top) + 8px)' }} onClick={() => useUI.getState().setFullscreen(false)} aria-label="Vollbild beenden">✕</button>
+      )}
     </div>
   );
 }

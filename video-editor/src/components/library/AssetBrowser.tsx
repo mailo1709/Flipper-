@@ -1,0 +1,192 @@
+// Virtualisierte Mediathek-Liste: Suche über IndexedDB-Index, Zeilen werden nur für den sichtbaren Bereich geladen
+import { memo, useEffect, useRef, useState } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { db } from '../../db/db';
+import { useLive } from '../../hooks/useLive';
+import { useFileUrl } from '../../hooks/useFileUrl';
+import type { Asset, AssetCategory } from '../../types';
+import { MUSIC_MOODS, SFX_TYPES, VIDEO_SUBS, IMAGE_SUBS } from '../../types';
+import { addAsset } from '../../store/actions';
+import { toast } from '../../store/uiStore';
+import { ensurePeaks } from '../../library/peaksQueue';
+import { importFiles } from '../../library/importer';
+import { searchKeys, type AssetQuery } from '../../library/search';
+import { togglePreview, stopPreview, usePreviewId } from '../../library/audition';
+import { fmtTime } from '../format';
+import { assetActions } from './assetActions';
+
+function useDebounced<T>(v: T, ms: number) {
+  const [d, setD] = useState(v);
+  useEffect(() => { const t = setTimeout(() => setD(v), ms); return () => clearTimeout(t); }, [v, ms]);
+  return d;
+}
+
+/** Zeilen für die gegebenen Schlüssel (reaktiv, z. B. Favoriten) */
+function useRows(keys: string[]): Map<string, Asset> {
+  const joined = keys.join('|');
+  const rows = useLive(() => db.assets.bulkGet(keys), [joined], [] as (Asset | undefined)[]);
+  const m = new Map<string, Asset>();
+  rows.forEach((r) => r && m.set(r.id, r));
+  return m;
+}
+
+export default function AssetBrowser({ category, onManage }: { category: AssetCategory; onManage: () => void }) {
+  const [text, setText] = useState('');
+  const [sub, setSub] = useState<string | null>(null);
+  const [favOnly, setFavOnly] = useState(false);
+  const [bpm, setBpm] = useState<[number, number] | null>(null);
+  const q: AssetQuery = { category, sub, text: useDebounced(text, 150), favOnly, bpmMin: bpm?.[0], bpmMax: bpm?.[1] };
+  const t0 = useRef(performance.now());
+  const [ms, setMs] = useState(0);
+  const keys = useLive(async () => { t0.current = performance.now(); const k = await searchKeys(q); setMs(performance.now() - t0.current); return k; },
+    [category, sub, q.text, favOnly, bpm?.[0], bpm?.[1]], null as string[] | null);
+  const total = useLive(() => db.assets.where('category').equals(category).count(), [category], 0);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const subs: readonly string[] | null = category === 'music' ? [...MUSIC_MOODS, 'eigene'] : category === 'sfx' ? [...SFX_TYPES, 'eigene'] : category === 'video' ? VIDEO_SUBS : category === 'image' ? IMAGE_SUBS : null;
+  const isAudio = category === 'music' || category === 'sfx' || category === 'voice';
+
+  return (
+    <div className="flex flex-col h-full min-h-0">
+      <div className="px-2 flex flex-col gap-2 shrink-0">
+        <div className="flex gap-2">
+          <input type="search" className="field !py-2.5" placeholder="Suche nach Name, Tag, Stimmung …" value={text} onChange={(e) => setText(e.target.value)} data-testid="lib-search" />
+          <button className={favOnly ? 'opt-on' : 'opt'} onClick={() => setFavOnly(!favOnly)} aria-label="Nur Favoriten">★</button>
+        </div>
+        {(subs || category === 'music') && (
+          <div className="flex gap-1.5 overflow-x-auto scroll-thin pb-1">
+            {subs && <button className={!sub ? 'opt-on' : 'opt'} onClick={() => setSub(null)}>Alle</button>}
+            {subs?.map((s) => <button key={s} className={sub === s ? 'opt-on' : 'opt'} onClick={() => setSub(sub === s ? null : s)} data-testid={`sub-${s}`}>{s}</button>)}
+            {category === 'music' && ([[60, 90, 'langsam'], [90, 120, 'mittel'], [120, 200, 'schnell']] as const).map(([a, b, l]) => (
+              <button key={l} className={bpm?.[0] === a ? 'opt-on' : 'opt'} onClick={() => setBpm(bpm?.[0] === a ? null : [a, b])}>{l} {a}–{b}</button>
+            ))}
+          </div>
+        )}
+        <div className="flex justify-between items-center text-[11px] text-slate-500 min-h-[32px]">
+          <span data-testid="lib-count">{keys ? `${keys.length.toLocaleString('de-DE')} von ${total.toLocaleString('de-DE')}` : '…'}{keys && ms > 0 ? ` · ${Math.round(ms)} ms` : ''}</span>
+          {category === 'user' ? (
+            <>
+              <button className="opt !min-h-[36px] !bg-accent !text-ink-950" onClick={() => fileRef.current?.click()}>＋ Aus Fotos/Dateien</button>
+              <input ref={fileRef} type="file" accept="image/*,video/*,audio/*" multiple hidden data-testid="user-file-input" onChange={async (e) => {
+                const files = Array.from(e.target.files || []); e.target.value = '';
+                if (!files.length) return;
+                toast('Importiere …');
+                try { const r = await importFiles(files, 'auto'); toast(`${r.length} Dateien importiert`, 'ok'); } catch (err: any) { toast(err.message, 'error'); }
+              }} />
+            </>
+          ) : <button className="opt !min-h-[36px]" onClick={onManage}>📦 Verwalten</button>}
+        </div>
+      </div>
+      {total === 0 ? (
+        <div className="p-4 text-sm text-slate-500 text-center">
+          Noch nichts hier. {category === 'user' ? 'Füge Fotos/Videos aus deiner Mediathek hinzu.' : category === 'voice' ? 'Nimm ein Voiceover auf.' : <>Lade Pakete im <button className="underline text-accent" onClick={onManage}>Download-Center</button> oder importiere ein ZIP.</>}
+        </div>
+      ) : isAudio ? <AudioList keys={keys ?? []} /> : <ThumbGrid keys={keys ?? []} />}
+    </div>
+  );
+}
+
+function AudioList({ keys }: { keys: string[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const v = useVirtualizer({ count: keys.length, getScrollElement: () => ref.current, estimateSize: () => 64, overscan: 6 });
+  const items = v.getVirtualItems();
+  const rows = useRows(items.map((i) => keys[i.index]));
+  return (
+    <div ref={ref} className="flex-1 h-full overflow-y-auto scroll-thin px-2 pb-2" data-testid="lib-list">
+      <div style={{ height: v.getTotalSize(), position: 'relative' }}>
+        {items.map((vi) => {
+          const a = rows.get(keys[vi.index]);
+          return (
+            <div key={keys[vi.index]} style={{ position: 'absolute', top: 0, left: 0, right: 0, transform: `translateY(${vi.start}px)`, height: vi.size }} className="py-0.5">
+              {a ? <AudioRow a={a} /> : <div className="h-full rounded-xl bg-ink-700/40" />}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const AudioRow = memo(function AudioRow({ a }: { a: Asset }) {
+  const pid = usePreviewId();
+  const peaks = useLive(() => db.peaks.get(a.id).then((r) => r?.peaks), [a.id], undefined as number[] | undefined);
+  useEffect(() => { if (!a.duration || (a.category === 'music' && !a.bpm)) ensurePeaks(a.id); }, [a.id, a.duration, a.bpm, a.category]);
+  useEffect(() => { const t = setTimeout(() => { if (!peaks) ensurePeaks(a.id); }, 400); return () => clearTimeout(t); }, [peaks, a.id]);
+  const playing = pid === a.id;
+  return (
+    <div className="h-full flex items-center gap-1.5 rounded-xl bg-ink-700/60 pl-1.5" data-testid="audio-row">
+      <button className={`w-11 h-11 shrink-0 rounded-full grid place-items-center ${playing ? 'bg-accent text-ink-950' : 'bg-ink-600'}`} onClick={() => togglePreview(a)} aria-label="Vorhören">{playing ? '■' : '▶'}</button>
+      <div className="flex-1 min-w-0" onContextMenu={(e) => { e.preventDefault(); assetActions(a); }}>
+        <div className="text-sm truncate font-medium" title={a.title}>{a.title}</div>
+        <div className="flex items-center gap-2">
+          <MiniWave peaks={peaks} />
+          <span className="text-[10px] text-slate-400 shrink-0">{a.sub ? a.sub + ' · ' : ''}{a.bpm ? a.bpm + ' BPM · ' : ''}{a.duration ? fmtTime(a.duration) : '…'}</span>
+        </div>
+      </div>
+      <button className="w-9 h-11 shrink-0 text-slate-400" onClick={() => assetActions(a)} aria-label="Ausschnitt speichern" data-testid="trim-asset">✂︎</button>
+      <button className={`w-11 h-11 text-xl shrink-0 ${a.favorite ? 'text-amber-400' : 'text-slate-600'}`} onClick={() => db.assets.update(a.id, { favorite: a.favorite ? 0 : 1 })} aria-label="Favorit">★</button>
+      <button className="w-11 h-11 shrink-0 rounded-xl bg-accent text-ink-950 font-bold text-xl mr-1" onClick={() => { stopPreview(); addAsset(a); toast('Hinzugefügt', 'ok'); }} aria-label="Hinzufügen" data-testid="add-asset">＋</button>
+    </div>
+  );
+});
+
+function MiniWave({ peaks }: { peaks?: number[] }) {
+  if (!peaks?.length) return <div className="h-4 flex-1 bg-ink-600/40 rounded" />;
+  const n = 60, step = peaks.length / n;
+  return (
+    <svg viewBox={`0 0 ${n} 10`} preserveAspectRatio="none" className="h-4 flex-1 text-accent/70">
+      {Array.from({ length: n }, (_, i) => peaks[Math.floor(i * step)] ?? 0).map((p, i) => <rect key={i} x={i + 0.15} width={0.7} y={5 - p * 5} height={Math.max(0.3, p * 10)} fill="currentColor" />)}
+    </svg>
+  );
+}
+
+function ThumbGrid({ keys }: { keys: string[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(360);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const cols = Math.max(3, Math.floor(w / 110));
+  const rowH = ((w - 16) / cols) * 1.33 + 6;
+  const rowsCount = Math.ceil(keys.length / cols);
+  const v = useVirtualizer({ count: rowsCount, getScrollElement: () => ref.current, estimateSize: () => rowH, overscan: 3 });
+  useEffect(() => { v.measure(); }, [cols, rowH]); // eslint-disable-line
+  const items = v.getVirtualItems();
+  const visibleKeys = items.flatMap((vi) => keys.slice(vi.index * cols, vi.index * cols + cols));
+  const rows = useRows(visibleKeys);
+  return (
+    <div ref={ref} className="flex-1 h-full overflow-y-auto scroll-thin px-2 pb-2" data-testid="lib-list">
+      <div style={{ height: v.getTotalSize(), position: 'relative' }}>
+        {items.map((vi) => (
+          <div key={vi.index} style={{ position: 'absolute', top: 0, left: 0, right: 0, transform: `translateY(${vi.start}px)`, height: vi.size, display: 'grid', gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: 6, paddingBottom: 6 }}>
+            {keys.slice(vi.index * cols, vi.index * cols + cols).map((k) => {
+              const a = rows.get(k);
+              return a ? <Thumb key={k} a={a} /> : <div key={k} className="rounded-lg bg-ink-700/40" />;
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const Thumb = memo(function Thumb({ a }: { a: Asset }) {
+  // Vorschaubild lazy: nur sichtbare Kacheln laden ihr Thumbnail (nie das Original-Video)
+  const url = useFileUrl(a.thumbPath ?? (a.kind === 'image' ? a.path : undefined));
+  const pid = usePreviewId();
+  return (
+    <div className="relative rounded-lg overflow-hidden bg-ink-950" data-testid="thumb">
+      <button className="absolute inset-0" onClick={() => { if (a.kind === 'audio') togglePreview(a); else { addAsset(a); toast('Hinzugefügt', 'ok'); } }}
+        onContextMenu={(e) => { e.preventDefault(); assetActions(a); }} title={a.title} data-testid="add-asset">
+        {url ? <img src={url} loading="lazy" decoding="async" className="w-full h-full object-cover" draggable={false} /> :
+          <div className="w-full h-full grid place-items-center text-2xl text-ink-500">{a.kind === 'audio' ? (pid === a.id ? '■' : '🎙️') : a.kind === 'video' ? '🎞️' : '🖼️'}</div>}
+      </button>
+      {a.kind === 'video' && a.duration && <span className="absolute bottom-1 left-1 text-[10px] bg-black/70 px-1 rounded pointer-events-none">{fmtTime(a.duration)}</span>}
+      {a.kind === 'video' && <button className="absolute bottom-0 right-0 w-11 h-11 grid place-items-end justify-items-end p-1 text-sm drop-shadow" onClick={() => assetActions(a)} aria-label="Ton aus Video extrahieren" data-testid="extract-audio">🔊</button>}
+      <button className={`absolute top-0 right-0 w-11 h-11 grid place-items-start justify-items-end p-1 text-base drop-shadow ${a.favorite ? 'text-amber-400' : 'text-white/50'}`} onClick={() => db.assets.update(a.id, { favorite: a.favorite ? 0 : 1 })} aria-label="Favorit">★</button>
+    </div>
+  );
+});

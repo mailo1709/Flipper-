@@ -4,8 +4,13 @@ import { VERT, LAYER_FRAG, TRANSITION_FRAG } from './shaders';
 import { resolveFrame, visualFade, type VisualRef } from './resolve';
 import { getAsset } from './assets';
 import { getImage, getVideo, imageReady, seekExact, pauseAllVideos } from './media';
-import { filterParams, kenBurns, shake, textAnimState, TRANSITION_INDEX, NEUTRAL, type FilterParams } from './effects';
-import { drawText } from './text';
+import { filterParams, kenBurns, shake, textAnimState, TRANSITION_INDEX, EFFECT_INDEX, NEUTRAL, type FilterParams } from './effects';
+import { transformAt, rateAt } from './motion';
+import type { ChromaKey, Mask } from '../types';
+
+const MASK_INDEX: Record<string, number> = { none: 0, circle: 1, rect: 2, rounded: 3, heart: 4, star: 5, linear: 6 };
+const hexRgb = (hex: string): [number, number, number] => { const n = parseInt(hex.replace('#', '').padEnd(6, '0').slice(0, 6), 16) || 0; return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
+import { drawText, activeWord } from './text';
 
 type Mode = 'play' | 'still' | 'export';
 
@@ -151,7 +156,10 @@ export class Renderer {
 
   private drawLayer(
     tex: WebGLTexture, tw: number, th: number,
-    o: { fit: 'cover' | 'contain' | 'full'; zoom: number; ox: number; oy: number; pivot?: [number, number]; opacity: number; filter?: FilterParams; seed?: number },
+    o: {
+      fit: 'cover' | 'contain' | 'full'; zoom: number; ox: number; oy: number; pivot?: [number, number]; opacity: number; filter?: FilterParams; seed?: number;
+      scale?: number; rot?: number; recenter?: boolean; chroma?: ChromaKey; mask?: Mask; effect?: number; fx?: number; time?: number;
+    },
   ) {
     const gl = this.gl;
     const L = this.layer;
@@ -166,10 +174,22 @@ export class Renderer {
     else if (o.fit === 'contain') { if (ra > ro) fy = ra / ro; else fx = ro / ra; }
     gl.uniform2f(L.u.uFit, fx, fy);
     gl.uniform2f(L.u.uPivot, o.pivot?.[0] ?? 0.5, o.pivot?.[1] ?? 0.5);
+    gl.uniform1f(L.u.uScale, Math.max(0.01, o.scale ?? 1));
+    gl.uniform1f(L.u.uRot, o.rot ?? 0);
+    gl.uniform1f(L.u.uAspect, this.W / this.H);
+    gl.uniform1i(L.u.uRecenter, o.recenter ? 1 : 0);
     gl.uniform1f(L.u.uZoom, o.zoom);
     gl.uniform2f(L.u.uOffset, o.ox, o.oy);
     gl.uniform1f(L.u.uOpacity, o.opacity);
-    gl.uniform1i(L.u.uFlipY, 0);
+    const ck = o.chroma;
+    gl.uniform1i(L.u.uChroma, ck ? 1 : 0);
+    if (ck) { gl.uniform3fv(L.u.uKeyColor, hexRgb(ck.color)); gl.uniform1f(L.u.uSim, ck.similarity); gl.uniform1f(L.u.uSmooth, ck.smoothness); }
+    const m = o.mask;
+    gl.uniform1i(L.u.uMask, m ? MASK_INDEX[m.shape] ?? 0 : 0);
+    if (m) { gl.uniform4f(L.u.uMaskRect, m.x, m.y, m.w, m.h); gl.uniform1f(L.u.uMaskFeather, m.feather); gl.uniform1i(L.u.uMaskInvert, m.invert ? 1 : 0); }
+    gl.uniform1i(L.u.uEffect, o.effect ?? 0);
+    gl.uniform1f(L.u.uFx, o.fx ?? 0.7);
+    gl.uniform1f(L.u.uTime, o.time ?? 0);
     const f = o.filter;
     gl.uniform1i(L.u.uFilter, f && f !== NEUTRAL ? 1 : 0);
     const F = f ?? NEUTRAL;
@@ -195,14 +215,18 @@ export class Renderer {
     const c = r.clip;
     const kb = kenBurns(c.kenBurns, r.progress);
     const sh = shake(c.shake ?? 0, t);
+    const tr = transformAt(c, r.local);
     this.drawLayer(src.tex, src.w, src.h, {
       fit: c.fit ?? 'cover',
       zoom: kb.zoom * sh.zoom,
       ox: kb.ox + sh.ox,
       oy: kb.oy + sh.oy,
-      opacity: visualFade(r) * opacityMul,
+      pivot: [tr.x, tr.y], scale: tr.scale, rot: (tr.rotation * Math.PI) / 180, recenter: true,
+      opacity: visualFade(r) * tr.opacity * opacityMul,
       filter: c.filter && c.filter !== 'none' ? filterParams(c.filter, c.filterIntensity ?? 1) : undefined,
       seed: Math.floor(t * 24) * 0.37,
+      chroma: c.chroma, mask: c.mask && c.mask.shape !== 'none' ? c.mask : undefined,
+      effect: c.effect ? EFFECT_INDEX[c.effect] ?? 0 : 0, fx: c.effectIntensity ?? 0.7, time: r.local,
     });
     return true;
   }
@@ -225,14 +249,15 @@ export class Renderer {
     const gl = this.gl;
     const anim = textAnimState(s.animIn, s.animOut, s.animDuration, r.local, c.duration);
     const chars = Math.round(anim.chars * 200) / 200;
-    const key = JSON.stringify(s) + '|' + chars + '|' + this.W;
+    const active = activeWord(s, r.local);
+    const key = JSON.stringify(s) + '|' + chars + '|' + this.W + '|' + active;
     let e = this.textTex.get(c.id);
     if (!e || e.key !== key) {
       const cv = this.textCanvas;
       if (cv.width !== this.W || cv.height !== this.H) { cv.width = this.W; cv.height = this.H; }
       const ctx = cv.getContext('2d')!;
       ctx.clearRect(0, 0, cv.width, cv.height);
-      drawText(ctx, s, this.W, this.H, chars);
+      drawText(ctx, s, this.W, this.H, chars, active);
       const tex = e?.tex ?? this.newTex();
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
@@ -241,7 +266,7 @@ export class Renderer {
     }
     this.setBlend('normal');
     this.drawLayer(e.tex, this.W, this.H, {
-      fit: 'full', zoom: anim.scale, ox: anim.dx, oy: anim.dy, pivot: [s.x, s.y], opacity: anim.opacity * visualFade(r),
+      fit: 'full', zoom: 1, scale: anim.scale, ox: anim.dx, oy: anim.dy, pivot: [s.x, s.y], recenter: false, opacity: anim.opacity * visualFade(r),
     });
   }
 
@@ -261,8 +286,12 @@ export class Renderer {
       const v = getVideo(r.clip);
       if (!v) continue;
       const el = v.el;
-      if (mode === 'play') {
-        el.playbackRate = r.clip.speed;
+      if (mode === 'play' && r.clip.reverse) {
+        // Rückwärts: Video-Elemente können nicht rückwärts spielen → Bild für Bild suchen
+        if (!el.paused) el.pause();
+        if (Math.abs(el.currentTime - r.srcTime) > 1 / 30 && !el.seeking) el.currentTime = r.srcTime;
+      } else if (mode === 'play') {
+        el.playbackRate = Math.max(0.0625, Math.min(16, rateAt(r.clip, r.progress)));
         if (Math.abs(el.currentTime - r.srcTime) > 0.25) el.currentTime = r.srcTime;
         if (el.paused) el.play().catch(() => {});
       } else if (mode === 'still') {

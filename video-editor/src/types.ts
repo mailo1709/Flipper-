@@ -1,9 +1,11 @@
 // ───────────── Mediathek ─────────────
 export type AssetKind = 'audio' | 'image' | 'video';
-export type AssetCategory = 'music' | 'sfx' | 'image' | 'overlay' | 'voice' | 'user';
+export type AssetCategory = 'music' | 'sfx' | 'image' | 'video' | 'overlay' | 'voice' | 'user';
 
 export const MUSIC_MOODS = ['spannend', 'traurig', 'episch', 'chill', 'horror', 'lustig'] as const;
-export const SFX_TYPES = ['whoosh', 'hit', 'riser', 'ambience', 'ui'] as const;
+export const SFX_TYPES = ['whoosh', 'hit', 'impact', 'riser', 'ambience', 'horror', 'comedy', 'ui', 'natur'] as const;
+export const VIDEO_SUBS = ['natur', 'meer', 'stadt', 'weltraum', 'horror', 'hintergrund', 'greenscreen'] as const;
+export const IMAGE_SUBS = ['hintergrund', 'natur', 'textur', 'sticker'] as const;
 
 export interface Asset {
   id: string;
@@ -21,7 +23,12 @@ export interface Asset {
   /** Pfad im OPFS (oder Schlüssel im IndexedDB-Fallback) */
   path: string;
   thumbPath?: string;
+  /** Nur im Speicher; in der DB in der Tabelle „peaks“ */
   peaks?: number[];
+  /** Such-Index (Wörter aus Titel, Tags, Stimmung …) */
+  words?: string[];
+  bpm?: number;
+  genre?: string;
   source?: string;
   sourceUrl?: string;
   author?: string;
@@ -49,7 +56,9 @@ export type TransitionType =
   | 'crossfade' | 'fadeblack' | 'flashwhite'
   | 'wipeleft' | 'wiperight' | 'wipeup' | 'wipedown'
   | 'slideleft' | 'slideright' | 'slideup' | 'slidedown'
-  | 'zoomin' | 'zoomout' | 'glitch' | 'blur' | 'circle' | 'pixelate' | 'spin';
+  | 'zoomin' | 'zoomout' | 'glitch' | 'blur' | 'circle' | 'pixelate' | 'spin'
+  | 'clock' | 'blinds' | 'checker' | 'dissolve' | 'ripple' | 'doorway' | 'squeeze' | 'filmburn'
+  | 'swirl' | 'zoomblur' | 'rgbsplit' | 'diamond' | 'barn' | 'flashblack';
 
 export interface Transition { type: TransitionType; duration: number }
 
@@ -80,7 +89,18 @@ export interface TextStyle {
   animOut: TextAnim;
   animDuration: number;
   kind: 'title' | 'subtitle';
+  /** Wort-für-Wort-Untertitel: Zeitstempel je Wort (Sekunden ab Clip-Start) */
+  words?: { w: string; s: number; e: number }[];
+  highlightColor?: string;
 }
+
+/** Transformation eines visuellen Clips (Mitte x/y normiert, Größe 1 = bildfüllend) */
+export interface Transform { x: number; y: number; scale: number; rotation: number; opacity: number }
+export interface Keyframe extends Transform { t: number /* Sekunden ab Clip-Start */; ease?: 'linear' | 'ease' }
+export interface ChromaKey { color: string; similarity: number; smoothness: number }
+export type MaskShape = 'none' | 'circle' | 'rect' | 'rounded' | 'heart' | 'star' | 'linear';
+export interface Mask { shape: MaskShape; x: number; y: number; w: number; h: number; feather: number; invert: boolean }
+export type SpeedCurve = 'none' | 'rampup' | 'rampdown' | 'bullet' | 'montage' | 'flash';
 
 export interface Clip {
   id: string;
@@ -105,6 +125,19 @@ export interface Clip {
   fit?: 'cover' | 'contain';
   opacity?: number;
   blend?: 'normal' | 'screen' | 'multiply' | 'add';
+  /** Visueller Effekt (siehe engine/effects.ts) */
+  effect?: string;
+  effectIntensity?: number;
+  transform?: Transform;
+  keyframes?: Keyframe[];
+  chroma?: ChromaKey;
+  mask?: Mask;
+  reverse?: boolean;
+  speedCurve?: SpeedCurve;
+  /** Automatisch erzeugter Untertitel (wird beim erneuten Erkennen ersetzt) */
+  autoSub?: boolean;
+  /** Stimm-Effekt für Voiceover/Audio */
+  voiceFx?: string;
   // Text
   text?: TextStyle;
 }

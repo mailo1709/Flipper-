@@ -3,6 +3,7 @@ import { writeFile, hasOpfs } from '../storage/files';
 import type { Asset, AssetCategory, AssetKind } from '../types';
 import { uid } from '../types';
 import { makeImageThumb, makeVideoThumb, probeAudio } from './thumbs';
+import { saveAssets, saveAsset } from './assetStore';
 
 export interface ImportProgress { phase: string; done: number; total: number }
 
@@ -40,6 +41,7 @@ function normCategory(c?: string): AssetCategory | undefined {
   if (['sfx', 'sounds', 'sound', 'soundeffekte', 'effects'].includes(x)) return 'sfx';
   if (['image', 'images', 'bilder', 'backgrounds', 'hintergruende', 'hintergründe', 'photos'].includes(x)) return 'image';
   if (['overlay', 'overlays'].includes(x)) return 'overlay';
+  if (['video', 'videos', 'broll', 'b-roll', 'stock'].includes(x)) return 'video';
   return undefined;
 }
 
@@ -121,6 +123,8 @@ export async function importZip(file: File, onProgress: (p: ImportProgress) => v
         path: w.path,
         thumbPath: tw?.path ?? genThumb?.thumb,
         peaks: Array.isArray(it.peaks) ? it.peaks : undefined,
+        bpm: it.bpm ? Math.round(Number(it.bpm)) : undefined,
+        genre: it.genre,
         source: it.source, sourceUrl: it.sourceUrl ?? it.url, author: it.author ?? it.creator,
         license: it.license, licenseUrl: it.licenseUrl,
         favorite: 0, pack: packId, size: w.size, createdAt: now,
@@ -149,11 +153,11 @@ export async function importZip(file: File, onProgress: (p: ImportProgress) => v
   // Favoriten bei Re-Import behalten
   const existing = await db.assets.bulkGet(assets.map((a) => a.id));
   existing.forEach((ex, i) => { if (ex) assets[i].favorite = ex.favorite; });
-  for (let i = 0; i < assets.length; i += 500) {
-    await db.assets.bulkPut(assets.slice(i, i + 500));
-    onProgress({ phase: 'Datenbank', done: Math.min(assets.length, i + 500), total: assets.length });
+  for (let i = 0; i < assets.length; i += 1000) {
+    await saveAssets(assets.slice(i, i + 1000));
+    onProgress({ phase: 'Datenbank', done: Math.min(assets.length, i + 1000), total: assets.length });
   }
-  await db.packs.put({ id: packId, name: lib?.name || file.name, importedAt: now, count: assets.length });
+  await db.packs.put({ id: packId, name: lib?.name || file.name, importedAt: now, count: assets.length, bytes: assets.reduce((n, a) => n + (a.size || 0), 0), source: 'zip' });
   return assets.length;
 }
 
@@ -193,8 +197,7 @@ export async function importFiles(files: File[], category: AssetCategory | 'auto
     } catch (e) {
       console.warn('Thumbnail fehlgeschlagen', e);
     }
-    a.search = buildSearch(a);
-    await db.assets.put(a);
+    await saveAsset(a);
     out.push(a);
   }
   return out;
@@ -209,7 +212,6 @@ export async function saveBlobAsset(blob: Blob, opts: { title: string; category:
     id, kind: 'audio', category: opts.category, title: opts.title, tags: [], search: '', path,
     duration: opts.duration, peaks: opts.peaks, favorite: 0, pack: opts.category, size: blob.size, createdAt: Date.now(),
   };
-  a.search = buildSearch(a);
-  await db.assets.put(a);
+  await saveAsset(a);
   return a;
 }

@@ -1,6 +1,7 @@
 // Bestimmt, was zur Zeit t sichtbar ist (rein funktional, für Vorschau UND Export).
 import type { Clip, ProjectData } from '../types';
 import { getAsset } from './assets';
+import { sourceTime } from './motion';
 
 export interface VisualRef { clip: Clip; srcTime: number; progress: number; local: number }
 export interface Frame {
@@ -11,9 +12,7 @@ export interface Frame {
 
 export function srcTimeFor(clip: Clip, t: number): number {
   const a = getAsset(clip.assetId);
-  let s = clip.inPoint + (t - clip.start) * clip.speed;
-  const maxSrc = clip.inPoint + clip.duration * clip.speed;
-  s = Math.max(clip.inPoint, Math.min(maxSrc - 0.001, s));
+  let s = sourceTime(clip, t); // Tempo, Tempokurve, Rückwärts
   if (a?.duration) s = Math.min(a.duration - 0.03, s);
   return Math.max(0, s);
 }

@@ -1,8 +1,25 @@
 import Dexie, { type Table } from 'dexie';
 import type { Asset, Project } from '../types';
+import { tokenize } from '../library/tokenize';
 
 export interface BlobRow { path: string; blob: Blob }
-export interface PackRow { id: string; name: string; importedAt: number; count: number }
+export interface PackRow { id: string; name: string; importedAt: number; count: number; bytes?: number; source?: 'zip' | 'download' | 'demo' | 'user' }
+export interface PeaksRow { id: string; peaks: number[] }
+export interface SettingRow { key: string; value: unknown }
+/** Download-Center: ein Eintrag pro Datei in der Warteschlange */
+export interface DlItemRow {
+  key: string; // z. B. "pixabay:v:123" – verhindert doppelte Downloads
+  pkg: string;
+  status: 'queued' | 'active' | 'done' | 'failed' | 'dup' | 'skipped';
+  url: string;
+  meta: Record<string, any>;
+  bytes?: number;
+  expectedBytes?: number;
+  attempts: number;
+  error?: string;
+  hash?: string;
+  addedAt: number;
+}
 
 class SeaCutDB extends Dexie {
   assets!: Table<Asset, string>;
@@ -10,6 +27,10 @@ class SeaCutDB extends Dexie {
   /** Nur genutzt, wenn OPFS nicht verfügbar ist (z. B. privater Modus) */
   blobs!: Table<BlobRow, string>;
   packs!: Table<PackRow, string>;
+  /** Waveforms getrennt gespeichert, damit Listen mit 30.000 Einträgen leicht bleiben */
+  peaks!: Table<PeaksRow, string>;
+  settings!: Table<SettingRow, string>;
+  dlItems!: Table<DlItemRow, string>;
   constructor() {
     super('seacut');
     this.version(1).stores({
@@ -18,7 +39,28 @@ class SeaCutDB extends Dexie {
       blobs: 'path',
       packs: 'id',
     });
+    // v2: Such-Index (Wörter), Sortierung nach Titel, BPM/Dauer, Waveforms ausgelagert, Download-Center
+    this.version(2)
+      .stores({
+        assets: 'id, category, [category+sub], [category+title], [category+sub+title], *words, favorite, pack, createdAt, bpm, duration',
+        peaks: 'id',
+        settings: 'key',
+        dlItems: 'key, [pkg+status], status, hash, addedAt',
+      })
+      .upgrade(async (tx) => {
+        const peaks = tx.table('peaks');
+        await tx.table('assets').toCollection().modify((a: any) => {
+          if (a.peaks) { peaks.put({ id: a.id, peaks: a.peaks }); delete a.peaks; }
+          a.words = tokenize([a.title, a.sub, a.author, ...(a.tags || [])].join(' '));
+        });
+      });
   }
 }
 
 export const db = new SeaCutDB();
+
+export async function getSetting<T>(key: string, fallback: T): Promise<T> {
+  const r = await db.settings.get(key);
+  return r ? (r.value as T) : fallback;
+}
+export const setSetting = (key: string, value: unknown) => db.settings.put({ key, value });

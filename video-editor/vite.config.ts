@@ -1,12 +1,22 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { execSync } from 'node:child_process';
+import pkg from './package.json';
+
+// Basis-Pfad: lokal/Vercel relativ, auf GitHub Pages z. B. /Flipper-/seacut/
+const base = process.env.BASE_PATH || './';
+let sha = (process.env.GITHUB_SHA || '').slice(0, 7);
+try { if (!sha) sha = execSync('git rev-parse --short HEAD').toString().trim(); } catch { sha = 'dev'; }
+const version = `${pkg.version}+${sha}`;
+const buildDate = new Date().toISOString().slice(0, 16).replace('T', ' ');
 
 export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // „prompt“: neue Version wird im Hintergrund geladen, aktiviert sich aber erst auf Knopfdruck
+      registerType: 'prompt',
       injectRegister: false, // wir registrieren selbst (src/pwa.ts)
       includeAssets: ['icons/*.png', 'favicon.svg'],
       manifest: {
@@ -32,13 +42,19 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 64 * 1024 * 1024,
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
+        // Erste Installation übernimmt die offene Seite sofort (Updates warten weiterhin auf „Neu laden“)
+        clientsClaim: true,
         // Keine Runtime-Caching-Regeln: die App macht keine externen Anfragen.
         runtimeCaching: [],
       },
       devOptions: { enabled: false },
     }),
   ],
-  base: './',
+  base,
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+    __BUILD_DATE__: JSON.stringify(buildDate),
+  },
   worker: { format: 'es' },
   optimizeDeps: { exclude: ['@ffmpeg/ffmpeg', '@ffmpeg/util'] },
   build: { target: 'es2022', chunkSizeWarningLimit: 2000 },

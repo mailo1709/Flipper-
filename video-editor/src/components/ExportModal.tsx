@@ -19,6 +19,8 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
   const project = useProject((s) => s.project)!;
   const [caps, setCaps] = useState<{ video: boolean; videoCodec?: string; audio: boolean } | null>(null);
   const [q, setQ] = useState('high');
+  const [res, setRes] = useState<1080 | 720>(1080);
+  const [fps, setFps] = useState<30 | 60>(30);
   const [forceFF, setForceFF] = useState(false);
   const [progress, setProgress] = useState<{ p: number; label: string } | null>(null);
   const [result, setResult] = useState<(ExportResult & { url: string }) | null>(null);
@@ -41,7 +43,8 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
     try { wake = await (navigator as any).wakeLock?.request('screen'); } catch {}
     try {
       const r = await exportProject(project, {
-        bitrate: QUALITIES.find((x) => x.id === q)!.bitrate,
+        bitrate: QUALITIES.find((x) => x.id === q)!.bitrate * (res === 720 ? 0.55 : 1) * (fps === 60 ? 1.5 : 1),
+        width: res, fps,
         signal: abort.current.signal,
         forceFFmpeg: forceFF,
         onProgress: (p, label) => setProgress({ p, label }),
@@ -81,7 +84,7 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="📤 Video exportieren" onClose={progress ? undefined : onClose} wide>
       <div className="flex flex-col gap-4">
-        <div className="text-sm text-slate-300">1080 × 1920 · 30 fps · H.264 + AAC · Länge {fmtTime(dur, true)}</div>
+        <div className="text-sm text-slate-300">{res} × {res === 1080 ? 1920 : 1280} · {fps} fps · H.264 + AAC · Länge {fmtTime(dur, true)}</div>
         {caps && (
           <div className="text-xs flex flex-wrap gap-2">
             <span className={`chip ${caps.video ? '!bg-emerald-500/20 !text-emerald-300' : '!bg-amber-500/20 !text-amber-300'}`}>Video: {caps.video ? `WebCodecs ${caps.videoCodec}` : 'ffmpeg.wasm (langsamer)'}</span>
@@ -90,8 +93,15 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
         )}
         {!progress && !result && (
           <>
-            <div className="flex flex-wrap gap-2">
-              {QUALITIES.map((x) => <button key={x.id} className={q === x.id ? 'chip-on' : 'chip'} onClick={() => setQ(x.id)}>{x.label}</button>)}
+            <div className="flex flex-wrap gap-1.5">
+              <button className={res === 1080 ? 'opt-on' : 'opt'} onClick={() => setRes(1080)} data-testid="res-1080">1080p</button>
+              <button className={res === 720 ? 'opt-on' : 'opt'} onClick={() => setRes(720)} data-testid="res-720">720p</button>
+              <span className="w-2" />
+              <button className={fps === 30 ? 'opt-on' : 'opt'} onClick={() => setFps(30)}>30 fps</button>
+              <button className={fps === 60 ? 'opt-on' : 'opt'} onClick={() => setFps(60)} data-testid="fps-60">60 fps</button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {QUALITIES.map((x) => <button key={x.id} className={q === x.id ? 'opt-on' : 'opt'} onClick={() => setQ(x.id)}>{x.label}</button>)}
             </div>
             <label className="flex items-center gap-2 text-xs text-slate-400"><input type="checkbox" checked={forceFF} onChange={(e) => setForceFF(e.target.checked)} /> ffmpeg.wasm erzwingen (nur zum Testen, deutlich langsamer)</label>
             <button className="btn-primary !py-4 !text-lg" onClick={run} disabled={dur <= 0 || !caps} data-testid="export-start">Export starten</button>

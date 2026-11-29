@@ -1,5 +1,8 @@
-name: Deploy NOVA PRISMA to GitHub Pages
+name: Deploy NOVA ARCADE + SeaCut to GitHub Pages
 
+# Bei jedem Push auf den Standard-Branch (oder main) wird automatisch veröffentlicht:
+#   https://<nutzer>.github.io/<repo>/          → NOVA ARCADE
+#   https://<nutzer>.github.io/<repo>/seacut/   → SeaCut Video-Editor (PWA)
 on:
   push:
     branches: ["main", "claude/moderne-flipper-app-7zv3hi"]
@@ -15,20 +18,48 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: video-editor/package-lock.json
       - name: Setup Pages
+        id: pages
         uses: actions/configure-pages@v5
+      - name: SeaCut bauen
+        working-directory: video-editor
+        env:
+          # z. B. /Flipper-/seacut/ – Service Worker und Manifest gelten dann genau für diesen Pfad
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}/seacut/
+        run: |
+          npm ci
+          npx vitest run
+          npm run build
+      - name: Seite zusammenstellen
+        run: |
+          mkdir -p _site/seacut
+          cp index.html app.js styles.css manifest.webmanifest service-worker.js icon-*.png _site/
+          cp -r games _site/
+          cp -r video-editor/dist/. _site/seacut/
+          touch _site/.nojekyll
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "."
+          path: _site
+
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}seacut/
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4

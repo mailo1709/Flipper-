@@ -8,10 +8,10 @@ const LICENSE = { license: 'Pixabay Content License', licenseUrl: 'https://pixab
 
 export const name = 'pixabay';
 export const available = () => !!process.env.PIXABAY_API_KEY;
-export const supports = (kind) => kind === 'image' || kind === 'overlay';
+export const supports = (kind) => kind === 'image' || kind === 'overlay' || kind === 'video';
 
-export async function search({ kind, query, page, orientation }) {
-  const isVideo = kind === 'overlay';
+export async function search({ kind, query, page, orientation, quality, imageType }) {
+  const isVideo = kind === 'overlay' || kind === 'video';
   const u = new URL(isVideo ? BASE() + 'videos/' : BASE());
   u.searchParams.set('key', process.env.PIXABAY_API_KEY);
   u.searchParams.set('q', query.slice(0, 100));
@@ -19,7 +19,7 @@ export async function search({ kind, query, page, orientation }) {
   u.searchParams.set('per_page', isVideo ? '50' : '200');
   u.searchParams.set('safesearch', 'true');
   if (!isVideo) {
-    u.searchParams.set('image_type', 'photo');
+    u.searchParams.set('image_type', imageType || 'photo');
     if (orientation && orientation !== 'all') u.searchParams.set('orientation', orientation);
   }
   const res = await fetchRetry(u, {}, { limiter, label: 'Pixabay' });
@@ -34,10 +34,10 @@ export async function search({ kind, query, page, orientation }) {
       author: h.user, sourceUrl: h.pageURL, ...LICENSE,
     };
     if (isVideo) {
-      const v = h.videos?.medium?.url ? h.videos.medium : h.videos?.small?.url ? h.videos.small : h.videos?.large;
+      const v = quality === 'large' && h.videos?.large?.url ? h.videos.large : h.videos?.medium?.url ? h.videos.medium : h.videos?.small?.url ? h.videos.small : h.videos?.large;
       return { ...base, type: 'video', downloadUrl: v?.url, ext: '.mp4', duration: h.duration, width: v?.width, height: v?.height };
     }
-    return { ...base, type: 'image', downloadUrl: h.largeImageURL || h.webformatURL, ext: '.jpg', width: h.imageWidth, height: h.imageHeight };
+    return { ...base, type: 'image', downloadUrl: h.largeImageURL || h.webformatURL, ext: imageType === 'vector' ? '.png' : '.jpg', width: h.imageWidth, height: h.imageHeight };
   }).filter((x) => x.downloadUrl);
   const total = Math.min(j.totalHits || 0, 500);
   return { items, hasMore: page * (isVideo ? 50 : 200) < total && hits.length > 0 };
