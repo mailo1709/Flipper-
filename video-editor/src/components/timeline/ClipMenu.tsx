@@ -16,7 +16,7 @@ export default function ClipMenu() {
   const run = (fn: () => void) => () => { if (fresh()) return; haptic('tap'); fn(); close(); };
   const tools = clipTools(clip, getAsset(clip.assetId)?.kind).slice(0, 6);
   const W = 230;
-  const H = (tools.length + 3) * 44 + 12;
+  const H = (tools.length + 5) * 44 + 12;
   const x = Math.min(window.innerWidth - W - 8, Math.max(8, m.x - W / 2));
   // Menü nie unter den Finger legen: bevorzugt darüber, sonst darunter
   let y = m.y - 28 - H;
@@ -29,7 +29,9 @@ export default function ClipMenu() {
         {tools.map((t) => (
           <button key={t.id} className="opt !justify-start bg-transparent" onClick={run(() => (t.action ? t.action(clip) : useUI.getState().setPanel(t.id as PanelId)))}>{t.icon} {t.label}</button>
         ))}
+        <button className="opt !justify-start bg-transparent" onClick={run(() => { useProject.getState().select(clip.id); useUI.getState().setMulti(true); })} data-testid="menu-multi">☑ Mehrfachauswahl</button>
         <button className="opt !justify-start bg-transparent !text-hot" onClick={run(() => { useProject.getState().select(clip.id); deleteSelected(); })} data-testid="menu-delete">🗑 Löschen</button>
+        <button className="opt !justify-start bg-transparent !text-hot" onClick={run(() => { useProject.getState().select(clip.id); deleteSelected(true); })} data-testid="menu-ripple">⇤ Löschen + Lücke schließen</button>
       </div>
     </div>
   );

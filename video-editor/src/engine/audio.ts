@@ -7,6 +7,7 @@ import { decodeAudio } from './audioContext';
 import { readFile } from '../storage/files';
 import { sourceTime, rateAt } from './motion';
 import { buildFxChain, volumeKeyAt } from './audioFx';
+import { clipTrackState } from '../timeline/tracks';
 
 const reversed = new WeakMap<AudioBuffer, AudioBuffer>();
 /** Umgedrehte Kopie eines Puffers (gecacht) */
@@ -43,7 +44,7 @@ export async function loadBuffers(d: ProjectData): Promise<Map<string, AudioBuff
 
 /** Voiceover-Bereiche (zusammengeführt) für Ducking */
 export function voiceRanges(d: ProjectData): [number, number][] {
-  const r = d.clips.filter((c) => c.track === 'voice' && c.volume > 0).map((c) => [c.start, c.start + c.duration] as [number, number]);
+  const r = d.clips.filter((c) => c.track === 'voice' && c.volume > 0 && !clipTrackState(d, c).muted).map((c) => [c.start, c.start + c.duration] as [number, number]);
   r.sort((a, b) => a[0] - b[0]);
   const out: [number, number][] = [];
   for (const x of r) {
@@ -107,7 +108,7 @@ export function scheduleAudio(
   const RATE = 30; // Kurvenpunkte pro Sekunde
 
   for (const c of d.clips) {
-    if (!isAudible(c) || c.track === opts.skipTrack) continue;
+    if (!isAudible(c) || c.track === opts.skipTrack || clipTrackState(d, c).muted) continue;
     const buf = c.assetId ? buffers.get(c.assetId) : undefined;
     if (!buf) continue;
     const end = c.start + c.duration;
@@ -168,12 +169,12 @@ export function scheduleAudio(
 }
 
 /** Komplette Tonspur offline rendern (für Export) */
-export async function renderMix(d: ProjectData, duration: number, sampleRate = 48000): Promise<AudioBuffer> {
+export async function renderMix(d: ProjectData, duration: number, sampleRate = 48000, from = 0): Promise<AudioBuffer> {
   const buffers = await loadBuffers(d);
   const len = Math.max(1, Math.ceil(duration * sampleRate));
   const OAC = (window as any).OfflineAudioContext || (window as any).webkitOfflineAudioContext;
   const ctx: OfflineAudioContext = new OAC(2, len, sampleRate);
-  scheduleAudio(ctx, d, buffers, 0, 0, ctx.destination);
+  scheduleAudio(ctx, d, buffers, from, 0, ctx.destination);
   const out = await ctx.startRendering();
   // Spitzen-Normalisierung: verhindert Übersteuern im fertigen Video
   let peak = 0;

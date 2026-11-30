@@ -182,6 +182,8 @@ export interface Clip {
   crop?: { l: number; t: number; r: number; b: number };
   /** Standbild: zeigt durchgehend das Bild bei inPoint (ohne Ton) */
   freeze?: boolean;
+  /** Spur-Nummer innerhalb der Spurart (0 = unterste); Hauptspur immer 0 */
+  lane?: number;
   /** Gruppe: Clips mit gleicher Gruppen-ID bewegen sich gemeinsam */
   group?: string;
   /** Live-Tonbearbeitung (zerstörungsfrei) */
@@ -194,6 +196,10 @@ export interface Clip {
   text?: TextStyle;
 }
 
+/** Einstellungen einer Spur (Schlüssel: „Art:Nummer“, z. B. „overlay:1“) */
+export interface TrackState { locked?: boolean; hidden?: boolean; muted?: boolean; name?: string }
+export interface Marker { id: string; t: number; label?: string; color?: string }
+
 export interface ProjectData {
   width: number;
   height: number;
@@ -202,6 +208,13 @@ export interface ProjectData {
   ducking: { enabled: boolean; level: number; attack: number; release: number };
   masterVolume: number;
   background: string;
+  /** Spur-Einstellungen und Anzahl angezeigter Spuren je Art */
+  tracks?: Record<string, TrackState>;
+  laneCount?: Partial<Record<TrackKind, number>>;
+  /** Marker (Kapitel) auf der Zeitachse */
+  markers?: Marker[];
+  /** In- und Out-Punkt (z. B. für Export eines Bereichs) */
+  range?: { in?: number; out?: number };
 }
 
 export interface Project {

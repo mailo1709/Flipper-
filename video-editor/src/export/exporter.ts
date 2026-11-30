@@ -19,6 +19,8 @@ export interface ExportOptions {
   forceFFmpeg?: boolean;
   /** Video-Codec: H.264 (überall abspielbar) oder HEVC/H.265 (kleinere Dateien, nur wenn das Gerät es kann) */
   codec?: 'h264' | 'hevc';
+  /** Nur einen Bereich exportieren (In/Out) */
+  range?: { from: number; to: number };
 }
 
 export interface ExportResult { blob: Blob; method: string; seconds: number; thumb?: string }
@@ -78,7 +80,8 @@ export async function exportProject(project: Project, opts: ExportOptions): Prom
   const d = project.data;
   const { W, H } = exportDims(d.width, d.height, opts.short ?? Math.min(d.width, d.height));
   const fps = opts.fps ?? d.fps;
-  const duration = projectDuration(d);
+  const from = opts.range ? Math.max(0, opts.range.from) : 0;
+  const duration = opts.range ? Math.max(0, Math.min(opts.range.to, projectDuration(d)) - from) : projectDuration(d);
   if (duration <= 0) throw new Error('Das Projekt ist leer.');
   const frames = Math.ceil(duration * fps);
   const { signal, onProgress } = opts;
@@ -88,7 +91,7 @@ export async function exportProject(project: Project, opts: ExportOptions): Prom
   await Promise.all([...new Set(d.clips.filter((c) => c.text).map((c) => c.text!.font))].map(ensureFont));
 
   onProgress(0, 'Ton wird gemischt …');
-  const mix = await renderMix(d, frames / fps, 48000);
+  const mix = await renderMix(d, frames / fps, 48000, from);
   check();
 
   const canvas = document.createElement('canvas');
@@ -96,7 +99,7 @@ export async function exportProject(project: Project, opts: ExportOptions): Prom
   let thumb: string | undefined;
   const thumbFrame = Math.min(frames - 1, Math.round(fps * 1.5));
   const renderAt = async (i: number) => {
-    const t = i / fps;
+    const t = from + i / fps;
     await renderer.prepareExact(d, t);
     renderer.render(d, t);
     if (i === thumbFrame) {

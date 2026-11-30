@@ -8,6 +8,7 @@ import Timeline from './timeline/Timeline';
 import ClipMenu from './timeline/ClipMenu';
 import TopBar from './editor/TopBar';
 import TransportBar from './editor/TransportBar';
+import TimelineTools from './timeline/TimelineTools';
 import BottomBar from './editor/BottomBar';
 import Sheet from './Sheet';
 import PanelContent, { panelTitle } from './panels/PanelContent';
@@ -48,6 +49,7 @@ export default function Editor() {
           <Preview />
         </div>
         <TransportBar />
+        <TimelineTools />
         <div className="flex flex-col min-h-0" style={{ flex: '1 1 0', minHeight: 150 }}>
           <Timeline />
         </div>

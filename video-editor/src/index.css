@@ -30,7 +30,7 @@ textarea, input[type="text"], input[type="search"] { font-size: 16px; } /* verhi
   .field { @apply w-full rounded-lg bg-ink-950 border border-ink-600 px-3 py-2 text-sm outline-none focus:border-accent; }
   .label { @apply text-[11px] uppercase tracking-wider text-slate-400 font-semibold; }
   /* Touch-Optionen: mindestens 44 px hoch */
-  .opt { @apply inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] rounded-xl px-3 text-sm font-medium bg-ink-700 text-slate-200 active:bg-ink-500 disabled:opacity-35 whitespace-nowrap; }
+  .opt { @apply inline-flex shrink-0 items-center justify-center gap-1 min-h-[44px] min-w-[44px] rounded-xl px-3 text-sm font-medium bg-ink-700 text-slate-200 active:bg-ink-500 disabled:opacity-35 whitespace-nowrap; }
   .opt-on { @apply opt bg-accent text-ink-950 font-semibold active:bg-cyan-200; }
   .tool { @apply flex flex-col items-center justify-center gap-0.5 min-w-[64px] h-[56px] px-1 rounded-xl text-[11px] text-slate-300 active:bg-ink-700 disabled:opacity-35 shrink-0; }
   .tool-on { @apply tool text-accent; }

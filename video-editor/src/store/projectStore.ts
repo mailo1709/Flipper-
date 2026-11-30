@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { db } from '../db/db';
 import type { Clip, Project, ProjectData, TrackKind } from '../types';
 import { uid, emptyProjectData, ASPECTS } from '../types';
+import { ensureLanes, settleLanes } from '../timeline/tracks';
 
 const MAX_HISTORY = 100;
 
@@ -10,6 +11,8 @@ interface State {
   past: ProjectData[];
   future: ProjectData[];
   selectedId: string | null;
+  /** Mehrfachauswahl (enthält selectedId) */
+  selectedIds: string[];
   time: number;
   playing: boolean;
   zoom: number; // Pixel pro Sekunde
@@ -26,6 +29,9 @@ interface State {
   undo(): void;
   redo(): void;
   select(id: string | null): void;
+  /** Clip zur Auswahl hinzufügen/entfernen (⇧/⌘-Klick, Mehrfachauswahl-Modus) */
+  toggleSelect(id: string): void;
+  selectMany(ids: string[]): void;
   setTime(t: number): void;
   setPlaying(p: boolean): void;
   setZoom(z: number): void;
@@ -39,19 +45,20 @@ export const useProject = create<State>((set, get) => ({
   past: [],
   future: [],
   selectedId: null,
+  selectedIds: [],
   time: 0,
   playing: false,
   zoom: 60,
   dirty: false,
-  open: (p) => set({ project: { ...p, data: { ...emptyProjectData(), ...p.data } }, past: [], future: [], selectedId: null, time: 0, playing: false, dirty: false }),
-  close: () => set({ project: null, past: [], future: [], selectedId: null, playing: false }),
+  open: (p) => { const data = { ...emptyProjectData(), ...p.data }; ensureLanes(data); set({ project: { ...p, data }, past: [], future: [], selectedId: null, selectedIds: [], time: 0, playing: false, dirty: false }); },
+  close: () => set({ project: null, past: [], future: [], selectedId: null, selectedIds: [], playing: false }),
   commit: (fn) => {
     const { project, past } = get();
     if (!project) return;
     const before = clone(project.data);
     const data = clone(project.data);
     fn(data);
-    normalize(data);
+    normalize(data, true, get().selectedId ?? undefined);
     set({ project: { ...project, data }, past: [...past.slice(-MAX_HISTORY + 1), before], future: [], dirty: true });
   },
   beginGesture: () => {
@@ -84,7 +91,14 @@ export const useProject = create<State>((set, get) => ({
     const next = future[0];
     set({ project: { ...project, data: next }, past: [...past, clone(project.data)], future: future.slice(1), dirty: true });
   },
-  select: (id) => set({ selectedId: id }),
+  select: (id) => set({ selectedId: id, selectedIds: id ? [id] : [] }),
+  toggleSelect: (id) => {
+    const { selectedIds } = get();
+    const has = selectedIds.includes(id);
+    const next = has ? selectedIds.filter((x) => x !== id) : [...selectedIds, id];
+    set({ selectedIds: next, selectedId: has ? next.at(-1) ?? null : id });
+  },
+  selectMany: (ids) => set({ selectedIds: ids, selectedId: ids.at(-1) ?? null }),
   setTime: (t) => set({ time: Math.max(0, t) }),
   setPlaying: (p) => set({ playing: p }),
   setZoom: (z) => set({ zoom: Math.max(8, Math.min(400, z)) }),
@@ -94,7 +108,9 @@ export const useProject = create<State>((set, get) => ({
   },
 }));
 
-function normalize(d: ProjectData) {
+function normalize(d: ProjectData, settle = false, prefer?: string) {
+  ensureLanes(d);
+  if (settle) settleLanes(d, prefer);
   for (const c of d.clips) {
     c.start = Math.max(0, round(c.start));
     c.duration = Math.max(0.1, round(c.duration));

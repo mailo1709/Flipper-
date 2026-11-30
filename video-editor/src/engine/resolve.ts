@@ -2,6 +2,7 @@
 import type { Clip, ProjectData, Transition } from '../types';
 import { getAsset } from './assets';
 import { sourceTime } from './motion';
+import { clipTrackState, laneOf } from '../timeline/tracks';
 
 export interface VisualRef { clip: Clip; srcTime: number; progress: number; local: number }
 export interface Frame {
@@ -37,7 +38,8 @@ export function easeTransition(e: Transition['ease'], p: number): number {
 }
 
 export function resolveFrame(d: ProjectData, t: number): Frame {
-  const vids = d.clips.filter((c) => c.track === 'video');
+  const visible = (c: Clip) => !clipTrackState(d, c).hidden;
+  const vids = d.clips.filter((c) => c.track === 'video' && visible(c));
   let main: Frame['main'] = null;
   // Übergang: Fenster [B.start - dur/2, B.start + dur/2], wenn A direkt an B grenzt
   for (let i = 0; i < vids.length && !main; i++) {
@@ -55,8 +57,10 @@ export function resolveFrame(d: ProjectData, t: number): Frame {
     const c = [...vids].reverse().find((c) => t >= c.start && t < c.start + c.duration);
     if (c) main = { a: ref(c, t) };
   }
-  const overlays = d.clips.filter((c) => c.track === 'overlay' && t >= c.start && t < c.start + c.duration).map((c) => ref(c, t));
-  const texts = d.clips.filter((c) => c.track === 'text' && t >= c.start && t < c.start + c.duration).map((c) => ref(c, t));
+  // Höhere Spur = weiter vorne (wie V1/V2/V3 in Profi-Programmen)
+  const byLane = (a: Clip, b: Clip) => laneOf(a) - laneOf(b);
+  const overlays = d.clips.filter((c) => c.track === 'overlay' && visible(c) && t >= c.start && t < c.start + c.duration).sort(byLane).map((c) => ref(c, t));
+  const texts = d.clips.filter((c) => c.track === 'text' && visible(c) && t >= c.start && t < c.start + c.duration).sort(byLane).map((c) => ref(c, t));
   return { main, overlays, texts };
 }
 
