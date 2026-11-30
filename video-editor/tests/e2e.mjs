@@ -59,11 +59,12 @@ async function longPress(p, holdMs = 600) { await touch('touchStart', [p]); awai
 async function dragTouch(from, to, steps = 12) {
   for (let i = 1; i <= steps; i++) { await touch('touchMove', [{ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }]); await sleep(16); }
 }
-// Sichtbaren Teil des Clips antippen (links verdeckt die 30 px breite Spurkopf-Spalte)
+// Sichtbaren Teil des Clips antippen (links verdeckt die Spurkopf-Spalte)
 async function visibleX(loc) {
   const b = await loc.boundingBox();
   const tl = await page.locator('[data-testid=timeline]').boundingBox();
-  const l = Math.max(b.x, tl.x + 36), r = Math.min(b.x + b.width, tl.x + tl.width - 4);
+  const head = await page.locator('[data-testid^=track-]').first().boundingBox();
+  const l = Math.max(b.x, (head ? head.x + head.width : tl.x + 30) + 6), r = Math.min(b.x + b.width, tl.x + tl.width - 4);
   return { b, x: Math.min(Math.max(4, (r > l ? Math.min(l + 40, (l + r) / 2) : b.x + b.width / 2) - b.x), b.width - 2) };
 }
 async function tapClip(loc) { await loc.scrollIntoViewIfNeeded(); await sleep(150); const { b, x } = await visibleX(loc); await loc.tap({ position: { x, y: b.height / 2 } }); await sleep(120); }
