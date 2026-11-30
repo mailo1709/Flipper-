@@ -84,7 +84,7 @@ export async function exportProject(project: Project, opts: ExportOptions): Prom
   const { signal, onProgress } = opts;
   const check = () => { if (signal.aborted) throw new DOMException('Abgebrochen', 'AbortError'); };
 
-  await loadAssets(d.clips.map((c) => c.assetId));
+  await loadAssets(d.clips.flatMap((c) => [c.assetId, c.transitionIn?.mask]));
   await Promise.all([...new Set(d.clips.filter((c) => c.text).map((c) => c.text!.font))].map(ensureFont));
 
   onProgress(0, 'Ton wird gemischt …');

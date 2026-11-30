@@ -1,4 +1,4 @@
-// Paketkatalog des Download-Centers. Mengen ergeben zusammen gut 100 GB.
+// Paketkatalog des Download-Centers. Volle Mengen ≈ 150 GB; der „50-GB-Plan“ (PLAN_50) lädt gezielt weniger je Paket.
 import type { AssetCategory } from '../types';
 import type { Kind, SourceId } from './sources';
 
@@ -36,6 +36,16 @@ export const CATALOG: PackageDef[] = [
   V('horror', 'Horror-Atmosphäre', '👻', 450, ['dark forest', 'fog', 'abandoned', 'creepy', 'haunted house', 'candle dark', 'storm night', 'cemetery', 'smoke dark', 'old corridor']),
   V('hintergrund', 'Hintergründe & Loops', '🎨', 600, ['abstract background', 'particles', 'bokeh', 'loop background', 'gradient', 'light rays', 'smoke', 'ink', 'geometric', 'liquid', 'glitter', 'light leak']),
   V('greenscreen', 'Green Screen', '🟩', 400, ['green screen', 'greenscreen', 'chroma key', 'green background', 'green screen effect', 'green screen animation']),
+  V('cinematic', 'Cinematic', '🎬', 300, ['cinematic', 'film look', 'moody', 'golden hour', 'silhouette', 'dramatic sky', 'slow motion cinematic']),
+  V('reisen', 'Reisen', '✈️', 300, ['travel', 'airport', 'road trip', 'hotel', 'tourist', 'old town', 'market', 'train journey']),
+  V('drohne', 'Drohnenaufnahmen', '🚁', 300, ['drone', 'aerial', 'aerial view', 'bird eye view', 'drone coast', 'drone city', 'flyover']),
+  V('menschen', 'Menschen', '🧑', 300, ['people', 'friends', 'dancing', 'crowd', 'portrait', 'family', 'walking', 'laughing']),
+  V('fahrzeuge', 'Fahrzeuge', '🚗', 250, ['car', 'driving', 'motorcycle', 'train', 'airplane', 'boat', 'truck', 'highway']),
+  V('technik', 'Technik', '💻', 250, ['technology', 'computer', 'smartphone', 'data', 'circuit', 'robot', 'code', 'server']),
+  V('sport', 'Sport', '⚽', 250, ['sport', 'football', 'running', 'gym', 'basketball', 'surfing', 'skateboard', 'cycling']),
+  V('zeitlupe', 'Zeitlupe', '🐌', 200, ['slow motion', 'slowmotion', 'splash slow motion', 'slow motion water', 'slow motion hair']),
+  V('zeitraffer', 'Zeitraffer', '⏩', 200, ['timelapse', 'time lapse', 'hyperlapse', 'clouds timelapse', 'night timelapse', 'stars timelapse']),
+  V('gaming', 'Gaming-Look', '🎮', 200, ['neon', 'retro arcade', 'cyberpunk', 'futuristic', 'glitch', 'synthwave', 'hud']),
 
   M('spannend', 'Spannend', '😬', ['suspense', 'tension', 'thriller', 'mystery', 'dramatic', 'investigation']),
   M('traurig', 'Traurig', '😢', ['sad piano', 'melancholic', 'emotional', 'sad strings', 'nostalgic', 'heartbreak']),
@@ -43,6 +53,7 @@ export const CATALOG: PackageDef[] = [
   M('chill', 'Chill / Lo-Fi', '☕', ['lofi', 'chill', 'ambient music', 'relaxing', 'chillhop', 'jazz loop']),
   M('horror', 'Horror', '🩸', ['horror music', 'creepy music', 'dark ambient', 'scary', 'drone dark', 'halloween']),
   M('lustig', 'Lustig', '🤪', ['funny music', 'comedy', 'ukulele', 'quirky', 'cartoon', 'happy']),
+  M('elektronisch', 'Elektronisch', '🎛️', ['electronic', 'edm', 'synthwave', 'techno', 'house music', 'future bass']),
 
   S('whoosh', 'Whoosh', '💨', 1200, ['whoosh', 'swoosh', 'swish', 'transition', 'air pass', 'fast by']),
   S('hit', 'Hit', '👊', 1100, ['hit', 'punch', 'slam', 'knock', 'thud', 'smack']),
@@ -53,13 +64,37 @@ export const CATALOG: PackageDef[] = [
   S('comedy', 'Comedy', '🤡', 1000, ['cartoon', 'boing', 'funny', 'fail', 'laugh', 'squeak', 'slide whistle', 'pop']),
   S('ui', 'UI & Klicks', '🔘', 1100, ['click', 'notification', 'pop', 'button', 'ding', 'typing', 'beep', 'swipe']),
   S('natur', 'Natur', '🐦', 1100, ['birds', 'water stream', 'thunder', 'fire crackling', 'insects', 'waves', 'leaves', 'rain drops']),
+  S('drop', 'Drops', '⬇️', 800, ['bass drop', 'drop', 'sub drop', 'downlifter', 'boom drop']),
+  S('explosion', 'Explosionen', '🧨', 800, ['explosion', 'blast', 'detonation', 'firework', 'debris']),
+  S('film', 'Filmisch', '🎞️', 1000, ['cinematic', 'trailer', 'suspense hit', 'tension', 'stinger', 'drone sound']),
+  S('gaming', 'Gaming', '🕹️', 1000, ['game', '8 bit', 'arcade', 'power up', 'coin', 'level up', 'retro game']),
 
   I('hintergrund', 'Hintergründe', '🖼️', 7000, ['background', 'wallpaper', 'sky', 'sunset', 'night sky', 'ocean', 'city night', 'fog', 'mountains', 'space', 'abstract', 'gradient', 'beach', 'forest', 'storm', 'desert', 'texture paper', 'dark background']),
   I('natur', 'Natur & Reise', '🏝️', 5000, ['nature', 'travel', 'cruise ship', 'island', 'harbor', 'lighthouse', 'waterfall', 'animals', 'flowers', 'landscape', 'tropical', 'snow']),
   I('textur', 'Texturen', '🧱', 3000, ['texture', 'grunge', 'paper', 'wood', 'concrete', 'metal', 'fabric', 'marble', 'rust']),
+  I('menschen', 'Menschen', '🧑', 3000, ['people', 'portrait', 'friends', 'family', 'woman', 'man', 'children', 'crowd']),
+  I('fahrzeuge', 'Fahrzeuge', '🚗', 2000, ['car', 'motorcycle', 'train', 'airplane', 'ship', 'bicycle', 'vintage car']),
+  I('architektur', 'Architektur', '🏛️', 2500, ['architecture', 'building', 'bridge', 'church', 'interior', 'skyscraper', 'castle']),
+  I('stadt', 'Städte', '🌆', 2500, ['city', 'street', 'skyline', 'night city', 'alley', 'downtown', 'rooftop']),
+  I('technik', 'Technik', '💻', 2000, ['technology', 'computer', 'smartphone', 'circuit', 'robot', 'laptop', 'gadget']),
+  I('gaming', 'Gaming-Look', '🎮', 2000, ['neon', 'cyberpunk', 'retro', 'arcade', 'futuristic', 'synthwave']),
+  I('abstrakt', 'Abstrakt', '🌀', 2500, ['abstract', 'fractal', 'geometric', 'liquid', 'smoke', 'colorful', 'pattern']),
   I('sticker', 'Sticker (transparent)', '⭐', 3000, ['emoji', 'arrow', 'icon', 'star', 'heart', 'speech bubble', 'badge', 'frame', 'sticker', 'cartoon'], { kind: 'sticker', sources: ['pixabay'], avgMB: 0.25 }),
   I('overlay', 'Overlays', '✨', 2000, ['light leak', 'bokeh', 'lens flare', 'film grain', 'dust', 'smoke overlay', 'sparkle', 'rain overlay', 'snow overlay'], { category: 'overlay', avgMB: 0.5 }),
 ];
 
-export const estimateBytes = (p: PackageDef) => p.target * p.avgMB * 1024 * 1024;
+export const estimateBytes = (p: PackageDef, target = p.target) => target * p.avgMB * 1024 * 1024;
+
+/**
+ * 50-GB-Plan (Zielwerte aus dem Projektauftrag): gezielte Mengen je Paket.
+ * Videos ~24 GB, Fotos ~9 GB, Musik ~6 GB, Sounds ~5 GB, Overlays ~3 GB, Sticker ~1,5 GB (≈ 48 GB).
+ * Dazu ~1,2 GB aus „Selbst erzeugen“ (816 Übergänge, 1.050 Hintergründe, 540 Looks).
+ */
+export const PLAN_50: Record<string, number> = Object.fromEntries([
+  ...['natur', 'meer', 'stadt', 'weltraum', 'horror', 'hintergrund', 'greenscreen', 'cinematic', 'reisen', 'drohne', 'menschen', 'fahrzeuge', 'technik', 'sport', 'zeitlupe', 'zeitraffer', 'gaming'].map((s) => [`video-${s}`, 60]),
+  ...['spannend', 'traurig', 'episch', 'chill', 'horror', 'lustig', 'elektronisch'].map((s) => [`music-${s}`, 190]),
+  ...['whoosh', 'hit', 'impact', 'riser', 'ambience', 'horror', 'comedy', 'ui', 'natur', 'drop', 'explosion', 'film', 'gaming'].map((s) => [`sfx-${s}`, 1540]),
+  ...['hintergrund', 'natur', 'textur', 'menschen', 'fahrzeuge', 'architektur', 'stadt', 'technik', 'gaming', 'abstrakt'].map((s) => [`image-${s}`, 2000]),
+  ['image-sticker', 6000], ['image-overlay', 6000],
+]);
 export const GROUPS = ['Videos', 'Musik', 'Sounds', 'Bilder'] as const;

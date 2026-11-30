@@ -1,11 +1,11 @@
 // ───────────── Mediathek ─────────────
 export type AssetKind = 'audio' | 'image' | 'video';
-export type AssetCategory = 'music' | 'sfx' | 'image' | 'video' | 'overlay' | 'voice' | 'user';
+export type AssetCategory = 'music' | 'sfx' | 'image' | 'video' | 'overlay' | 'voice' | 'user' | 'transition';
 
 export const MUSIC_MOODS = ['spannend', 'traurig', 'episch', 'chill', 'horror', 'lustig'] as const;
 export const SFX_TYPES = ['whoosh', 'hit', 'impact', 'riser', 'ambience', 'horror', 'comedy', 'ui', 'natur'] as const;
-export const VIDEO_SUBS = ['natur', 'meer', 'stadt', 'weltraum', 'horror', 'hintergrund', 'greenscreen'] as const;
-export const IMAGE_SUBS = ['hintergrund', 'natur', 'textur', 'sticker'] as const;
+export const VIDEO_SUBS = ['natur', 'meer', 'stadt', 'weltraum', 'horror', 'hintergrund', 'greenscreen', 'cinematic', 'reisen', 'drohne', 'menschen', 'fahrzeuge', 'technik', 'sport', 'zeitlupe', 'zeitraffer', 'gaming'] as const;
+export const IMAGE_SUBS = ['hintergrund', 'natur', 'textur', 'sticker', 'menschen', 'fahrzeuge', 'architektur', 'technik', 'gaming', 'abstrakt', 'stadt', 'verlauf', 'licht'] as const;
 
 export interface Asset {
   id: string;
@@ -58,11 +58,17 @@ export type TransitionType =
   | 'slideleft' | 'slideright' | 'slideup' | 'slidedown'
   | 'zoomin' | 'zoomout' | 'glitch' | 'blur' | 'circle' | 'pixelate' | 'spin'
   | 'clock' | 'blinds' | 'checker' | 'dissolve' | 'ripple' | 'doorway' | 'squeeze' | 'filmburn'
-  | 'swirl' | 'zoomblur' | 'rgbsplit' | 'diamond' | 'barn' | 'flashblack';
+  | 'swirl' | 'zoomblur' | 'rgbsplit' | 'diamond' | 'barn' | 'flashblack'
+  /** Eigener Übergang aus einer Graustufen-Maske (dunkel = zuerst) */
+  | 'luma';
 
 /** Bewegungsart eines Übergangs */
 export type TransitionEase = 'linear' | 'smooth' | 'fast' | 'slow' | 'bounce';
-export interface Transition { type: TransitionType; duration: number; ease?: TransitionEase }
+export interface Transition {
+  type: TransitionType; duration: number; ease?: TransitionEase;
+  /** nur bei 'luma': Masken-Asset, Kantenweichheit (0..0.5), umkehren */
+  mask?: string; softness?: number; invert?: boolean;
+}
 
 export type KenBurnsPreset = 'none' | 'zoomin' | 'zoomout' | 'panleft' | 'panright' | 'panup' | 'pandown' | 'zoominleft' | 'zoominright';
 

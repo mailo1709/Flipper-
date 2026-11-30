@@ -1,5 +1,5 @@
 // Farb-Looks (3D-LUTs): eingebaute Looks + eigene .cube-Dateien
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { Clip } from '../../types';
 import { updateClip } from '../../store/actions';
 import { useLuts, importLut, removeLut } from '../../library/lut';
@@ -7,10 +7,26 @@ import { toast } from '../../store/uiStore';
 import { Row, Slider, pct } from './controls';
 
 export function LutSection({ c }: { c: Clip }) {
-  const list = useLuts((s) => s.list);
+  const all = useLuts((s) => s.list);
   const ref = useRef<HTMLInputElement>(null);
+  const [group, setGroup] = useState('Eingebaut');
+  const [q, setQ] = useState('');
+  const groupOf = (l: (typeof all)[number]) => (l.builtin ? 'Eingebaut' : l.group ?? 'Eigene');
+  const groups = [...new Set(all.map(groupOf))];
+  const words = q.trim().toLowerCase();
+  const list = all.filter((l) => (words ? l.name.toLowerCase().includes(words) : groupOf(l) === group)).slice(0, 60);
+  const current = all.find((l) => l.id === c.lut);
   return (
     <Row label="Looks (3D-LUT)">
+      {groups.length > 1 && (
+        <div className="flex flex-col gap-1.5 mb-1.5">
+          <div className="flex gap-1.5 overflow-x-auto scroll-thin pb-1">
+            {groups.map((g) => <button key={g} className={!words && group === g ? 'opt-on' : 'opt'} onClick={() => { setGroup(g); setQ(''); }} data-testid={`lutgroup-${g}`}>{g}</button>)}
+          </div>
+          <input className="field" placeholder={`${all.length} Looks durchsuchen …`} value={q} onChange={(e) => setQ(e.target.value)} data-testid="lut-search" />
+          {current && <div className="text-xs text-slate-400">Aktiv: <b className="text-slate-200">{current.name}</b></div>}
+        </div>
+      )}
       <div className="grid grid-cols-3 gap-1.5" data-testid="luts">
         <button className={!c.lut ? 'opt-on' : 'opt'} onClick={() => updateClip(c.id, { lut: undefined })}>Kein Look</button>
         {list.map((l) => (

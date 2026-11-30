@@ -3,7 +3,7 @@ import type { Asset, Project, ProjectVersion } from '../types';
 import { tokenize } from '../library/tokenize';
 
 export interface BlobRow { path: string; blob: Blob }
-export interface PackRow { id: string; name: string; importedAt: number; count: number; bytes?: number; source?: 'zip' | 'download' | 'demo' | 'user' }
+export interface PackRow { id: string; name: string; importedAt: number; count: number; bytes?: number; source?: 'zip' | 'download' | 'demo' | 'user' | 'generator' }
 export interface PeaksRow { id: string; peaks: number[] }
 export interface SettingRow { key: string; value: unknown }
 /** Download-Center: ein Eintrag pro Datei in der Warteschlange */

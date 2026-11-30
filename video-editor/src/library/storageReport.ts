@@ -6,7 +6,7 @@ import { CACHE_NAME as MODEL_CACHE } from '../subtitles/model';
 export interface StorageArea { id: string; label: string; bytes: number; count?: number; hint: string; unit?: string }
 
 const CAT_LABEL: Record<string, string> = {
-  video: 'Videos (B-Roll)', music: 'Musik', sfx: 'Soundeffekte', image: 'Bilder', overlay: 'Overlays & Sticker', voice: 'Eigene Aufnahmen', user: 'Eigene Fotos & Videos',
+  video: 'Videos (B-Roll)', music: 'Musik', sfx: 'Soundeffekte', image: 'Bilder', overlay: 'Overlays & Sticker', voice: 'Eigene Aufnahmen', user: 'Eigene Fotos & Videos', transition: 'Übergangs-Masken (erzeugt)',
 };
 
 /** Summe aller Dateigrößen in einem OPFS-Ordner (rekursiv) */
