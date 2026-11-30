@@ -1,4 +1,4 @@
-import type { KenBurnsPreset, TransitionType, TextAnim } from '../types';
+import type { TextLoop, KenBurnsPreset, TransitionType, TextAnim } from '../types';
 
 // ───────────── Übergänge (WebGL-Shader, siehe shaders.ts) ─────────────
 export const TRANSITIONS: { type: TransitionType; label: string; icon: string }[] = [
@@ -77,6 +77,16 @@ export const FILTERS: { id: string; label: string; params: FilterParams; swatch:
   { id: 'cyber', label: 'Cyberpunk', params: P({ tint: [1.05, 0.85, 1.2], saturation: 1.35, contrast: 1.2, shadows: [0, -0.02, 0.08], highlights: [0.08, 0, 0.05] }), swatch: '#a855f7' },
 ];
 
+/** Filter + Farbkorrektur eines Clips (undefined = nichts zu tun) */
+export function clipFilter(c: { filter?: string; filterIntensity?: number; adjust?: { exposure: number; contrast: number; saturation: number; temperature: number } }): FilterParams | undefined {
+  const hasF = !!c.filter && c.filter !== 'none';
+  if (!hasF && !c.adjust) return undefined;
+  const f = hasF ? filterParams(c.filter, c.filterIntensity ?? 1) : NEUTRAL;
+  if (!c.adjust) return f;
+  const a = c.adjust;
+  return { ...f, exposure: f.exposure + a.exposure, contrast: f.contrast * a.contrast, saturation: f.saturation * a.saturation, temperature: f.temperature + a.temperature };
+}
+
 export function filterParams(id: string | undefined, intensity = 1): FilterParams {
   const f = FILTERS.find((x) => x.id === id)?.params ?? NEUTRAL;
   if (intensity >= 0.999) return f;
@@ -137,13 +147,33 @@ export const TEXT_ANIMS: { id: TextAnim; label: string }[] = [
   { id: 'zoom', label: 'Zoom' },
   { id: 'typewriter', label: 'Schreibmaschine' },
   { id: 'blur', label: 'Weich' },
+  { id: 'words', label: 'Wort für Wort' },
+  { id: 'bounce', label: 'Hüpfen' },
+  { id: 'drop', label: 'Fallen' },
+  { id: 'spin', label: 'Drehen' },
+  { id: 'glitch', label: 'Glitch' },
+  { id: 'slideleft', label: 'Von rechts' },
+  { id: 'slideright', label: 'Von links' },
+  { id: 'rise', label: 'Aufsteigen' },
 ];
 
-export interface AnimState { opacity: number; scale: number; dx: number; dy: number; chars: number /* 0..1 */ }
+export const TEXT_LOOPS: { id: TextLoop; label: string }[] = [
+  { id: 'none', label: 'Keine' },
+  { id: 'marquee', label: 'Lauftext' },
+  { id: 'pulse', label: 'Pulsieren' },
+  { id: 'heartbeat', label: 'Herzschlag' },
+  { id: 'wave', label: 'Welle' },
+  { id: 'float', label: 'Schweben' },
+  { id: 'swing', label: 'Schaukeln' },
+  { id: 'shake', label: 'Zittern' },
+  { id: 'blink', label: 'Blinken' },
+];
+
+export interface AnimState { opacity: number; scale: number; dx: number; dy: number; chars: number /* 0..1 */; rot: number /* Bogenmaß */; words: number /* 0..1 */ }
 
 function animAt(a: TextAnim, p: number): AnimState {
   // p: 0 = unsichtbar, 1 = vollständig da
-  const s: AnimState = { opacity: 1, scale: 1, dx: 0, dy: 0, chars: 1 };
+  const s: AnimState = { opacity: 1, scale: 1, dx: 0, dy: 0, chars: 1, rot: 0, words: 1 };
   const e = 1 - Math.pow(1 - p, 3);
   switch (a) {
     case 'fade': s.opacity = p; break;
@@ -159,15 +189,53 @@ function animAt(a: TextAnim, p: number): AnimState {
     case 'zoom': s.opacity = p; s.scale = 1.6 - 0.6 * e; break;
     case 'typewriter': s.chars = p; break;
     case 'blur': s.opacity = e; s.scale = 1.12 - 0.12 * e; break;
+    case 'words': s.words = p; break;
+    case 'bounce': s.opacity = Math.min(1, p * 3); s.scale = 0.3 + 0.7 * bounceOut(p); break;
+    case 'drop': s.opacity = Math.min(1, p * 2); s.dy = -(1 - bounceOut(p)) * 0.25; break;
+    case 'spin': s.opacity = p; s.rot = (1 - e) * Math.PI * 1.5; s.scale = 0.3 + 0.7 * e; break;
+    case 'glitch': { const j = p < 1 ? (hash1(Math.floor(p * 18)) - 0.5) * 0.08 * (1 - p) : 0; s.dx = j; s.opacity = p < 1 && hash1(Math.floor(p * 18) + 3) > 0.7 ? 0.3 : Math.min(1, p * 1.5); break; }
+    case 'slideleft': s.opacity = p; s.dx = (1 - e) * 0.25; break;
+    case 'slideright': s.opacity = p; s.dx = -(1 - e) * 0.25; break;
+    case 'rise': s.opacity = e; s.dy = (1 - e) * 0.25; s.scale = 0.9 + 0.1 * e; break;
   }
   return s;
 }
 
-export function textAnimState(animIn: TextAnim, animOut: TextAnim, dur: number, local: number, total: number): AnimState {
+function hash1(n: number) { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); }
+function bounceOut(x: number) {
+  const n1 = 7.5625, d1 = 2.75;
+  if (x < 1 / d1) return n1 * x * x;
+  if (x < 2 / d1) return n1 * (x -= 1.5 / d1) * x + 0.75;
+  if (x < 2.5 / d1) return n1 * (x -= 2.25 / d1) * x + 0.9375;
+  return n1 * (x -= 2.625 / d1) * x + 0.984375;
+}
+
+export function textAnimState(animIn: TextAnim, animOut: TextAnim, dur: number, local: number, total: number, loop?: TextLoop, loopSpeed = 1): AnimState {
   const d = Math.max(0.05, Math.min(dur, total / 2));
-  if (local < d && animIn !== 'none') return animAt(animIn, local / d);
-  if (local > total - d && animOut !== 'none') return animAt(animOut, (total - local) / d);
-  return { opacity: 1, scale: 1, dx: 0, dy: 0, chars: 1 };
+  let s: AnimState = { opacity: 1, scale: 1, dx: 0, dy: 0, chars: 1, rot: 0, words: 1 };
+  if (local < d && animIn !== 'none') s = animAt(animIn, local / d);
+  else if (local > total - d && animOut !== 'none') s = animAt(animOut, (total - local) / d);
+  if (loop && loop !== 'none' && loop !== 'marquee') {
+    const t = local * loopSpeed;
+    switch (loop) {
+      case 'pulse': s.scale *= 1 + 0.06 * Math.sin(t * Math.PI * 2); break;
+      case 'heartbeat': { const ph = t % 1; s.scale *= 1 + 0.1 * (Math.exp(-((ph - 0.1) ** 2) * 300) + 0.6 * Math.exp(-((ph - 0.3) ** 2) * 300)); break; }
+      case 'wave': s.dy += 0.015 * Math.sin(t * Math.PI * 2); s.rot += 0.04 * Math.sin(t * Math.PI * 2 + 1); break;
+      case 'float': s.dy += 0.02 * Math.sin(t * Math.PI); s.dx += 0.008 * Math.sin(t * Math.PI * 0.7); break;
+      case 'swing': s.rot += 0.12 * Math.sin(t * Math.PI * 2); break;
+      case 'shake': s.dx += (hash1(Math.floor(t * 30)) - 0.5) * 0.012; s.dy += (hash1(Math.floor(t * 30) + 7) - 0.5) * 0.012; break;
+      case 'blink': s.opacity *= Math.sin(t * Math.PI * 2) > -0.3 ? 1 : 0.15; break;
+    }
+  }
+  return s;
+}
+
+/** Lauftext: waagerechter Versatz in Bildbreiten (1 = eine Bildbreite) */
+export function marqueeOffset(local: number, speed: number, textW: number): number {
+  // läuft von rechts (+0.5 + halbe Textbreite) nach links (−0.5 − halbe Textbreite), dann von vorn
+  const span = 1 + textW;
+  const pos = (local * 0.25 * speed) % span;
+  return span / 2 - pos;
 }
 
 // ───────────── Video-Effekte (Shader, siehe shaders.ts EFFECT-Block) ─────────────

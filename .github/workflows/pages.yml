@@ -5,7 +5,7 @@ name: Deploy NOVA ARCADE + SeaCut to GitHub Pages
 #   https://<nutzer>.github.io/<repo>/seacut/   → SeaCut Video-Editor (PWA)
 on:
   push:
-    branches: ["main", "claude/moderne-flipper-app-7zv3hi"]
+    branches: ["main", "claude/moderne-easycut-app-7zv3hi", "claude/moderne-flipper-app-7zv3hi"]
   workflow_dispatch:
 
 permissions:

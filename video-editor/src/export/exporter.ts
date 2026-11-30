@@ -11,24 +11,31 @@ import { muxWithAudio, encodeWithFFmpeg } from './ffmpegFallback';
 
 export interface ExportOptions {
   bitrate: number; // bit/s
-  /** 1080 oder 720 (Breite bei 9:16) */
-  width?: number;
-  fps?: 30 | 60;
+  /** Auflösung der kurzen Seite (720, 1080, 1440, 2160 …) */
+  short?: number;
+  fps?: number;
   onProgress: (p: number, label: string) => void;
   signal: AbortSignal;
   forceFFmpeg?: boolean;
+  /** Video-Codec: H.264 (überall abspielbar) oder HEVC/H.265 (kleinere Dateien, nur wenn das Gerät es kann) */
+  codec?: 'h264' | 'hevc';
 }
 
 export interface ExportResult { blob: Blob; method: string; seconds: number; thumb?: string }
 
-// 1080p60 braucht Level 4.2 (0x2a); 720p reicht Level 3.1/4.0
-const H264_CANDIDATES = ['avc1.640028', 'avc1.64002a', 'avc1.4d0028', 'avc1.4d002a', 'avc1.640032', 'avc1.42e028', 'avc1.42002a'];
+// 1080p60 braucht Level 4.2 (0x2a); 1440p Level 5.0 (0x32); 4K Level 5.1/5.2 (0x33/0x34)
+const H264_CANDIDATES = ['avc1.640028', 'avc1.64002a', 'avc1.4d0028', 'avc1.4d002a', 'avc1.640032', 'avc1.640033', 'avc1.640034', 'avc1.42e028', 'avc1.42002a'];
 
-async function pickVideoConfig(w: number, h: number, fps: number, bitrate: number): Promise<VideoEncoderConfig | null> {
+// HEVC Main-Profil, Level 4.1 / 5.0 / 5.1 / 5.2
+const HEVC_CANDIDATES = ['hvc1.1.6.L123.B0', 'hvc1.1.6.L150.B0', 'hvc1.1.6.L153.B0', 'hvc1.1.6.L156.B0'];
+
+async function pickVideoConfig(w: number, h: number, fps: number, bitrate: number, codec: 'h264' | 'hevc' = 'h264'): Promise<VideoEncoderConfig | null> {
   if (typeof (window as any).VideoEncoder === 'undefined') return null;
-  for (const codec of H264_CANDIDATES) {
+  for (const c of codec === 'hevc' ? HEVC_CANDIDATES : H264_CANDIDATES) {
     for (const hw of ['prefer-hardware', 'no-preference'] as const) {
-      const cfg: VideoEncoderConfig = { codec, width: w, height: h, bitrate, framerate: fps, avc: { format: 'avc' }, hardwareAcceleration: hw } as any;
+      const cfg: VideoEncoderConfig = codec === 'hevc'
+        ? { codec: c, width: w, height: h, bitrate, framerate: fps, hevc: { format: 'hevc' }, hardwareAcceleration: hw } as any
+        : { codec: c, width: w, height: h, bitrate, framerate: fps, avc: { format: 'avc' }, hardwareAcceleration: hw } as any;
       try {
         const s = await VideoEncoder.isConfigSupported(cfg);
         if (s.supported) return s.config ?? cfg;
@@ -51,8 +58,17 @@ async function pickAudioConfig(): Promise<AudioEncoderConfig | null> {
 
 export async function detectCapabilities() {
   const v = await pickVideoConfig(1080, 1920, 30, 10e6);
+  const hevc = await pickVideoConfig(1080, 1920, 30, 8e6, 'hevc');
+  const v120 = await pickVideoConfig(1080, 1920, 120, 20e6);
+  const v4k = await pickVideoConfig(2160, 3840, 30, 40e6);
   const a = await pickAudioConfig();
-  return { video: !!v, videoCodec: v?.codec, audio: !!a };
+  return { video: !!v, videoCodec: v?.codec, audio: !!a, hevc: !!hevc, fps120: !!v120, uhd: !!v4k };
+}
+
+/** Exportgröße: kurze Seite = short, lange Seite passend (gerade Zahlen für H.264) */
+export function exportDims(w: number, h: number, short: number) {
+  const k = short / Math.min(w, h);
+  return { W: Math.round((w * k) / 2) * 2, H: Math.round((h * k) / 2) * 2 };
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -60,8 +76,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 export async function exportProject(project: Project, opts: ExportOptions): Promise<ExportResult> {
   const t0 = performance.now();
   const d = project.data;
-  const W = opts.width ?? d.width;
-  const H = Math.round((W * d.height) / d.width / 2) * 2;
+  const { W, H } = exportDims(d.width, d.height, opts.short ?? Math.min(d.width, d.height));
   const fps = opts.fps ?? d.fps;
   const duration = projectDuration(d);
   if (duration <= 0) throw new Error('Das Projekt ist leer.');
@@ -86,14 +101,17 @@ export async function exportProject(project: Project, opts: ExportOptions): Prom
     renderer.render(d, t);
     if (i === thumbFrame) {
       const tc = document.createElement('canvas');
-      tc.width = 180; tc.height = 320;
-      tc.getContext('2d')!.drawImage(canvas, 0, 0, 180, 320);
+      const k = 320 / Math.max(W, H);
+      tc.width = Math.round(W * k); tc.height = Math.round(H * k);
+      tc.getContext('2d')!.drawImage(canvas, 0, 0, tc.width, tc.height);
       thumb = tc.toDataURL('image/jpeg', 0.7);
     }
   };
 
   try {
-    const vcfg = opts.forceFFmpeg ? null : await pickVideoConfig(W, H, fps, opts.bitrate);
+    const codec = opts.codec ?? 'h264';
+    const vcfg = opts.forceFFmpeg ? null : await pickVideoConfig(W, H, fps, opts.bitrate, codec);
+    if (!vcfg && codec === 'hevc') throw new Error('HEVC wird auf diesem Gerät in dieser Größe nicht unterstützt – bitte H.264 wählen.');
     if (!vcfg) {
       // ── Kompletter ffmpeg.wasm-Fallback ──
       onProgress(0, 'ffmpeg.wasm wird geladen …');
@@ -111,7 +129,7 @@ export async function exportProject(project: Project, opts: ExportOptions): Prom
     const target = new ArrayBufferTarget();
     const muxer = new Muxer({
       target,
-      video: { codec: 'avc', width: W, height: H, frameRate: fps },
+      video: { codec: codec === 'hevc' ? 'hevc' : 'avc', width: W, height: H, frameRate: fps },
       ...(acfg ? { audio: { codec: 'aac' as const, numberOfChannels: 2, sampleRate: 48000 } } : {}),
       fastStart: 'in-memory',
       firstTimestampBehavior: 'offset',

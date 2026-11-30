@@ -21,7 +21,8 @@ function EffectSection({ c }: { c: Clip }) {
           </button>
         ))}
       </div>
-      {c.effect && <Slider value={c.effectIntensity ?? 0.7} min={0} max={1} step={0.01} onChange={(v, l) => set(c, { effectIntensity: v }, l)} fmt={pct} />}
+      {c.effect && <Slider value={c.effectIntensity ?? 0.7} min={0} max={1} step={0.01} onChange={(v, l) => set(c, { effectIntensity: v }, l)} fmt={(v) => 'Stärke ' + pct(v)} />}
+      {c.effect && <Slider value={c.effectSpeed ?? 1} min={0.1} max={4} step={0.05} onChange={(v, l) => set(c, { effectSpeed: v }, l)} fmt={(v) => 'Tempo ' + v.toFixed(2) + '×'} testid="fx-speed" />}
     </Row>
   );
 }

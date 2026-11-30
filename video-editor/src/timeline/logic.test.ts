@@ -119,3 +119,31 @@ describe('Scroll ↔ Zeit', () => {
     expect(L.rulerStep(60)).toBe(2);
   });
 });
+
+describe('Gruppen & Standbild', () => {
+  it('verschiebt Gruppenmitglieder mit und nie vor 0', () => {
+    const d = emptyProjectData();
+    d.clips = [
+      { ...mk('a', 'text', 2, 3), group: 'g' },
+      { ...mk('b', 'sfx', 3, 1), group: 'g' },
+      mk('c', 'sfx', 3, 1),
+    ];
+    const starts = L.groupStarts(d, d.clips[0]);
+    expect(starts).toEqual({ b: 3 });
+    d.clips[0].start = 4;
+    L.moveGroup(d, 'a', 2, starts);
+    expect(d.clips[1].start).toBe(5);
+    expect(d.clips[2].start).toBe(3);
+    d.clips[0].start = -1; // Mitglied b würde vor 0 rutschen
+    L.moveGroup(d, 'a', 2, { b: 1 });
+    expect(d.clips[1].start).toBe(0);
+    expect(d.clips[0].start).toBe(1);
+  });
+  it('teilt ein Standbild ohne den Quellzeitpunkt zu verschieben', () => {
+    const d = emptyProjectData();
+    d.clips = [{ ...mk('f', 'video', 0, 4), inPoint: 7, freeze: true }];
+    const r = L.splitClip(d, 'f', 1.5, 'g')!;
+    expect(r.inPoint).toBe(7);
+    expect(L.maxDuration(r, { kind: 'video', duration: 8 })).toBe(3600);
+  });
+});

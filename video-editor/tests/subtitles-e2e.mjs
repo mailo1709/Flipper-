@@ -47,6 +47,7 @@ try {
   blockExternal = true;
   const before = external.length;
   await page.click('[data-testid=new-project]');
+  await page.click('[data-testid=np-create]');
   await page.click('[data-testid=main-audio]');
   await page.click('[data-testid=record]');
   await page.waitForTimeout(600);

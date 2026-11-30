@@ -9,7 +9,7 @@ const MAX_DIM = 2048;
 const images = new Map<string, { img?: ImgSource; p: Promise<ImgSource | null> }>();
 const listeners = new Set<() => void>();
 export function onMediaReady(fn: () => void) { listeners.add(fn); return () => listeners.delete(fn); }
-const notify = () => listeners.forEach((f) => f());
+export const notify = () => listeners.forEach((f) => f());
 
 export function getImage(assetId: string): ImgSource | undefined {
   let e = images.get(assetId);

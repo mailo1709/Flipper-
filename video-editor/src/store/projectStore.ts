@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { db } from '../db/db';
 import type { Clip, Project, ProjectData, TrackKind } from '../types';
-import { uid, emptyProjectData } from '../types';
+import { uid, emptyProjectData, ASPECTS } from '../types';
 
 const MAX_HISTORY = 100;
 
@@ -128,8 +128,9 @@ export function selectedClip(): Clip | undefined {
 }
 
 // ─── Persistenz ───
-export async function createProject(name: string): Promise<Project> {
-  const p: Project = { id: uid(), name, createdAt: Date.now(), updatedAt: Date.now(), data: emptyProjectData() };
+export async function createProject(name: string, aspect = '9:16'): Promise<Project> {
+  const a = ASPECTS.find((x) => x.id === aspect) ?? ASPECTS[0];
+  const p: Project = { id: uid(), name, createdAt: Date.now(), updatedAt: Date.now(), data: { ...emptyProjectData(), width: a.w, height: a.h } };
   await db.projects.put(p);
   return p;
 }
@@ -137,9 +138,16 @@ export async function createProject(name: string): Promise<Project> {
 export async function duplicateProject(id: string): Promise<Project | undefined> {
   const p = await db.projects.get(id);
   if (!p) return;
-  const copy: Project = { ...clone(p), id: uid(), name: p.name + ' (Kopie)', createdAt: Date.now(), updatedAt: Date.now() };
+  const copy: Project = { ...clone(p), id: uid(), name: p.name + ' (Kopie)', createdAt: Date.now(), updatedAt: Date.now(), archived: false };
   await db.projects.put(copy);
   return copy;
+}
+
+export async function deleteProject(id: string) {
+  await db.transaction('rw', db.projects, db.versions, async () => {
+    await db.projects.delete(id);
+    await db.versions.where('projectId').equals(id).delete();
+  });
 }
 
 export async function saveNow() {
@@ -150,12 +158,49 @@ export async function saveNow() {
   useProject.setState({ dirty: false });
 }
 
+// ─── Sicherungsstände (Wiederherstellung) ───
+const MAX_VERSIONS = 20;
+let lastVersionAt = 0;
+let lastVersionJson = '';
+export async function snapshotVersion(force = false) {
+  const { project } = useProject.getState();
+  if (!project) return;
+  const json = JSON.stringify(project.data);
+  if (!force && (json === lastVersionJson || Date.now() - lastVersionAt < 3 * 60 * 1000)) return;
+  lastVersionAt = Date.now();
+  lastVersionJson = json;
+  await db.versions.add({ projectId: project.id, at: Date.now(), name: project.name, data: JSON.parse(json) });
+  const keys = await db.versions.where('[projectId+at]').between([project.id, 0], [project.id, Infinity]).primaryKeys();
+  if (keys.length > MAX_VERSIONS) await db.versions.bulkDelete(keys.slice(0, keys.length - MAX_VERSIONS) as number[]);
+}
+
+export async function restoreVersion(versionId: number) {
+  const v = await db.versions.get(versionId);
+  const st = useProject.getState();
+  if (!v || !st.project || st.project.id !== v.projectId) return;
+  await snapshotVersion(true); // aktuellen Stand vorher sichern
+  st.commit((d) => { Object.assign(d, clone(v.data)); });
+}
+
+// ─── Absturz-Erkennung: welches Projekt war zuletzt offen? ───
+const SESSION_KEY = 'seacut.openProject';
+export function markOpen(id: string | null) {
+  try { id ? localStorage.setItem(SESSION_KEY, id) : localStorage.removeItem(SESSION_KEY); } catch { /* privater Modus */ }
+}
+export function lastOpenProject(): string | null {
+  try { return localStorage.getItem(SESSION_KEY); } catch { return null; }
+}
+
 let saveTimer: any = null;
-/** Autosave: 800 ms nach der letzten Änderung speichern */
+/** Autosave: 800 ms nach der letzten Änderung speichern; alle paar Minuten ein Sicherungsstand */
 useProject.subscribe((s, prev) => {
+  if (s.project?.id !== prev.project?.id) {
+    markOpen(s.project?.id ?? null);
+    if (s.project) { lastVersionJson = ''; lastVersionAt = 0; snapshotVersion(true).catch(console.error); }
+  }
   if (s.project && s.dirty && (s.project !== prev.project)) {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => saveNow().catch(console.error), 800);
+    saveTimer = setTimeout(() => { saveNow().catch(console.error); snapshotVersion().catch(console.error); }, 800);
   }
 });
 window.addEventListener('pagehide', () => { if (useProject.getState().dirty) saveNow(); });

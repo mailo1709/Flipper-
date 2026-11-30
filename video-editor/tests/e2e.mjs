@@ -36,7 +36,8 @@ const cdp = await ctx.newCDPSession(page);
 const external = [];
 page.on('request', (r) => { const u = r.url(); if (!u.startsWith(BASE) && !u.startsWith('blob:') && !u.startsWith('data:')) external.push(u); });
 page.on('console', (m) => { if (m.type() === 'error') console.log('   [console]', m.text().slice(0, 300)); });
-page.on('pageerror', (e) => console.log('   [pageerror]', e.message));
+const pageErrors = [];
+page.on('pageerror', (e) => { pageErrors.push(e.message); console.log('   [pageerror]', e.message); });
 
 // ── Helfer ──
 const sleep = (ms) => page.waitForTimeout(ms);
@@ -48,6 +49,8 @@ async function openPanel(id) {
 async function closePanel() {
   const c = page.locator('[data-testid=sheet-close]');
   if (await c.isVisible()) await c.click();
+  // Fokus von Reglern nehmen, sonst landen spätere Pfeiltasten im Regler (Tablet: Seitenleiste bleibt offen)
+  await page.evaluate(() => document.activeElement?.blur?.());
 }
 async function tool(id) { await page.locator(`[data-testid=tool-${id}]`).click(); }
 async function center(loc) { const b = await loc.boundingBox(); return { x: b.x + Math.min(b.width / 2, 40), y: b.y + b.height / 2 }; }
@@ -105,8 +108,42 @@ try {
   ok('Demo-Paket + Testpaket importiert');
   await page.click('.fixed.inset-0 button[aria-label=Schließen]');
 
+  step('Startseite: Bereiche');
+  const closeModal = () => page.click('.fixed.inset-0 button[aria-label=Schließen]');
+  await page.click('[data-testid=home-effects]');
+  await page.waitForSelector('[data-testid=gallery-canvas]');
+  await page.click('[data-testid=effects-gallery] button:has-text("Übergänge")');
+  await page.waitForTimeout(300);
+  const galleryPx = await page.evaluate(() => { const c = document.querySelector('[data-testid=gallery-canvas]'); const t = document.createElement('canvas'); t.width = 20; t.height = 20; const g = t.getContext('2d'); g.drawImage(c, 0, 0, 20, 20); const d = g.getImageData(0, 0, 20, 20).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s; });
+  galleryPx > 1000 ? ok('Effekt-Galerie zeigt Live-Vorschau') : fail('Galerie-Vorschau leer');
+  await page.click('[data-testid=effects-gallery] button:has-text("Looks")');
+  await page.waitForTimeout(400);
+  const looksPx = await page.evaluate(() => { const c = document.querySelector('[data-testid=gallery-canvas]'); const t = document.createElement('canvas'); t.width = 20; t.height = 20; const g = t.getContext('2d'); g.drawImage(c, 0, 0, 20, 20); const d = g.getImageData(0, 0, 20, 20).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s; });
+  looksPx > 1000 ? ok('Looks (3D-LUT) in der Galerie sichtbar') : fail('Looks-Vorschau schwarz');
+  await closeModal();
+  await page.click('[data-testid=home-fonts]');
+  await page.setInputFiles('[data-testid=font-input]', fx('font.ttf'));
+  await page.waitForFunction(() => document.body.innerText.includes('hinzugefügt'), null, { timeout: 10000 });
+  ok('Eigene Schrift importiert');
+  await closeModal();
+  await page.click('[data-testid=home-ai]');
+  (await page.locator('[data-testid=ai-tools]').innerText()).includes('nicht möglich') ? ok('KI-Werkzeuge mit ehrlichem Status') : fail('KI-Liste');
+  await closeModal();
+  await page.click('[data-testid=home-settings]');
+  await page.click('[data-testid=haptics-toggle]');
+  (await page.evaluate(() => localStorage.getItem('seacut.haptics'))) === 'off' ? ok('Haptik abschaltbar') : fail('Haptik-Schalter');
+  await page.click('[data-testid=haptics-toggle]');
+  await page.click('[data-testid=open-storage]');
+  await page.waitForSelector('[data-testid=area-app]', { timeout: 30000 });
+  const appBytes = await page.locator('[data-testid=area-app]').innerText();
+  /MB/.test(appBytes) && (await page.locator('[data-testid=area-media-image]').count()) === 1 ? ok('Speicher-Übersicht: ' + appBytes.replace(/\s+/g, ' ').slice(0, 80)) : fail('Speicher-Übersicht: ' + appBytes);
+  await page.locator('.fixed.inset-0 button[aria-label=Schließen]').last().click();
+  await closeModal();
+
   step('Projekt anlegen');
   await page.click('[data-testid=new-project]');
+  await page.click('[data-testid=np-aspect-9\\:16]');
+  await page.click('[data-testid=np-create]');
   await page.waitForSelector('[data-testid=preview-canvas]');
   const layout = await page.locator('[data-layout]').getAttribute('data-layout');
   layout === (DEVICE === 'phone' ? 'phone' : 'tablet') ? ok(`Layout: ${layout}`) : fail('Layout ' + layout);
@@ -288,6 +325,213 @@ try {
   const txtAfter = await page.locator('[data-testid=clip-text]').count();
   txtAfter >= txtBefore + 5 ? ok(`Vorlage „Mystery“ eingefügt (+${txtAfter - txtBefore} Texte)`) : fail(`Vorlage: ${txtBefore} → ${txtAfter}`);
   await closePanel();
+  step('Editor: Zuschneiden, Spiegeln, Drehen, Standbild, Kopieren/Einfügen, Gruppe, Format');
+  // Gespeicherten Projektstand direkt aus IndexedDB lesen (Autosave nach 0,8 s)
+  const saved = async () => { await sleep(1300); return page.evaluate(() => new Promise((res) => { const r = indexedDB.open('seacut'); r.onsuccess = () => { const q = r.result.transaction('projects').objectStore('projects').getAll(); q.onsuccess = () => res(q.result.sort((a, b) => b.updatedAt - a.updatedAt)[0].data); }; })); };
+  await selectClip(vclips.nth(1));
+  await tool('clip-crop');
+  await page.click('[data-testid=flip-x]'); await page.click('[data-testid=rotate90]'); await page.click('[data-testid=crop-1\\:1]');
+  await closePanel();
+  let pd = await saved();
+  const cropped = pd.clips.find((c) => c.flipX);
+  cropped && cropped.crop && cropped.transform?.rotation === 90 ? ok(`Spiegeln, 90° drehen, Zuschnitt 1:1 (l=${cropped.crop.l.toFixed(2)}, t=${cropped.crop.t.toFixed(2)})`) : fail('Zuschneiden/Spiegeln: ' + JSON.stringify(cropped && { crop: cropped.crop, tr: cropped.transform }));
+  // Standbild auf dem WebM-Clip
+  await selectClip(webm);
+  const mainBefore = pd.clips.filter((c) => c.track === 'video').length;
+  await tool('freeze');
+  pd = await saved();
+  const fr = pd.clips.find((c) => c.freeze);
+  fr && fr.duration === 3 && pd.clips.filter((c) => c.track === 'video').length >= mainBefore + 1 ? ok('Standbild (3 s) eingefügt') : fail('Standbild fehlt');
+  // Kopieren + Einfügen
+  await selectClip(page.locator('[data-testid=clip-overlay]').first());
+  await tool('copy');
+  const ovBefore = await page.locator('[data-testid=clip-overlay]').count();
+  await openPanel('edit'); await page.click('[data-testid=tile-paste]');
+  await page.waitForFunction((n) => document.querySelectorAll('[data-testid=clip-overlay]').length === n + 1, ovBefore);
+  ok('Kopieren + Einfügen');
+  await closePanel();
+  // Gruppe: eingefügtes Overlay mit überlappenden Clips verbinden
+  await page.locator('[data-testid=tool-group]').click();
+  pd = await saved();
+  const grp = pd.clips.filter((c) => c.group);
+  grp.length >= 2 && new Set(grp.map((c) => c.group)).size === 1 ? ok(`Gruppe aus ${grp.length} Clips`) : fail('Gruppieren: ' + grp.length);
+  await page.locator('[data-testid=tool-layer-front]').click();
+  // Format 16:9 → Vorschau im Querformat, dann zurück
+  await openPanel('edit'); await page.click('[data-testid=tile-project]');
+  await page.click('[data-testid=aspect-16\\:9]');
+  await sleep(400);
+  const box = await page.locator('[data-testid=preview-canvas]').boundingBox();
+  const cdim = await page.locator('[data-testid=preview-canvas]').evaluate((c) => [c.width, c.height]);
+  box.width > box.height && cdim[0] === 1280 && cdim[1] === 720 ? ok(`Format 16:9: Vorschau ${Math.round(box.width)}×${Math.round(box.height)}, Renderer ${cdim.join('×')}`) : fail(`16:9-Vorschau ${box.width}×${box.height}, ${cdim}`);
+  const [frameDl] = await Promise.all([page.waitForEvent('download'), (async () => { await closePanel(); await openPanel('edit'); await page.click('[data-testid=tile-frame]'); })()]);
+  await frameDl.saveAs(out + `${DEVICE}-frame.png`);
+  const dims = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', out + `${DEVICE}-frame.png`]).toString().trim();
+  dims === '1920,1080' ? ok('Einzelbild als PNG 1920×1080 gespeichert') : fail('Einzelbild ' + dims);
+  await page.screenshot({ path: out + `${DEVICE}-landscape.png` });
+  await closePanel(); await openPanel('edit'); await page.click('[data-testid=tile-project]');
+  await page.click('[data-testid=aspect-9\\:16]');
+  await closePanel();
+
+  step('Klang: Equalizer, Hall, Echo, Verzerrung, Stereo/Mono, Lautstärke-Verlauf');
+  const errsBefore = pageErrors.length;
+  await selectClip(page.locator('[data-testid=clip-voice]').first());
+  await tool('clip-audiofx');
+  await page.click('[data-testid=afx-cave]');
+  await page.locator('[data-testid=eq-2]').fill('6');
+  await page.locator('[data-testid=afx-dist]').fill('0.3');
+  await closePanel();
+  await selectClip(page.locator('[data-testid=clip-music]').first());
+  await tool('clip-audiofx');
+  await page.click('[data-testid=afx-mono]');
+  await page.locator('[data-testid=afx-pan]').fill('-1');
+  await page.locator('[data-testid=afx-bass]').fill('8');
+  await closePanel();
+  await page.keyboard.press('Home');
+  for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowRight');
+  await tool('clip-volume');
+  await page.click('[data-testid=volkey-add]');
+  for (let i = 0; i < 60; i++) await page.keyboard.press('ArrowRight');
+  await page.click('[data-testid=volkey-add]');
+  await page.locator('[data-testid=volkey-1]').fill('0.2');
+  await closePanel();
+  pd = await saved();
+  const voiceFx = pd.clips.find((c) => c.track === 'voice')?.audioFx;
+  const musicClip = pd.clips.find((c) => c.track === 'music');
+  voiceFx?.reverb?.mix > 0 && voiceFx?.echo?.mix > 0 && voiceFx?.eq?.[2] === 6 && voiceFx?.distortion === 0.3 ? ok('Stimme: Höhle + EQ + Verzerrung gespeichert') : fail('Stimme-FX ' + JSON.stringify(voiceFx));
+  musicClip?.audioFx?.mono && musicClip.audioFx.pan === -1 && musicClip.audioFx.bass === 8 && musicClip.volumeKeys?.length === 2 && musicClip.volumeKeys[1].v === 0.2
+    ? ok('Musik: Mono, ganz links, Bass +8 dB, Lautstärke-Verlauf (2 Punkte)') : fail('Musik-FX ' + JSON.stringify({ fx: musicClip?.audioFx, k: musicClip?.volumeKeys }));
+  // Abspielen mit allen Effekten – darf keinen Fehler werfen
+  await page.locator('[data-testid=tool-back]').click();
+  await page.keyboard.press('Home');
+  await page.click('[data-testid=play]'); await sleep(1500); await page.click('[data-testid=play]');
+  pageErrors.length === errsBefore ? ok('Wiedergabe mit Klang-Effekten ohne Fehler') : fail('Fehler bei Wiedergabe: ' + pageErrors.slice(errsBefore).join(' | '));
+
+  step('Looks (LUT), Lauftext, Text-Animationen, Vorlagen-Kategorien, Effekt-Tempo, Übergangs-Bewegung');
+  await selectClip(vclips.nth(0));
+  await tool('clip-filter');
+  await page.click('[data-testid=lut-teal-orange]');
+  await page.setInputFiles('[data-testid=lut-input]', fx('warm.cube'));
+  await page.waitForFunction(() => document.body.innerText.includes('LUT „Warm Test“ geladen'), null, { timeout: 10000 });
+  await page.locator('[data-testid=lut-mix]').fill('0.6');
+  await closePanel();
+  await selectClip(vclips.nth(2));
+  await tool('clip-effect'); await page.locator('[data-testid=fx-speed]').fill('2.5'); await closePanel();
+  await tool('clip-transition'); await page.click('[data-testid=ease-bounce]'); await closePanel();
+  await selectClip(page.locator('[data-testid=clip-text]').first());
+  await tool('clip-anim');
+  await page.click('[data-testid=anim-in-bounce]');
+  await page.click('[data-testid=loop-marquee]');
+  await page.locator('[data-testid=loop-speed]').fill('2');
+  await closePanel();
+  pd = await saved();
+  const lutClip = pd.clips.find((c) => c.lut);
+  const mq = pd.clips.find((c) => c.text?.loop === 'marquee');
+  const fxc = pd.clips.find((c) => c.effectSpeed === 2.5);
+  const easeC = pd.clips.find((c) => c.transitionIn?.ease === 'bounce');
+  lutClip?.lut?.startsWith('lut-') && lutClip.lutIntensity === 0.6 ? ok('Eigene .cube-LUT importiert und angewendet (60 %)') : fail('LUT ' + JSON.stringify(lutClip && { l: lutClip.lut, m: lutClip.lutIntensity }));
+  mq && mq.text.animIn === 'bounce' && mq.text.loopSpeed === 2 ? ok('Lauftext (Tempo 2×) + Hüpfen') : fail('Lauftext');
+  fxc && easeC ? ok('Effekt-Tempo 2,5× und federnder Übergang') : fail('Effekt-Tempo/Übergang');
+  // Lauftext bewegt sich in der Vorschau
+  await page.locator('[data-testid=tool-back]').click();
+  const mqStart = mq.start;
+  const shotAt = async (t) => { await page.keyboard.press('Home'); for (let i = 0; i < Math.round(t * 30); i++) await page.keyboard.press('ArrowRight'); await sleep(350); return (await page.locator('[data-testid=preview-canvas]').screenshot()).toString('base64'); };
+  const s1 = await shotAt(mqStart + 0.6), s2 = await shotAt(mqStart + 1.2);
+  s1 !== s2 ? ok('Lauftext bewegt sich in der Vorschau') : fail('Lauftext steht still');
+  await openPanel('edit'); await page.click('[data-testid=tile-templates]');
+  await page.click('[data-testid="tplcat-Werbung & Business"]');
+  const visibleTpl = await page.locator('[data-testid^=tpl-]').count();
+  await page.click('[data-testid=tpl-sale]');
+  await sleep(500);
+  pd = await saved();
+  visibleTpl >= 2 && visibleTpl < 10 && pd.clips.filter((c) => c.text?.loop === 'marquee').length >= 2 ? ok(`Vorlagen-Kategorie „Werbung & Business“ (${visibleTpl} Vorlagen), Sale-Vorlage mit Lauftext eingefügt`) : fail('Vorlagen-Kategorie ' + visibleTpl);
+  await closePanel();
+
+  step('KI: Szenen, Stille, Auto-Farbe, Bewegung verfolgen, Person freistellen, Beat-Sync');
+  const aiErr0 = pageErrors.length;
+  const waitToast = (re) => page.waitForFunction((src) => new RegExp(src).test(document.body.innerText), re.source, { timeout: 60000 });
+  // Testdateien: Video mit Szenenwechsel + Ton mit 1,5 s Pause
+  await page.locator('[data-testid=tool-back]').isVisible().then((v) => v && page.locator('[data-testid=tool-back]').click());
+  await page.keyboard.press('End');
+  await openPanel('library');
+  await page.click('[data-testid=tab-user]');
+  await page.setInputFiles('[data-testid=user-file-input]', [fx('scenes.webm'), fx('pause.wav')]);
+  const scenesAdd = page.locator('[data-testid=add-asset][title^=scenes]');
+  await scenesAdd.first().waitFor({ timeout: 30000 });
+  await scenesAdd.first().click();
+  // Importierter Ton landet unter Audio → „Musik“
+  await closePanel();
+  await openPanel('audio');
+  await page.click('[data-testid=tab-music]');
+  await page.fill('[data-testid=lib-search]', 'pause');
+  const pauseAdd = page.locator('[data-testid=audio-row]', { hasText: 'pause' }).locator('[data-testid=add-asset]');
+  await pauseAdd.first().waitFor({ timeout: 30000 });
+  await pauseAdd.first().click();
+  await page.fill('[data-testid=lib-search]', '');
+  await closePanel();
+  pd = await saved();
+  const scenesId = pd.clips.find((c) => c.track === 'video' && c.duration > 3.9 && c.duration < 4.1 && !c.freeze)?.assetId;
+  const pauseId = pd.clips.find((c) => c.track !== 'video' && Math.abs(c.duration - 3.5) < 0.1)?.assetId;
+  scenesId && pauseId ? ok('Testvideo + Pausen-Ton hinzugefügt') : fail('Testdateien fehlen ' + JSON.stringify(pd.clips.map((c) => [c.track, c.duration])));
+  // 1) Szenen teilen
+  const scenesClip = () => page.locator('[data-testid=clip-video]', { hasText: 'scenes' }).first();
+  await selectClip(scenesClip());
+  await tool('clip-ai'); await page.click('[data-testid=ai-scenes]');
+  await waitToast(/Szenenwechsel|Keine Szenenwechsel/);
+  await closePanel();
+  pd = await saved();
+  const sc = pd.clips.filter((c) => c.assetId === scenesId).sort((a, b) => a.start - b.start);
+  sc.length === 2 && Math.abs(sc[0].duration - 2) < 0.3 ? ok(`Szenen erkannt: geteilt bei ${sc[0].duration.toFixed(2)} s`) : fail('Szenen: ' + JSON.stringify(sc.map((c) => [c.start, c.duration])));
+  // 2) Stille entfernen
+  await selectClip(page.locator('[data-testid^=clip-]', { hasText: 'pause' }).first());
+  await tool('clip-ai'); await page.click('[data-testid=ai-silence]');
+  await waitToast(/Stille entfernt|Keine Pausen/);
+  await closePanel();
+  pd = await saved();
+  const pz = pd.clips.filter((c) => c.assetId === pauseId);
+  const pauseTotal = pz.reduce((a, c) => a + c.duration, 0);
+  pz.length === 2 && pauseTotal > 1.9 && pauseTotal < 2.8 ? ok(`Stille entfernt: 2 Teile, ${pauseTotal.toFixed(2)} s statt 3,5 s`) : fail('Stille: ' + JSON.stringify(pz.map((c) => [c.inPoint, c.duration])));
+  // 3) Auto-Farbe
+  await selectClip(vclips.nth(0));
+  await tool('clip-ai'); await page.click('[data-testid=ai-autocolor]');
+  await waitToast(/Farben automatisch korrigiert/);
+  await closePanel();
+  pd = await saved();
+  const ac = pd.clips.filter((c) => c.adjust);
+  ac.length >= 1 ? ok('Auto-Farbe: ' + JSON.stringify(ac[0].adjust)) : fail('Auto-Farbe fehlt');
+  // 4) Bewegung verfolgen: Overlay in die Bildmitte über das Szenen-Video legen
+  const sc0 = pd.clips.filter((c) => c.assetId === scenesId).sort((a, b) => a.start - b.start)[0];
+  await page.keyboard.press('Home');
+  for (let i = 0; i < Math.round((sc0.start + 0.05) * 30); i++) await page.keyboard.press('ArrowRight');
+  const ovBefore2 = pd.clips.filter((c) => c.track === 'overlay').map((c) => c.id);
+  await openPanel('library'); await page.click('[data-testid=tab-overlay]');
+  await page.locator('[data-testid=thumb] [data-testid=add-asset]').first().click();
+  await closePanel();
+  pd = await saved();
+  const ov = pd.clips.find((c) => c.track === 'overlay' && !ovBefore2.includes(c.id));
+  await selectClip(page.locator(`[data-clip="${ov.id}"]`));
+  await tool('clip-ai'); await page.click('[data-testid=ai-track]');
+  await waitToast(/Verfolgt: \d+/);
+  pd = await saved();
+  const kf = pd.clips.find((c) => c.id === ov.id)?.keyframes ?? [];
+  const k0 = kf[0], kl = kf[kf.length - 1];
+  kf.length >= 8 && kl.x - k0.x > 0.05 && Math.abs(kl.y - k0.y) < 0.03 ? ok(`Bewegung verfolgt: ${kf.length} Punkte, x ${k0.x.toFixed(3)} → ${kl.x.toFixed(3)} (Kästchen läuft nach rechts)`) : fail('Tracking: ' + JSON.stringify(kf.map((k) => [k.t, k.x, k.y])));
+  // 5) Person freistellen (MediaPipe lädt lokal; Overlay ohne Person wird ausgeblendet)
+  const cutBefore = (await page.locator('[data-testid=preview-canvas]').screenshot()).toString('base64');
+  await page.click('[data-testid=ai-cutout-on]');
+  await closePanel();
+  let changed = false;
+  for (let i = 0; i < 20 && !changed; i++) { await sleep(500); changed = (await page.locator('[data-testid=preview-canvas]').screenshot()).toString('base64') !== cutBefore; }
+  pd = await saved();
+  pd.clips.find((c) => c.id === ov.id)?.cutout && changed ? ok('Person freistellen: Modell lokal geladen, Maske angewendet') : fail('Freistellen: Vorschau unverändert');
+  // 6) Beat-Sync auf die Musik
+  await selectClip(page.locator('[data-testid=clip-music]').filter({ hasNotText: 'pause' }).first());
+  await tool('clip-ai'); await page.click('[data-testid=ai-beat-1]');
+  await waitToast(/Im Takt geschnitten|Kein klarer Takt/);
+  const beatMsg = await page.evaluate(() => (document.body.innerText.match(/Im Takt geschnitten \(\d+ BPM\)|Kein klarer Takt[^\n]*/) || [''])[0]);
+  await closePanel();
+  beatMsg.startsWith('Im Takt') ? ok('Beat-Sync: ' + beatMsg) : fail('Beat-Sync: ' + beatMsg);
+  pageErrors.length === aiErr0 ? ok('KI-Werkzeuge ohne Fehler') : fail('Fehler: ' + pageErrors.slice(aiErr0).join(' | '));
+
   for (const t of [0.5, 2.0, 4.6, 7.5]) {
     await page.evaluate(() => 0);
     await page.keyboard.press('Home');
@@ -302,9 +546,12 @@ try {
     await page.waitForSelector('[data-testid=export-start]:not([disabled])');
     const fast = DEVICE === 'phone';
     if (fast) { await page.click('[data-testid=res-720]'); await page.click('[data-testid=fps-60]'); }
+    const hevcOk = !(await page.locator('[data-testid=codec-hevc]').isDisabled());
+    console.log('   HEVC auf diesem Gerät:', hevcOk ? 'ja' : 'nein (Knopf korrekt gesperrt)');
+    await page.click('[data-testid=codec-h264]');
     const t0 = Date.now();
     await page.click('[data-testid=export-start]');
-    await page.waitForSelector('[data-testid=export-done]', { timeout: 600000 });
+    await page.waitForSelector('[data-testid=export-done]', { timeout: 1500000 });
     console.log('   Exportdauer', ((Date.now() - t0) / 1000).toFixed(1), 's');
     const b64 = await page.evaluate(async () => {
       const v = document.querySelector('[data-testid=export-done] video');
@@ -320,6 +567,38 @@ try {
     vs?.codec_name === 'h264' && vs.height === wantH && vs.r_frame_rate === wantR ? ok(`Video h264 ${vs.width}x${vs.height} ${vs.r_frame_rate}`) : fail('Video-Stream ' + JSON.stringify(vs && { c: vs.codec_name, w: vs.width, h: vs.height, r: vs.r_frame_rate }));
     as?.codec_name === 'aac' ? ok(`Audio aac ${as.sample_rate} Hz`) : fail('Audio-Stream ' + as?.codec_name);
   }
+
+  step('Projektverwaltung');
+  const modalClose = page.locator('.fixed.inset-0 button[aria-label=Schließen]');
+  if (await modalClose.count()) await modalClose.first().click(); // Export-Fenster schließen
+  await page.click('[data-testid=back]');
+  await page.waitForSelector('[data-testid=all-projects]');
+  page.on('dialog', (d) => d.accept(d.type() === 'prompt' ? 'Mein Test' : undefined));
+  const menu = async () => { await page.locator('[data-testid=all-projects] [data-testid=project-menu]').first().click(); };
+  await menu(); await page.click('[data-testid=pa-rename]');
+  await page.waitForFunction(() => document.body.innerText.includes('Mein Test'));
+  await menu(); await page.click('[data-testid=pa-duplicate]');
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid=all-projects] [data-testid=project-card]').length === 2);
+  ok('Umbenennen + Duplizieren');
+  await page.locator('[data-testid=all-projects] [data-testid=project-menu]').last().click(); await page.click('[data-testid=pa-versions]');
+  await page.waitForSelector('[data-testid=versions] .panel');
+  ok('Sicherungsstände vorhanden');
+  await closeModal();
+  const [dl] = await Promise.all([page.waitForEvent('download'), (async () => { await menu(); await page.click('[data-testid=pa-export]'); })()]);
+  const pkg = out + 'test.seacut';
+  await dl.saveAs(pkg);
+  await page.setInputFiles('[data-testid=import-input]', pkg);
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid=all-projects] [data-testid=project-card]').length === 3, null, { timeout: 30000 });
+  ok('Projektpaket exportiert + importiert');
+  await menu(); await page.click('[data-testid=pa-archive]');
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid=all-projects] [data-testid=project-card]').length === 2);
+  await page.click('[data-testid=tab-archive]');
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid=all-projects] [data-testid=project-card]').length === 1);
+  ok('Archivieren');
+  await menu(); await page.click('[data-testid=pa-delete]');
+  await page.waitForFunction(() => !document.querySelector('[data-testid=all-projects]'));
+  ok('Löschen');
+  await page.screenshot({ path: out + `${DEVICE}-home.png` });
 
   external.length ? fail('Externe Anfragen: ' + external.join(', ')) : ok('Keine einzige externe Netzwerkanfrage');
 } catch (e) {

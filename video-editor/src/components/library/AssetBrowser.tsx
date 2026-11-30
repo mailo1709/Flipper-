@@ -7,6 +7,7 @@ import { useFileUrl } from '../../hooks/useFileUrl';
 import type { Asset, AssetCategory } from '../../types';
 import { MUSIC_MOODS, SFX_TYPES, VIDEO_SUBS, IMAGE_SUBS } from '../../types';
 import { addAsset } from '../../store/actions';
+import { useProject } from '../../store/projectStore';
 import { toast } from '../../store/uiStore';
 import { ensurePeaks } from '../../library/peaksQueue';
 import { importFiles } from '../../library/importer';
@@ -124,7 +125,7 @@ const AudioRow = memo(function AudioRow({ a }: { a: Asset }) {
       </div>
       <button className="w-9 h-11 shrink-0 text-slate-400" onClick={() => assetActions(a)} aria-label="Ausschnitt speichern" data-testid="trim-asset">✂︎</button>
       <button className={`w-11 h-11 text-xl shrink-0 ${a.favorite ? 'text-amber-400' : 'text-slate-600'}`} onClick={() => db.assets.update(a.id, { favorite: a.favorite ? 0 : 1 })} aria-label="Favorit">★</button>
-      <button className="w-11 h-11 shrink-0 rounded-xl bg-accent text-ink-950 font-bold text-xl mr-1" onClick={() => { stopPreview(); addAsset(a); toast('Hinzugefügt', 'ok'); }} aria-label="Hinzufügen" data-testid="add-asset">＋</button>
+      <button className="w-11 h-11 shrink-0 rounded-xl bg-accent text-ink-950 font-bold text-xl mr-1" onClick={() => { stopPreview(); addAsset(a); toast(useProject.getState().project ? 'Hinzugefügt' : 'Öffne zuerst ein Projekt, dann kannst du es einfügen', useProject.getState().project ? 'ok' : 'info'); }} aria-label="Hinzufügen" data-testid="add-asset">＋</button>
     </div>
   );
 });
@@ -179,7 +180,7 @@ const Thumb = memo(function Thumb({ a }: { a: Asset }) {
   const pid = usePreviewId();
   return (
     <div className="relative rounded-lg overflow-hidden bg-ink-950" data-testid="thumb">
-      <button className="absolute inset-0" onClick={() => { if (a.kind === 'audio') togglePreview(a); else { addAsset(a); toast('Hinzugefügt', 'ok'); } }}
+      <button className="absolute inset-0" onClick={() => { if (a.kind === 'audio') togglePreview(a); else { addAsset(a); toast(useProject.getState().project ? 'Hinzugefügt' : 'Öffne zuerst ein Projekt, dann kannst du es einfügen', useProject.getState().project ? 'ok' : 'info'); } }}
         onContextMenu={(e) => { e.preventDefault(); assetActions(a); }} title={a.title} data-testid="add-asset">
         {url ? <img src={url} loading="lazy" decoding="async" className="w-full h-full object-cover" draggable={false} /> :
           <div className="w-full h-full grid place-items-center text-2xl text-ink-500">{a.kind === 'audio' ? (pid === a.id ? '■' : '🎙️') : a.kind === 'video' ? '🎞️' : '🖼️'}</div>}

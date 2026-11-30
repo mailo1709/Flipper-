@@ -56,7 +56,7 @@ export function canMoveToTrack(c: Clip, track: TrackKind, info: SourceInfo): boo
 
 /** Maximale Timeline-Dauer ab inPoint (Länge der Quelle) */
 export function maxDuration(c: Clip, info: SourceInfo): number {
-  if (info.kind === 'image' || info.kind === 'none' || !info.duration || c.track === 'text') return 3600;
+  if (info.kind === 'image' || info.kind === 'none' || !info.duration || c.track === 'text' || c.freeze) return 3600;
   return Math.max(MIN_DUR, (info.duration - c.inPoint) / c.speed);
 }
 
@@ -73,6 +73,24 @@ export function moveClip(d: ProjectData, id: string, orig: Clip, dt: number, opt
   c.start = Math.max(0, s);
   if (opts.track && canMoveToTrack(c, opts.track, opts.info)) c.track = opts.track;
   return snapped;
+}
+
+/** Startzeiten aller anderen Clips derselben Gruppe (für gemeinsames Verschieben) */
+export function groupStarts(d: ProjectData, c: Clip): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (c.group) for (const x of d.clips) if (x.group === c.group && x.id !== c.id) out[x.id] = x.start;
+  return out;
+}
+
+/** Gruppenmitglieder um dieselbe Strecke wie den gezogenen Clip verschieben (nie vor 0) */
+export function moveGroup(d: ProjectData, id: string, origStart: number, starts: Record<string, number>) {
+  const c = d.clips.find((x) => x.id === id);
+  const ids = Object.keys(starts);
+  if (!c || !ids.length) return;
+  const minStart = Math.min(...ids.map((k) => starts[k]));
+  let delta = c.start - origStart;
+  if (minStart + delta < 0) { delta = -minStart; c.start = origStart + delta; }
+  for (const x of d.clips) if (x.id in starts) x.start = starts[x.id] + delta;
 }
 
 /** Linken Rand ziehen: Start und inPoint verschieben, Ende bleibt */
@@ -116,8 +134,8 @@ export function splitClip(d: ProjectData, id: string, t: number, newId: string):
   right.id = newId;
   right.start = t;
   right.duration = c.duration - leftDur;
-  right.inPoint = c.reverse ? c.inPoint : c.inPoint + leftDur * c.speed;
-  if (c.reverse) c.inPoint = c.inPoint + right.duration * c.speed;
+  right.inPoint = c.reverse || c.freeze ? c.inPoint : c.inPoint + leftDur * c.speed;
+  if (c.reverse && !c.freeze) c.inPoint = c.inPoint + right.duration * c.speed;
   right.fadeIn = 0;
   right.transitionIn = undefined;
   // Keyframes auf beide Hälften aufteilen (Zeiten relativ zum Clip)

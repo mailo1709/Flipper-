@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches-ignore: ["main", "claude/moderne-flipper-app-7zv3hi"]
+    branches-ignore: ["main", "claude/moderne-easycut-app-7zv3hi", "claude/moderne-flipper-app-7zv3hi"]
   pull_request:
 
 jobs:

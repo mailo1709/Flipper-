@@ -1,6 +1,6 @@
 import { useProject } from './store/projectStore';
 import { useUI } from './store/uiStore';
-import ProjectsScreen from './components/ProjectsScreen';
+import Home from './components/home/Home';
 import Editor from './components/Editor';
 import UpdateBanner from './components/UpdateBanner';
 import DownloadCenter from './components/DownloadCenter';
@@ -17,7 +17,7 @@ export default function App() {
   useEffect(() => { interruptedDownloads().then((r) => r?.length && setResume(r)); }, []);
   return (
     <div className="h-full w-full flex flex-col">
-      {project ? <Editor /> : <ProjectsScreen />}
+      {project ? <Editor /> : <Home />}
       <UpdateBanner />
       <AudioTrimmer />
       {resume && !modal && (

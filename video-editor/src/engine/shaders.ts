@@ -26,6 +26,13 @@ uniform bool uRecenter;
 uniform float uZoom;
 uniform vec2 uOffset;
 uniform float uOpacity;
+uniform vec2 uFlip;
+uniform highp sampler3D uLut;
+uniform float uLutMix;
+uniform float uLutSize;
+uniform sampler2D uMatte;
+uniform bool uUseMatte;
+uniform vec4 uCrop;
 // Filter
 uniform bool uFilter;
 uniform float uExposure, uContrast, uSaturation, uTemperature, uFade, uVignette, uGrain, uMono;
@@ -54,7 +61,11 @@ vec4 S(vec2 box) {
   vec2 kb = 0.5 + (box - 0.5) / uZoom - uOffset;
   vec2 uv = 0.5 + (kb - 0.5) * uFit;
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0);
-  return texture(uTex, uv);
+  uv = mix(uv, 1.0 - uv, uFlip);
+  vec2 cuv = mix(uCrop.xy, uCrop.zw, uv);
+  vec4 tc = texture(uTex, cuv);
+  if (uUseMatte) tc *= smoothstep(0.3, 0.7, texture(uMatte, cuv).a);
+  return tc;
 }
 
 vec2 rot(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
@@ -175,6 +186,10 @@ void main() {
     col = mix(vec3(uFade), vec3(1.0 - uFade * 0.3), col);
     col *= 1.0 - uVignette * smoothstep(0.3, 0.85, distance(q, vec2(0.5)));
     col += (hash(q * 1000.0) - 0.5) * uGrain;
+  }
+  if (uLutMix > 0.0) {
+    vec3 lc = clamp(col, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize;
+    col = mix(col, texture(uLut, lc).rgb, uLutMix);
   }
   if (uEffect > 0) col = fxColor(col, b);
   a *= ma * uOpacity;

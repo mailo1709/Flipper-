@@ -60,11 +60,17 @@ export type TransitionType =
   | 'clock' | 'blinds' | 'checker' | 'dissolve' | 'ripple' | 'doorway' | 'squeeze' | 'filmburn'
   | 'swirl' | 'zoomblur' | 'rgbsplit' | 'diamond' | 'barn' | 'flashblack';
 
-export interface Transition { type: TransitionType; duration: number }
+/** Bewegungsart eines Übergangs */
+export type TransitionEase = 'linear' | 'smooth' | 'fast' | 'slow' | 'bounce';
+export interface Transition { type: TransitionType; duration: number; ease?: TransitionEase }
 
 export type KenBurnsPreset = 'none' | 'zoomin' | 'zoomout' | 'panleft' | 'panright' | 'panup' | 'pandown' | 'zoominleft' | 'zoominright';
 
-export type TextAnim = 'none' | 'fade' | 'pop' | 'slideup' | 'slidedown' | 'typewriter' | 'zoom' | 'blur';
+export type TextAnim = 'none' | 'fade' | 'pop' | 'slideup' | 'slidedown' | 'typewriter' | 'zoom' | 'blur'
+  | 'words' | 'bounce' | 'drop' | 'spin' | 'glitch' | 'slideleft' | 'slideright' | 'rise';
+
+/** Dauer-Animation, solange der Text sichtbar ist */
+export type TextLoop = 'none' | 'marquee' | 'pulse' | 'wave' | 'shake' | 'swing' | 'blink' | 'float' | 'heartbeat';
 
 export interface TextStyle {
   content: string;
@@ -92,6 +98,9 @@ export interface TextStyle {
   /** Wort-für-Wort-Untertitel: Zeitstempel je Wort (Sekunden ab Clip-Start) */
   words?: { w: string; s: number; e: number }[];
   highlightColor?: string;
+  /** Dauer-Animation (Lauftext, Pulsieren …) und ihr Tempo (1 = normal) */
+  loop?: TextLoop;
+  loopSpeed?: number;
 }
 
 /** Transformation eines visuellen Clips (Mitte x/y normiert, Größe 1 = bildfüllend) */
@@ -101,6 +110,21 @@ export interface ChromaKey { color: string; similarity: number; smoothness: numb
 export type MaskShape = 'none' | 'circle' | 'rect' | 'rounded' | 'heart' | 'star' | 'linear';
 export interface Mask { shape: MaskShape; x: number; y: number; w: number; h: number; feather: number; invert: boolean }
 export type SpeedCurve = 'none' | 'rampup' | 'rampdown' | 'bullet' | 'montage' | 'flash';
+
+/** Equalizer-Bänder (Hz) – Reihenfolge der Werte in AudioFx.eq */
+export const EQ_BANDS = [60, 250, 1000, 4000, 12000] as const;
+
+export interface AudioFx {
+  /** Verstärkung je Band in dB (−12..+12) */
+  eq?: number[];
+  bass?: number;    // dB, Tiefen-Regler (Low-Shelf 120 Hz)
+  treble?: number;  // dB, Höhen-Regler (High-Shelf 6 kHz)
+  echo?: { mix: number; time: number; feedback: number };
+  reverb?: { mix: number; size: number };
+  distortion?: number; // 0..1
+  pan?: number;        // −1 (links) .. +1 (rechts)
+  mono?: boolean;
+}
 
 export interface Clip {
   id: string;
@@ -128,6 +152,8 @@ export interface Clip {
   /** Visueller Effekt (siehe engine/effects.ts) */
   effect?: string;
   effectIntensity?: number;
+  /** Tempo des Effekts (1 = normal) */
+  effectSpeed?: number;
   transform?: Transform;
   keyframes?: Keyframe[];
   chroma?: ChromaKey;
@@ -136,6 +162,26 @@ export interface Clip {
   speedCurve?: SpeedCurve;
   /** Automatisch erzeugter Untertitel (wird beim erneuten Erkennen ersetzt) */
   autoSub?: boolean;
+  /** Person freistellen (Hintergrund entfernen, MediaPipe) */
+  cutout?: boolean;
+  /** Farbkorrektur (manuell oder Auto-Farbe), wirkt zusätzlich zum Filter */
+  adjust?: { exposure: number; contrast: number; saturation: number; temperature: number };
+  /** Farb-Look (3D-LUT, siehe library/lut.ts) */
+  lut?: string;
+  lutIntensity?: number;
+  /** Spiegeln */
+  flipX?: boolean;
+  flipY?: boolean;
+  /** Zuschneiden: Anteile (0..1), die links/oben/rechts/unten abgeschnitten werden */
+  crop?: { l: number; t: number; r: number; b: number };
+  /** Standbild: zeigt durchgehend das Bild bei inPoint (ohne Ton) */
+  freeze?: boolean;
+  /** Gruppe: Clips mit gleicher Gruppen-ID bewegen sich gemeinsam */
+  group?: string;
+  /** Live-Tonbearbeitung (zerstörungsfrei) */
+  audioFx?: AudioFx;
+  /** Lautstärke-Verlauf: Faktor v (0..2) zur Zeit t (Sekunden ab Clip-Start), linear verbunden */
+  volumeKeys?: { t: number; v: number }[];
   /** Stimm-Effekt für Voiceover/Audio */
   voiceFx?: string;
   // Text
@@ -159,7 +205,20 @@ export interface Project {
   updatedAt: number;
   data: ProjectData;
   thumb?: string; // data-URL
+  archived?: boolean;
 }
+
+export interface ProjectVersion { id?: number; projectId: string; at: number; name: string; data: ProjectData }
+
+/** Seitenverhältnisse für neue Projekte (Breite × Höhe in Pixeln bei 1080p) */
+export const ASPECTS: { id: string; label: string; w: number; h: number; hint: string }[] = [
+  { id: '9:16', label: '9:16', w: 1080, h: 1920, hint: 'TikTok, Reels, Shorts' },
+  { id: '16:9', label: '16:9', w: 1920, h: 1080, hint: 'YouTube' },
+  { id: '1:1', label: '1:1', w: 1080, h: 1080, hint: 'Instagram-Post' },
+  { id: '4:5', label: '4:5', w: 1080, h: 1350, hint: 'Instagram-Hochformat' },
+  { id: '3:4', label: '3:4', w: 1080, h: 1440, hint: 'iPad' },
+  { id: '21:9', label: '21:9', w: 2520, h: 1080, hint: 'Kino' },
+];
 
 export function emptyProjectData(): ProjectData {
   return {

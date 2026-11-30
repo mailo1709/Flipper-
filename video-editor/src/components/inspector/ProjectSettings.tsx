@@ -1,5 +1,6 @@
 import { useProject } from '../../store/projectStore';
 import { Row, Slider, Section, pct } from './controls';
+import { ASPECTS } from '../../types';
 
 export default function ProjectSettings() {
   const project = useProject((s) => s.project)!;
@@ -25,7 +26,20 @@ export default function ProjectSettings() {
       )}
       <Row label="Gesamtlautstärke"><Slider value={d.masterVolume} min={0} max={1.5} step={0.01} onChange={(v) => live((x) => { x.masterVolume = v; })} fmt={pct} /></Row>
       <Row label="Hintergrundfarbe"><input type="color" value={d.background} onChange={(e) => commit((x) => { x.background = e.target.value; })} className="w-full h-11 rounded bg-transparent" /></Row>
-      <div className="text-xs text-slate-500">Format: {d.width}×{d.height} (9:16)</div>
+      <Row label="Format (Seitenverhältnis)">
+        <div className="flex flex-wrap gap-1.5">
+          {ASPECTS.map((a) => (
+            <button key={a.id} className={d.width === a.w && d.height === a.h ? 'opt-on' : 'opt'} title={a.hint} data-testid={`aspect-${a.id}`}
+              onClick={() => commit((x) => { x.width = a.w; x.height = a.h; })}>{a.label}</button>
+          ))}
+        </div>
+      </Row>
+      <Row label="Bildrate des Projekts">
+        <div className="flex flex-wrap gap-1.5">
+          {[24, 25, 30, 50, 60].map((f) => <button key={f} className={d.fps === f ? 'opt-on' : 'opt'} onClick={() => commit((x) => { x.fps = f; })}>{f}</button>)}
+        </div>
+      </Row>
+      <div className="text-xs text-slate-500">{d.width}×{d.height} · {d.fps} fps</div>
     </Section>
   );
 }

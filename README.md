@@ -82,6 +82,6 @@ Im Ordner [`video-editor/`](video-editor/README.md) liegt **SeaCut**, ein Video-
 der komplett offline läuft (PWA) – für TikTok-Storytelling mit Voiceover ohne Internet.
 Passend dazu lädt der [`downloader/`](downloader/README.md) vorab CC0-/Pixabay-Medien als ZIP-Pakete.
 
-- **App-Link (GitHub Pages):** https://mailo1709.github.io/Flipper-/seacut/
+- **App-Link (GitHub Pages):** https://mailo1709.github.io/easycut.com/seacut/
 - Installation aufs Handy, Bedienung und Offline-Checkliste: [`video-editor/README.md`](video-editor/README.md)
 - Medien vorbereiten: [`downloader/README.md`](downloader/README.md)

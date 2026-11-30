@@ -3,8 +3,10 @@ import type { Clip, ProjectData } from '../types';
 import { VERT, LAYER_FRAG, TRANSITION_FRAG } from './shaders';
 import { resolveFrame, visualFade, type VisualRef } from './resolve';
 import { getAsset } from './assets';
-import { getImage, getVideo, imageReady, seekExact, pauseAllVideos } from './media';
-import { filterParams, kenBurns, shake, textAnimState, TRANSITION_INDEX, EFFECT_INDEX, NEUTRAL, type FilterParams } from './effects';
+import { getImage, getVideo, imageReady, seekExact, pauseAllVideos, notify as notifyMedia } from './media';
+import { getLut } from '../library/lut';
+import { segment } from './segment';
+import { clipFilter, filterParams, kenBurns, shake, textAnimState, TRANSITION_INDEX, EFFECT_INDEX, NEUTRAL, type FilterParams } from './effects';
 import { transformAt, rateAt } from './motion';
 import type { ChromaKey, Mask } from '../types';
 
@@ -77,6 +79,10 @@ export class Renderer {
     this.imgTex.clear();
     this.vidTex.clear();
     this.textTex.clear();
+    this.lutTex.clear();
+    this.emptyLutTex = null;
+    this.matteTex.clear();
+    this.blank = null;
     this.layer = compile(gl, VERT, LAYER_FRAG);
     this.trans = compile(gl, VERT, TRANSITION_FRAG);
     this.vao = gl.createVertexArray()!;
@@ -98,6 +104,88 @@ export class Renderer {
     this.textTex.clear();
     this.fbA = this.makeTarget();
     this.fbB = this.makeTarget();
+  }
+
+  // ── Freistell-Masken (je Clip; Vorschau asynchron, Export exakt) ──
+  private matteTex = new Map<string, { tex: WebGLTexture; t: number; busy: boolean; canvas: HTMLCanvasElement }>();
+  private blank: WebGLTexture | null = null;
+  private blankTex() {
+    if (!this.blank) { this.blank = this.newTex(); this.gl.texImage2D(this.gl.TEXTURE_2D, 0, this.gl.RGBA, 1, 1, 0, this.gl.RGBA, this.gl.UNSIGNED_BYTE, new Uint8Array(4)); }
+    return this.blank;
+  }
+  private matteSource(c: Clip): { src: CanvasImageSource; w: number; h: number } | null {
+    const a = getAsset(c.assetId);
+    if (a?.kind === 'image') { const img = getImage(a.id); return img ? { src: img as CanvasImageSource, w: img.width, h: img.height } : null; }
+    if (a?.kind === 'video') { const v = getVideo(c); return v && v.el.readyState >= 2 && v.el.videoWidth ? { src: v.el, w: v.el.videoWidth, h: v.el.videoHeight } : null; }
+    return null;
+  }
+  private uploadMatte(c: Clip, cv: HTMLCanvasElement, t: number) {
+    const gl = this.gl;
+    let e = this.matteTex.get(c.id);
+    if (!e) { e = { tex: this.newTex(), t: -1, busy: false, canvas: cv }; this.matteTex.set(c.id, e); }
+    gl.bindTexture(gl.TEXTURE_2D, e.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+    e.t = t; e.canvas = cv;
+  }
+  /** Vorschau: letzte Maske benutzen und im Hintergrund eine neue rechnen */
+  private matteFor(c: Clip, t: number): WebGLTexture | null {
+    const e = this.matteTex.get(c.id);
+    const imgAsset = getAsset(c.assetId)?.kind === 'image';
+    const stale = !e || (!imgAsset && Math.abs(e.t - t) > 1 / 60);
+    if (stale && !e?.busy && !this.exactMattes) {
+      const s = this.matteSource(c);
+      if (s) {
+        if (e) e.busy = true; else this.matteTex.set(c.id, { tex: this.newTex(), t: -1, busy: true, canvas: document.createElement('canvas') });
+        segment(s.src, s.w, s.h).then((cv) => { if (!this.lost) { this.uploadMatte(c, cv, t); notifyMedia(); } })
+          .catch((err) => console.warn('Freistellen:', err))
+          .finally(() => { const x = this.matteTex.get(c.id); if (x) x.busy = false; });
+      }
+    }
+    return e && e.t >= 0 ? e.tex : null;
+  }
+  /** Export: Maske exakt für dieses Bild rechnen (wird von prepareExact aufgerufen) */
+  private exactMattes = false;
+  async prepareMattes(refs: VisualRef[]) {
+    this.exactMattes = true;
+    for (const r of refs) {
+      if (!r.clip.cutout) continue;
+      const s = this.matteSource(r.clip);
+      if (!s) continue;
+      const cv = await segment(s.src, s.w, s.h);
+      this.uploadMatte(r.clip, cv, r.srcTime);
+    }
+  }
+
+  private lutTex = new Map<string, { tex: WebGLTexture; size: number }>();
+  private emptyLutTex: WebGLTexture | null = null;
+  private tex3d(size: number, data: Uint8Array): WebGLTexture {
+    const gl = this.gl;
+    const t = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_3D, t);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, w, gl.CLAMP_TO_EDGE);
+    // 3D-Texturen dürfen nicht mit Premultiply/Flip hochgeladen werden → kurz abschalten
+    const pm = gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL), fy = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, size, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, pm);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, fy);
+    return t;
+  }
+  private emptyLut() { return (this.emptyLutTex ??= this.tex3d(2, new Uint8Array(32))); }
+  private lutTexture(id: string) {
+    let e = this.lutTex.get(id);
+    if (!e) {
+      const d = getLut(id);
+      if (!d) return null;
+      e = { tex: this.tex3d(d.size, d.data), size: d.size };
+      this.lutTex.set(id, e);
+    }
+    return e;
   }
 
   private newTex(): WebGLTexture {
@@ -158,7 +246,8 @@ export class Renderer {
     tex: WebGLTexture, tw: number, th: number,
     o: {
       fit: 'cover' | 'contain' | 'full'; zoom: number; ox: number; oy: number; pivot?: [number, number]; opacity: number; filter?: FilterParams; seed?: number;
-      scale?: number; rot?: number; recenter?: boolean; chroma?: ChromaKey; mask?: Mask; effect?: number; fx?: number; time?: number;
+      lut?: string; lutMix?: number; matte?: WebGLTexture | null;
+      scale?: number; rot?: number; recenter?: boolean; flipX?: boolean; flipY?: boolean; crop?: { l: number; t: number; r: number; b: number }; chroma?: ChromaKey; mask?: Mask; effect?: number; fx?: number; time?: number;
     },
   ) {
     const gl = this.gl;
@@ -167,7 +256,23 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.uniform1i(L.u.uTex, 0);
-    const ra = tw / th;
+    gl.uniform1i(L.u.uMatte, 2);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, o.matte ?? this.blankTex());
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(L.u.uUseMatte, o.matte ? 1 : 0);
+    gl.uniform1i(L.u.uLut, 1);
+    const lt = o.lut ? this.lutTexture(o.lut) : null;
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_3D, lt?.tex ?? this.emptyLut());
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1f(L.u.uLutMix, lt ? Math.max(0, Math.min(1, o.lutMix ?? 1)) : 0);
+    gl.uniform1f(L.u.uLutSize, lt?.size ?? 2);
+    const cr = o.crop ?? { l: 0, t: 0, r: 0, b: 0 };
+    const cw = Math.max(0.02, 1 - cr.l - cr.r), ch = Math.max(0.02, 1 - cr.t - cr.b);
+    gl.uniform4f(L.u.uCrop, cr.l, cr.t, cr.l + cw, cr.t + ch);
+    gl.uniform2f(L.u.uFlip, o.flipX ? 1 : 0, o.flipY ? 1 : 0);
+    const ra = (tw * cw) / (th * ch);
     const ro = this.W / this.H;
     let fx = 1, fy = 1;
     if (o.fit === 'cover') { if (ra > ro) fx = ro / ra; else fy = ra / ro; }
@@ -222,11 +327,13 @@ export class Renderer {
       ox: kb.ox + sh.ox,
       oy: kb.oy + sh.oy,
       pivot: [tr.x, tr.y], scale: tr.scale, rot: (tr.rotation * Math.PI) / 180, recenter: true,
+      flipX: c.flipX, flipY: c.flipY, crop: c.crop, lut: c.lut, lutMix: c.lutIntensity ?? 1,
+      matte: c.cutout ? this.matteFor(c, r.srcTime) : null,
       opacity: visualFade(r) * tr.opacity * opacityMul,
-      filter: c.filter && c.filter !== 'none' ? filterParams(c.filter, c.filterIntensity ?? 1) : undefined,
+      filter: clipFilter(c),
       seed: Math.floor(t * 24) * 0.37,
       chroma: c.chroma, mask: c.mask && c.mask.shape !== 'none' ? c.mask : undefined,
-      effect: c.effect ? EFFECT_INDEX[c.effect] ?? 0 : 0, fx: c.effectIntensity ?? 0.7, time: r.local,
+      effect: c.effect ? EFFECT_INDEX[c.effect] ?? 0 : 0, fx: c.effectIntensity ?? 0.7, time: r.local * (c.effectSpeed ?? 1),
     });
     return true;
   }
@@ -247,26 +354,31 @@ export class Renderer {
     const s = c.text;
     if (!s) return;
     const gl = this.gl;
-    const anim = textAnimState(s.animIn, s.animOut, s.animDuration, r.local, c.duration);
+    const anim = textAnimState(s.animIn, s.animOut, s.animDuration, r.local, c.duration, s.loop, s.loopSpeed ?? 1);
     const chars = Math.round(anim.chars * 200) / 200;
+    const words = Math.round(anim.words * 200) / 200;
     const active = activeWord(s, r.local);
-    const key = JSON.stringify(s) + '|' + chars + '|' + this.W + '|' + active;
+    // Lauftext: Position wird direkt ins Textbild gezeichnet (Text darf breiter als das Bild sein)
+    const marquee = s.loop === 'marquee' ? { local: Math.round(r.local * 120) / 120, speed: s.loopSpeed ?? 1 } : undefined;
+    const key = JSON.stringify(s) + '|' + chars + '|' + words + '|' + this.W + '|' + active + '|' + (marquee?.local ?? '');
     let e = this.textTex.get(c.id);
     if (!e || e.key !== key) {
       const cv = this.textCanvas;
       if (cv.width !== this.W || cv.height !== this.H) { cv.width = this.W; cv.height = this.H; }
       const ctx = cv.getContext('2d')!;
       ctx.clearRect(0, 0, cv.width, cv.height);
-      drawText(ctx, s, this.W, this.H, chars, active);
+      drawText(ctx, s, this.W, this.H, chars, active, { words, marquee });
       const tex = e?.tex ?? this.newTex();
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
       e = { key, tex };
       this.textTex.set(c.id, e);
     }
+    // Keyframes (z. B. aus „Bewegung verfolgen“) verschieben den Text
+    const kt = c.keyframes?.length ? transformAt(c, r.local) : { x: s.x, y: s.y, scale: 1, rotation: 0, opacity: 1 };
     this.setBlend('normal');
     this.drawLayer(e.tex, this.W, this.H, {
-      fit: 'full', zoom: 1, scale: anim.scale, ox: anim.dx, oy: anim.dy, pivot: [s.x, s.y], recenter: false, opacity: anim.opacity * visualFade(r),
+      fit: 'full', zoom: 1, scale: anim.scale * kt.scale, rot: anim.rot + (kt.rotation * Math.PI) / 180, ox: anim.dx + kt.x - s.x, oy: anim.dy + kt.y - s.y, pivot: [kt.x, kt.y], recenter: false, opacity: anim.opacity * visualFade(r) * kt.opacity,
     });
   }
 
@@ -286,8 +398,8 @@ export class Renderer {
       const v = getVideo(r.clip);
       if (!v) continue;
       const el = v.el;
-      if (mode === 'play' && r.clip.reverse) {
-        // Rückwärts: Video-Elemente können nicht rückwärts spielen → Bild für Bild suchen
+      if (mode === 'play' && (r.clip.reverse || r.clip.freeze)) {
+        // Rückwärts/Standbild: Video-Elemente können nicht rückwärts spielen → Bild für Bild suchen
         if (!el.paused) el.pause();
         if (Math.abs(el.currentTime - r.srcTime) > 1 / 30 && !el.seeking) el.currentTime = r.srcTime;
       } else if (mode === 'play') {
@@ -323,6 +435,7 @@ export class Renderer {
         else if (a.kind === 'video') { const v = getVideo(r.clip); if (v) await seekExact(v, r.srcTime); }
       }),
     );
+    if (refs.some((r) => r.clip.cutout)) await this.prepareMattes(refs);
   }
 
   render(d: ProjectData, t: number) {
@@ -373,6 +486,52 @@ export class Renderer {
     }
     for (const r of fr.texts) this.drawTextClip(r);
     gl.flush();
+  }
+
+  /** Galerie-Vorschau: ein Bild (oder zwei für Übergänge) mit Filter/Effekt/Übergang zeichnen */
+  previewSample(a: TexImageSource & { width: number; height: number }, opts: { filter?: string; lut?: string; effect?: string; fx?: number; time: number; transition?: string; p?: number; b?: TexImageSource & { width: number; height: number } }) {
+    if (this.lost) return;
+    const gl = this.gl;
+    const up = (src: TexImageSource, key: string) => {
+      let e = this.imgTex.get(key);
+      if (!e) { const tex = this.newTex(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); e = { tex, w: (src as any).width, h: (src as any).height }; this.imgTex.set(key, e); }
+      return e;
+    };
+    const ta = up(a, '__sampleA');
+    const layer = (t: { tex: WebGLTexture; w: number; h: number }) => this.drawLayer(t.tex, t.w, t.h, {
+      fit: 'cover', zoom: 1, ox: 0, oy: 0, opacity: 1, recenter: true,
+      filter: opts.filter && opts.filter !== 'none' ? filterParams(opts.filter, 1) : undefined,
+      effect: opts.effect ? EFFECT_INDEX[opts.effect] ?? 0 : 0, fx: opts.fx ?? 0.8, time: opts.time, seed: Math.floor(opts.time * 24) * 0.37,
+      lut: opts.lut, lutMix: 1,
+    });
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (opts.transition && opts.b) {
+      const tb = up(opts.b, '__sampleB');
+      for (const [target, t] of [[this.fbA, ta], [this.fbB, tb]] as const) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target.fb); gl.viewport(0, 0, this.W, this.H); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); layer(t);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, this.W, this.H);
+      const T = this.trans;
+      gl.useProgram(T.p);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.fbA.tex); gl.uniform1i(T.u.uA, 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.fbB.tex); gl.uniform1i(T.u.uB, 1);
+      gl.uniform1f(T.u.uP, opts.p ?? 0.5);
+      gl.uniform1i(T.u.uType, TRANSITION_INDEX[opts.transition as keyof typeof TRANSITION_INDEX] ?? 0);
+      gl.uniform1f(T.u.uSeed, 1.234);
+      gl.uniform2f(T.u.uRes, this.W, this.H);
+      gl.disable(gl.BLEND);
+      gl.bindVertexArray(this.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      gl.activeTexture(gl.TEXTURE0);
+      return;
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.W, this.H);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    layer(ta);
   }
 
   /** Texturen für Clips freigeben, die nicht mehr existieren */
