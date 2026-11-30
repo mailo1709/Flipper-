@@ -4,6 +4,7 @@ import { uid } from '../types';
 import { useProject } from './projectStore';
 import { toast } from './uiStore';
 import { packMainTrack, splitClip, clipEnd } from '../timeline/logic';
+import { laneOf, freeLane, laneCount } from '../timeline/tracks';
 import { srcTimeFor } from '../engine/resolve';
 import { Renderer } from '../engine/renderer';
 import { loadAssets } from '../engine/assets';
@@ -23,7 +24,10 @@ export function copySelected() {
   const st = useProject.getState();
   const c = sel();
   if (!c || !st.project) return;
-  clipboard = JSON.parse(JSON.stringify(groupOf(c, st.project.data.clips)));
+  const all = st.project.data.clips;
+  const ids = new Set([...st.selectedIds, c.id]);
+  const picked = all.filter((x) => ids.has(x.id)).flatMap((x) => groupOf(x, all));
+  clipboard = JSON.parse(JSON.stringify([...new Map(picked.map((x) => [x.id, x])).values()]));
   try { localStorage.setItem(CLIP_KEY, JSON.stringify(clipboard)); } catch { /* voll */ }
   toast(clipboard.length > 1 ? `${clipboard.length} Clips kopiert` : 'Clip kopiert', 'ok');
 }
@@ -76,6 +80,17 @@ export function freezeFrame(c: Clip, seconds = 3) {
   toast(`Standbild (${seconds} s) eingefügt`, 'ok');
 }
 
+/** Mehrere ausgewählte Clips zu einer Gruppe verbinden (oder Gruppe auflösen, wenn alle schon eine teilen) */
+export function groupSelection(ids: string[]) {
+  const st = useProject.getState();
+  if (!st.project || ids.length < 2) return;
+  const cs = st.project.data.clips.filter((c) => ids.includes(c.id));
+  const same = cs.every((c) => c.group && c.group === cs[0].group);
+  const g = uid();
+  st.commit((d) => { for (const x of d.clips) if (ids.includes(x.id)) { if (same) delete x.group; else x.group = g; } });
+  toast(same ? 'Gruppe aufgelöst' : `${ids.length} Clips gruppiert`, 'ok');
+}
+
 /** Gruppieren: ausgewählten Clip mit allen Clips anderer Spuren (außer Hauptspur und Musik) verbinden, die ihn zeitlich überlappen */
 export function toggleGroup(c: Clip) {
   const st = useProject.getState();
@@ -94,15 +109,23 @@ export function toggleGroup(c: Clip) {
   toast(`${members.length} Clips gruppiert – sie bewegen sich jetzt gemeinsam`, 'ok');
 }
 
-/** Ebenen-Reihenfolge (Overlays/Texte): später im Array = weiter vorne */
+/** Ebenen-Reihenfolge (Overlays/Texte): höhere Spur = weiter vorne */
 export function moveLayer(c: Clip, dir: 'front' | 'back') {
+  let msg = '';
   useProject.getState().commit((d) => {
-    const i = d.clips.findIndex((x) => x.id === c.id);
-    if (i < 0) return;
-    const [x] = d.clips.splice(i, 1);
-    if (dir === 'front') d.clips.push(x); else d.clips.unshift(x);
+    const x = d.clips.find((y) => y.id === c.id);
+    if (!x) return;
+    const cur = laneOf(x), end = clipEnd(x);
+    if (dir === 'front') {
+      const l = freeLane(d, x.track, x.start, end, x.id, laneCount(d, x.track));
+      x.lane = l; msg = `Nach vorne (Spur ${l + 1})`;
+    } else {
+      let l = 0;
+      while (l < cur && freeLane(d, x.track, x.start, end, x.id, l) !== l) l++;
+      if (l < cur) { x.lane = l; msg = `Nach hinten (Spur ${l + 1})`; } else msg = 'Darunter ist kein Platz frei';
+    }
   });
-  toast(dir === 'front' ? 'Ganz nach vorne' : 'Ganz nach hinten', 'ok');
+  toast(msg, 'ok');
 }
 
 /** Drehen in 90°-Schritten */

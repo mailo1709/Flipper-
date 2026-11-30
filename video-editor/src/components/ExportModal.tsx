@@ -8,6 +8,7 @@ import { db } from '../db/db';
 import { fmtTime } from './format';
 import { pause, requestStill } from '../engine/player';
 import { toast } from '../store/uiStore';
+import { exportRange } from '../store/timelineActions';
 
 const RESOLUTIONS = [
   { short: 720, label: '720p' },
@@ -32,6 +33,8 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
   const project = useProject((s) => s.project)!;
   const [caps, setCaps] = useState<{ video: boolean; videoCodec?: string; audio: boolean; hevc?: boolean; fps120?: boolean; uhd?: boolean } | null>(null);
   const [codec, setCodec] = useState<'h264' | 'hevc'>('h264');
+  const range = exportRange();
+  const [onlyRange, setOnlyRange] = useState(!!range);
   const [q, setQ] = useState('high');
   const [res, setRes] = useState(1080);
   const [fps, setFps] = useState(project.data.fps || 30);
@@ -61,6 +64,7 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
     try {
       const r = await exportProject(project, {
         bitrate: codec === 'hevc' && q !== 'manual' ? bitrate * 0.6 : bitrate, short: res, fps, codec,
+        range: onlyRange && range ? range : undefined,
         signal: abort.current.signal,
         forceFFmpeg: forceFF,
         onProgress: (p, label) => setProgress({ p, label }),
@@ -100,7 +104,7 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="📤 Video exportieren" onClose={progress ? undefined : onClose} wide>
       <div className="flex flex-col gap-4">
-        <div className="text-sm text-slate-300">{W} × {H} · {fps} fps · {((codec === 'hevc' && q !== 'manual' ? 0.6 : 1) * bitrate / 1e6).toFixed(1)} Mbit/s · {codec === 'hevc' ? 'HEVC' : 'H.264'} + AAC · MP4 · Länge {fmtTime(dur, true)}</div>
+        <div className="text-sm text-slate-300">{W} × {H} · {fps} fps · {((codec === 'hevc' && q !== 'manual' ? 0.6 : 1) * bitrate / 1e6).toFixed(1)} Mbit/s · {codec === 'hevc' ? 'HEVC' : 'H.264'} + AAC · MP4 · Länge {fmtTime(onlyRange && range ? range.to - range.from : dur, true)}</div>
         {caps && (
           <div className="text-xs flex flex-wrap gap-2">
             <span className={`chip ${caps.video ? '!bg-emerald-500/20 !text-emerald-300' : '!bg-amber-500/20 !text-amber-300'}`}>Video: {caps.video ? `WebCodecs ${caps.videoCodec}` : 'ffmpeg.wasm (langsamer)'}</span>
@@ -132,6 +136,9 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
             </div>
             {q === 'manual' && (
               <label className="flex items-center gap-3 text-sm"><input type="range" min={2} max={80} step={1} value={manual} onChange={(e) => setManual(+e.target.value)} className="flex-1" data-testid="bitrate" /> {manual} Mbit/s</label>
+            )}
+            {range && (
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={onlyRange} onChange={(e) => setOnlyRange(e.target.checked)} data-testid="export-range" /> Nur den Bereich In–Out ({range.from.toFixed(1)}–{range.to.toFixed(1)} s)</label>
             )}
             <label className="flex items-center gap-2 text-xs text-slate-400"><input type="checkbox" checked={forceFF} onChange={(e) => setForceFF(e.target.checked)} /> ffmpeg.wasm erzwingen (nur zum Testen, deutlich langsamer)</label>
             <button className="btn-primary !py-4 !text-lg" onClick={run} disabled={dur <= 0 || !caps} data-testid="export-start">Export starten</button>

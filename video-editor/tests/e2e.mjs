@@ -53,13 +53,20 @@ async function closePanel() {
   await page.evaluate(() => document.activeElement?.blur?.());
 }
 async function tool(id) { await page.locator(`[data-testid=tool-${id}]`).click(); }
-async function center(loc) { const b = await loc.boundingBox(); return { x: b.x + Math.min(b.width / 2, 40), y: b.y + b.height / 2 }; }
+async function center(loc) { const { b, x } = await visibleX(loc); return { x: b.x + x, y: b.y + b.height / 2 }; }
 const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p.x, y: p.y, id: i })) });
 async function longPress(p, holdMs = 600) { await touch('touchStart', [p]); await sleep(holdMs); }
 async function dragTouch(from, to, steps = 12) {
   for (let i = 1; i <= steps; i++) { await touch('touchMove', [{ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }]); await sleep(16); }
 }
-async function tapClip(loc) { await loc.scrollIntoViewIfNeeded(); await sleep(150); const b = await loc.boundingBox(); await loc.tap({ position: { x: Math.min(b.width / 2, 40), y: b.height / 2 } }); await sleep(120); }
+// Sichtbaren Teil des Clips antippen (links verdeckt die 30 px breite Spurkopf-Spalte)
+async function visibleX(loc) {
+  const b = await loc.boundingBox();
+  const tl = await page.locator('[data-testid=timeline]').boundingBox();
+  const l = Math.max(b.x, tl.x + 36), r = Math.min(b.x + b.width, tl.x + tl.width - 4);
+  return { b, x: Math.min(Math.max(4, (r > l ? Math.min(l + 40, (l + r) / 2) : b.x + b.width / 2) - b.x), b.width - 2) };
+}
+async function tapClip(loc) { await loc.scrollIntoViewIfNeeded(); await sleep(150); const { b, x } = await visibleX(loc); await loc.tap({ position: { x, y: b.height / 2 } }); await sleep(120); }
 async function selectClip(loc) {
   await tapClip(loc);
   // Tippen schaltet um – sicherstellen, dass er ausgewählt ist
@@ -568,6 +575,85 @@ try {
   await closePanel();
   beatMsg.startsWith('Im Takt') ? ok('Beat-Sync: ' + beatMsg) : fail('Beat-Sync: ' + beatMsg);
   pageErrors.length === aiErr0 ? ok('KI-Werkzeuge ohne Fehler') : fail('Fehler: ' + pageErrors.slice(aiErr0).join(' | '));
+
+  step('Profi-Timeline: Spuren, Sperren, Ausblenden, Mehrfachauswahl, Ripple, Slip, Roll, Marker, In/Out');
+  await page.locator('[data-testid=tool-back]').isVisible().then((v) => v && page.locator('[data-testid=tool-back]').click());
+  // Neue Overlay-Spur
+  await page.locator('[data-testid=track-overlay-0]').click();
+  await page.click('[data-testid=tm-add]');
+  await page.waitForSelector('[data-testid=track-overlay-1]');
+  // Text-Spur 1 sperren → Clip darauf lässt sich nicht auswählen
+  const textRow = page.locator('[data-row^="text:"]').filter({ has: page.locator('[data-testid=clip-text]') }).first();
+  const textKey = await textRow.getAttribute('data-row');
+  await page.locator(`[data-testid=track-${textKey.replace(':', '-')}]`).click();
+  await page.click('[data-testid=tm-lock]');
+  await tapClip(textRow.locator('[data-testid=clip-text]').first());
+  const lockedSel = await page.locator('[data-testid=tool-back]').isVisible();
+  await page.locator(`[data-testid=track-${textKey.replace(':', '-')}]`).click();
+  await page.click('[data-testid=tm-lock]');
+  // Overlay-Spur 1 ausblenden
+  await page.locator('[data-testid=track-overlay-0]').click();
+  await page.click('[data-testid=tm-hide]');
+  pd = await saved();
+  pd.laneCount?.overlay >= 2 && !lockedSel && pd.tracks?.['overlay:0']?.hidden && !pd.tracks?.[textKey]?.locked
+    ? ok(`Overlay-Spur hinzugefügt, ${textKey} gesperrt (Clip nicht wählbar) und wieder entsperrt, Overlay 1 ausgeblendet`) : fail('Spuren: ' + JSON.stringify({ lc: pd.laneCount, tr: pd.tracks, lockedSel }));
+  await page.locator('[data-testid=track-overlay-0]').click();
+  await page.click('[data-testid=tm-hide]');
+  // Mehrfachauswahl + Löschen mit Lücke schließen
+  const sfxBefore3 = pd.clips.filter((c) => c.track === 'sfx').length;
+  await page.click('[data-testid=multi-toggle]');
+  const sfxClips = page.locator('[data-testid=clip-sfx]');
+  await tapClip(sfxClips.nth(0)); await tapClip(sfxClips.nth(1));
+  const mc = await page.locator('[data-testid=multi-count]').innerText();
+  await page.click('[data-testid=multi-ripple]');
+  await page.click('[data-testid=multi-toggle]');
+  pd = await saved();
+  mc.startsWith('2') && pd.clips.filter((c) => c.track === 'sfx').length === sfxBefore3 - 2 ? ok('Mehrfachauswahl (2) + Löschen mit Lücke schließen') : fail(`Mehrfachauswahl: ${mc}, ${sfxBefore3} → ${pd.clips.filter((c) => c.track === 'sfx').length}`);
+  // Slip: Inhalt des Szenen-Videos verschieben, Position bleibt
+  const mains = pd.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start);
+  const slipC = mains.find((c) => c.assetId === scenesId && c.inPoint > 0.5) ?? mains.find((c) => c.assetId === scenesId);
+  await page.click('[data-testid=tool-mode-slip]');
+  const slipLoc = page.locator(`[data-clip="${slipC.id}"]`);
+  await slipLoc.scrollIntoViewIfNeeded();
+  let p0 = await center(slipLoc);
+  await page.mouse.move(p0.x, p0.y); await page.mouse.down(); await page.mouse.move(p0.x + 20, p0.y, { steps: 6 }); await page.mouse.move(p0.x + 40, p0.y, { steps: 6 }); await page.mouse.up();
+  pd = await saved();
+  const slipped = pd.clips.find((c) => c.id === slipC.id);
+  Math.abs(slipped.start - slipC.start) < 0.01 && Math.abs(slipped.duration - slipC.duration) < 0.01 && Math.abs(slipped.inPoint - slipC.inPoint) > 0.05 ? ok(`Slip: Ausschnitt ${slipC.inPoint.toFixed(2)} → ${slipped.inPoint.toFixed(2)} s, Position gleich`) : fail('Slip ' + JSON.stringify({ vor: slipC, nach: slipped }));
+  // Roll: Schnitt zwischen zwei Hauptspur-Clips verschieben
+  const rA = mains.find((c, i) => i < mains.length - 1 && !c.freeze && pd.clips.find((x) => x.id === c.id)); const rB = mains.at(mains.indexOf(rA) + 1);
+  await page.click('[data-testid=tool-mode-select]');
+  await selectClip(page.locator(`[data-clip="${rA.id}"]`));
+  await page.click('[data-testid=tool-mode-roll]');
+  const hr = page.locator(`[data-clip="${rA.id}"] [data-testid=handle-r]`);
+  await hr.scrollIntoViewIfNeeded();
+  const hb = await hr.boundingBox();
+  await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await page.mouse.down(); await page.mouse.move(hb.x + hb.width / 2 - 25, hb.y + hb.height / 2, { steps: 8 }); await page.mouse.up();
+  await page.click('[data-testid=tool-mode-select]');
+  pd = await saved();
+  const nA = pd.clips.find((c) => c.id === rA.id), nB = pd.clips.find((c) => c.id === rB.id);
+  const sumBefore = rA.duration + rB.duration, sumAfter = nA.duration + nB.duration;
+  Math.abs(sumBefore - sumAfter) < 0.02 && nA.duration < rA.duration - 0.05 && Math.abs(nB.start - (nA.start + nA.duration)) < 0.02 ? ok(`Roll: Schnitt verschoben (${rA.duration.toFixed(2)} → ${nA.duration.toFixed(2)} s), Gesamtlänge gleich`) : fail('Roll ' + JSON.stringify({ rA, rB, nA, nB }));
+  // Marker, In/Out, Tastenkürzel
+  await page.locator('[data-testid=tool-back]').isVisible().then((v) => v && page.locator('[data-testid=tool-back]').click());
+  await page.keyboard.press('Home');
+  for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowRight');
+  await page.click('[data-testid=add-marker]');
+  await page.click('[data-testid=set-in]');
+  for (let i = 0; i < 60; i++) await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('m');
+  await page.keyboard.press('o');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowDown');
+  const tAfterJump = +(await page.locator('[data-testid=timeline]').getAttribute('data-time'));
+  pd = await saved();
+  pd.markers?.length === 2 && Math.abs(pd.range?.in - 1) < 0.05 && Math.abs(pd.range?.out - 3) < 0.05 && (await page.locator('[data-testid=marker]').count()) === 2 && (await page.locator('[data-testid=range]').count()) === 1 && tAfterJump > 0
+    ? ok(`Marker (2), In 1,0 s / Out 3,0 s, ↓ springt zum nächsten Punkt (${tAfterJump.toFixed(2)} s)`) : fail('Marker/In/Out ' + JSON.stringify({ m: pd.markers, r: pd.range, tAfterJump }));
+  await page.click('[data-testid=export]');
+  const rangeBox = await page.locator('[data-testid=export-range]').count();
+  await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click();
+  rangeBox === 1 ? ok('Export bietet „Nur den Bereich In–Out“') : fail('Export-Bereich fehlt');
+  await page.keyboard.press('Alt+x');
 
   for (const t of [0.5, 2.0, 4.6, 7.5]) {
     await page.evaluate(() => 0);

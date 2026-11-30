@@ -12,14 +12,19 @@ import * as L from '../../timeline/logic';
 import { haptic } from '../../ui/haptics';
 import { fmtTime } from '../format';
 import ClipView from './ClipView';
+import * as TK from '../../timeline/tracks';
+import TrackMenu from './TrackMenu';
 
 const RULER_H = 22;
 const laneH = (k: TrackKind) => (k === 'video' ? 54 : 34);
 const LONG_PRESS_MS = 380;
+const SHORT: Record<TrackKind, string> = { text: 'T', overlay: 'O', video: 'V', voice: 'VO', music: 'M', sfx: 'SFX' };
 
 type Mode = 'pending' | 'move' | 'trimL' | 'trimR' | 'scrub';
 interface Gesture {
   mode: Mode; id?: string; pointerId: number; x0: number; y0: number; grab: number; orig?: Clip; group?: Record<string, number>;
+  /** Nachbarn für Roll/Slide (Originalzustand) */
+  prev?: Clip; next?: Clip;
   moved: boolean; timer?: number; snapped: boolean; mouse: boolean;
 }
 
@@ -33,6 +38,9 @@ export default function Timeline() {
   /** Erwartete Scroll-Position nach programmatischem Setzen (Scroll-Events dazu ignorieren) */
   const expected = useRef<number | null>(null);
   const [lifted, setLifted] = useState<string | null>(null);
+  const [trackMenu, setTrackMenu] = useState<{ kind: TrackKind; lane: number; x: number; y: number } | null>(null);
+  const selectedIds = useProject((s) => s.selectedIds);
+  const tool = useUI((s) => s.tool);
   const [viewW, setViewW] = useState(390);
   const clips = project?.data.clips ?? [];
   const dur = project ? projectDuration(project.data) : 0;
@@ -48,18 +56,19 @@ export default function Timeline() {
     return () => ro.disconnect();
   }, []);
 
-  // Alle Spuren immer sichtbar (stabiles Layout beim Ziehen); leere Spuren schmal
-  const visibleTracks = TRACKS;
-  const hasClips = useMemo(() => new Set(clips.map((c) => c.track)), [clips]);
-  const lanes = useMemo(() => {
-    const m: Record<string, { lanes: Map<string, number>; count: number }> = {};
+  // Alle Spuren immer sichtbar (stabiles Layout beim Ziehen); leere Spuren schmal.
+  // Bildspuren: höhere Nummer steht oben (liegt vorne), Tonspuren: A1 oben, darunter A2 …
+  const rows = useMemo(() => {
+    if (!project) return [];
+    const d = project.data;
+    const out: { kind: TrackKind; lane: number; label: string; color: string; audio: boolean; n: number }[] = [];
     for (const t of TRACKS) {
-      const cs = clips.filter((c) => c.track === t.kind);
-      const l = t.kind === 'video' ? new Map(cs.map((c) => [c.id, 0])) : L.assignLanes(cs);
-      m[t.kind] = { lanes: l, count: Math.max(1, ...[...l.values()].map((v) => v + 1)) };
+      const n = TK.laneCount(d, t.kind);
+      const lanes = Array.from({ length: n }, (_, i) => i);
+      for (const lane of t.audio ? lanes : lanes.reverse()) out.push({ kind: t.kind, lane, label: t.label, color: t.color, audio: t.audio, n });
     }
-    return m;
-  }, [clips]);
+    return out;
+  }, [project]);
 
   // Zeit → Scroll-Position (Abspielen, Zoomen, Tastatur)
   useLayoutEffect(() => {
@@ -160,8 +169,16 @@ export default function Timeline() {
     const id = clipEl.dataset.clip!;
     const c = clips.find((x) => x.id === id);
     if (!c) return;
+    const pd = useProject.getState().project!.data;
+    if (TK.clipTrackState(pd, c).locked) { haptic('tap'); return; } // gesperrte Spur
+    // Mehrfachauswahl: ⇧/⌘-Klick (Maus/Trackpad) oder Mehrfach-Modus (Touch)
+    if ((mouse && (e.shiftKey || e.metaKey || e.ctrlKey)) || useUI.getState().multi) { useProject.getState().toggleSelect(id); haptic('tap'); return; }
     const handle = target.dataset.handle;
-    const cur: Gesture = { mode: 'pending', id, pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, grab: timeAt(e.clientX) - c.start, orig: { ...c }, group: L.groupStarts(useProject.getState().project!.data, c), moved: false, snapped: false, mouse };
+    const sel = useProject.getState().selectedIds;
+    const group = L.groupStarts(pd, c);
+    if (sel.length > 1 && sel.includes(id)) for (const x of pd.clips) if (x.id !== id && sel.includes(x.id) && !TK.clipTrackState(pd, x).locked) group[x.id] = x.start;
+    const nb = TK.mainNeighbors(pd, id);
+    const cur: Gesture = { mode: 'pending', id, pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, grab: timeAt(e.clientX) - c.start, orig: { ...c }, group: Object.keys(group).length ? group : undefined, prev: nb.prev && { ...nb.prev }, next: nb.next && { ...nb.next }, moved: false, snapped: false, mouse };
     g.current = cur;
     if (handle && id === selectedId) {
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -171,7 +188,7 @@ export default function Timeline() {
     if (!mouse) {
       cur.timer = window.setTimeout(() => {
         if (g.current === cur && cur.mode === 'pending') {
-          useProject.getState().select(id);
+          if (!useProject.getState().selectedIds.includes(id)) useProject.getState().select(id);
           startDrag(cur, 'move');
         }
       }, LONG_PRESS_MS);
@@ -187,7 +204,7 @@ export default function Timeline() {
       if (dist < 8) return;
       if (cur.mouse) {
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-        useProject.getState().select(cur.id!);
+        if (!useProject.getState().selectedIds.includes(cur.id!)) useProject.getState().select(cur.id!);
         startDrag(cur, 'move');
       } else { cancelPending(); return; } // Finger bewegt → normales Scrollen
     }
@@ -198,11 +215,25 @@ export default function Timeline() {
     const info = sourceInfo(o);
     const opts = { points: L.snapPoints(st.project!.data, st.time, o.id), tolerance: 12 / st.zoom, info };
     let snapped = false;
+    const tl = useUI.getState().tool;
+    const dx = timeAt(e.clientX) - cur.grab - o.start;
     st.live((d) => {
-      if (cur.mode === 'move') {
+      if (cur.mode === 'move' && tl === 'slip') {
+        TK.slipClip(d, o.id, o, dx, info);
+      } else if (cur.mode === 'move' && tl === 'slide' && o.track === 'video' && cur.prev && cur.next) {
+        TK.slideClip(d, o.id, { c: o, prev: cur.prev, next: cur.next }, dx, { prev: sourceInfo(cur.prev), next: sourceInfo(cur.next) });
+      } else if (cur.mode === 'move') {
         const row = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest('[data-row]') as HTMLElement | null;
-        snapped = L.moveClip(d, o.id, o, timeAt(e.clientX) - cur.grab - o.start, { ...opts, track: row?.dataset.row as TrackKind | undefined });
+        const [rk, rl] = (row?.dataset.row ?? '').split(':');
+        const kind = (rk || undefined) as TrackKind | undefined;
+        snapped = L.moveClip(d, o.id, o, dx, { ...opts, track: kind });
+        const c = d.clips.find((x) => x.id === o.id);
+        if (c && kind && c.track === kind && rl !== undefined && !TK.trackState(d, kind, Number(rl)).locked) c.lane = kind === 'video' ? 0 : Number(rl);
         if (cur.group) L.moveGroup(d, o.id, o.start, cur.group);
+      } else if (cur.mode === 'trimL' && tl === 'roll' && o.track === 'video' && cur.prev) {
+        TK.rollEdit(d, cur.prev.id, o.id, cur.prev, o, timeAt(e.clientX) - o.start, sourceInfo(cur.prev), info);
+      } else if (cur.mode === 'trimR' && tl === 'roll' && o.track === 'video' && cur.next) {
+        TK.rollEdit(d, o.id, cur.next.id, o, cur.next, timeAt(e.clientX) - (o.start + o.duration), info, sourceInfo(cur.next));
       } else if (cur.mode === 'trimL') {
         snapped = L.trimLeft(d, o.id, o, timeAt(e.clientX) - o.start, opts);
       } else if (cur.mode === 'trimR') {
@@ -223,7 +254,7 @@ export default function Timeline() {
     if (cur.mode === 'pending') {
       // Kurzes Tippen → auswählen / abwählen
       if (e.type === 'pointerup') {
-        st.select(cur.id === st.selectedId ? null : cur.id!);
+        st.select(cur.id === st.selectedId && st.selectedIds.length <= 1 ? null : cur.id!);
         haptic('tap');
       }
       return;
@@ -235,7 +266,7 @@ export default function Timeline() {
       return;
     }
     if (!cur.moved) { st.undoIfUnchanged(); return; }
-    st.live((d) => L.packMainTrack(d));
+    st.live((d) => { L.packMainTrack(d); TK.settleLanes(d, cur.id); });
   };
 
   const onBackgroundTap = (e: React.MouseEvent) => {
@@ -262,15 +293,29 @@ export default function Timeline() {
                 {fmtTime(t)}{t % 1 ? '.5' : ''}
               </div>
             ))}
+            {(project.data.markers ?? []).map((m) => (
+              <div key={m.id} className="absolute top-0 -translate-x-1/2 w-3 h-3 rotate-45 mt-1 pointer-events-none" style={{ left: m.t * zoom, background: m.color ?? '#facc15' }} title={m.label} data-testid="marker" />
+            ))}
           </div>
-          {visibleTracks.map((tr) => {
-            const Ln = lanes[tr.kind];
-            const h = !hasClips.has(tr.kind) && tr.kind !== 'video' ? 30 : Ln.count * laneH(tr.kind) + 6;
+          {project.data.range && (project.data.range.in !== undefined || project.data.range.out !== undefined) && (
+            <div className="absolute z-[4] pointer-events-none bg-accent/10 border-x-2 border-accent/70" data-testid="range"
+              style={{ top: 0, bottom: 0, left: pad + (project.data.range.in ?? 0) * zoom, width: Math.max(2, ((project.data.range.out ?? dur) - (project.data.range.in ?? 0)) * zoom) }} />
+          )}
+          {rows.map((tr) => {
+            const ts = TK.trackState(project.data, tr.kind, tr.lane);
+            const cs = clips.filter((c) => c.track === tr.kind && TK.laneOf(c) === tr.lane);
+            const h = !cs.length && tr.n === 1 && tr.kind !== 'video' ? 30 : laneH(tr.kind) + 6;
+            const name = ts.name || (tr.n > 1 || tr.lane > 0 ? `${tr.label} ${tr.lane + 1}` : tr.label);
             return (
-              <div key={tr.kind} data-row={tr.kind} className={`relative border-b border-ink-800 ${lifted ? 'bg-ink-900/60' : ''}`} style={{ height: h }}>
-                <span className="sticky left-1 z-10 inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-ink-800/90 pointer-events-none" style={{ color: tr.color }}>{tr.label}</span>
-                {clips.filter((c) => c.track === tr.kind).map((c) => (
-                  <ClipView key={c.id} c={c} zoom={zoom} left={c.start * zoom} lane={Ln.lanes.get(c.id) ?? 0} h={laneH(tr.kind)} color={tr.color} selected={c.id === selectedId} lifted={c.id === lifted} />
+              <div key={`${tr.kind}:${tr.lane}`} data-row={`${tr.kind}:${tr.lane}`} className={`relative border-b border-ink-800 ${lifted ? 'bg-ink-900/60' : ''} ${ts.hidden ? 'opacity-40' : ''} ${ts.locked ? 'bg-[repeating-linear-gradient(135deg,transparent_0_8px,rgba(255,255,255,0.03)_8px_16px)]' : ''}`} style={{ height: h }}>
+                <button className="sticky left-0 z-[25] float-left w-[30px] h-full flex flex-col items-center justify-center gap-0.5 bg-ink-900 border-r border-ink-700 text-[9px] font-bold" style={{ color: tr.color }} title={name} aria-label={`Spur ${name}`}
+                  onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setTrackMenu({ kind: tr.kind, lane: tr.lane, x: e.clientX, y: e.clientY }); }} data-testid={`track-${tr.kind}-${tr.lane}`}>
+                  <span>{`${SHORT[tr.kind]}${tr.lane + 1}`}</span>
+                  {(ts.locked || ts.hidden || ts.muted) && <span className="leading-none">{ts.locked ? '🔒' : ''}{ts.hidden ? '🚫' : ''}{ts.muted ? '🔇' : ''}</span>}
+                </button>
+                <span className="sticky left-[34px] z-10 inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-ink-800/90 pointer-events-none" style={{ color: tr.color }}>{name}</span>
+                {cs.map((c) => (
+                  <ClipView key={c.id} c={c} zoom={zoom} left={c.start * zoom} lane={0} h={laneH(tr.kind)} color={tr.color} selected={c.id === selectedId || selectedIds.includes(c.id)} lifted={c.id === lifted} />
                 ))}
               </div>
             );
@@ -280,6 +325,7 @@ export default function Timeline() {
           )}
         </div>
       </div>
+      {trackMenu && <TrackMenu {...trackMenu} onClose={() => setTrackMenu(null)} />}
       {/* Fester Abspielkopf in der Mitte */}
       <div className="absolute top-0 bottom-0 left-1/2 -translate-x-px z-30 pointer-events-none">
         <div className="w-0.5 h-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.8)]" />

@@ -16,6 +16,12 @@ interface UI {
   /** Clip, dessen Kontextmenü (Long-Press) offen ist */
   menuClip: { id: string; x: number; y: number; at: number } | null;
   fullscreen: boolean;
+  /** Timeline-Werkzeug: Auswahl, Roll, Slip, Slide */
+  tool: 'select' | 'roll' | 'slip' | 'slide';
+  /** Mehrfachauswahl per Antippen (Touch) */
+  multi: boolean;
+  setTool(t: UI['tool']): void;
+  setMulti(m: boolean): void;
   toast(text: string, kind?: Toast['kind']): void;
   setModal(m: UI['modal']): void;
   setPanel(p: PanelId | null): void;
@@ -31,6 +37,10 @@ export const useUI = create<UI>((set) => ({
   libraryTab: 'user',
   menuClip: null,
   fullscreen: false,
+  tool: 'select',
+  multi: false,
+  setTool: (tool) => set({ tool }),
+  setMulti: (multi) => set({ multi }),
   toast: (text, kind = 'info') => {
     const id = ++n;
     set((s) => ({ toasts: [...s.toasts.slice(-2), { id, text, kind }] }));

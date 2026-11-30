@@ -47,7 +47,7 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 | **Startseite** | Neues Projekt (Format **9:16, 16:9, 1:1, 4:5, 3:4, 21:9**) · Letzte/Alle Projekte mit **Archiv**, Suche, Sortierung · Vorlagen · Medienbibliothek · Sounds · Effekt-Galerie mit Live-Vorschau · Text & Schriften · KI-Werkzeuge · Download-Center · Projekt importieren · Einstellungen |
 | **Projekte** | umbenennen, duplizieren, archivieren, löschen · **Projektpaket (.seacut)** exportieren/importieren · **Autosave** · **automatische Sicherungsstände** (zurückholbar) · **„Weiter bearbeiten“ nach Absturz** |
 | **Vorlagen** | **27 Vorlagen in 10 Kategorien** (Storytelling, Horror & Mystery, Reise & Vlog, Wissen, Humor, Liebe, Werbung, Intro/Outro, Sport, Untertitel & Lauftext) |
-| **Timeline** | Spuren für Text, Overlay, Video/Bild, Voiceover, Musik, Sounds – überlappende Clips stapeln sich automatisch in weiteren Zeilen · Abspielkopf fest in der Mitte, **Wischen = Spulen** · **lange drücken** = verschieben bzw. Menü · **zwei Finger** = Zoom · Einrasten mit Vibration |
+| **Timeline** | **Beliebig viele Spuren** je Art (Text, Overlay, Video/Bild, Voiceover, Musik, Sounds) · Spurkopf antippen: **sperren, ausblenden, stumm, umbenennen, Spur hinzufügen/entfernen** · höhere Overlay-/Textspur liegt vorne · **Mehrfachauswahl** (☑ oder ⇧/⌘-Klick) · **Löschen mit Lücke schließen** · Werkzeuge **Roll, Slip, Slide** · **Marker** · **In/Out-Punkte** (Export nur des Bereichs) · Abspielkopf fest in der Mitte, **Wischen = Spulen** · **lange drücken** = verschieben bzw. Menü · **zwei Finger** = Zoom · Einrasten mit Vibration |
 | **Clips** | Teilen, **Kopieren/Einfügen** (auch in andere Projekte), Duplizieren, Löschen, **Gruppieren**, **Ebenen nach vorne/hinten**, Tempo 0,5×–2×, **5 Tempokurven**, **Rückwärts**, **Standbild**, **Zuschneiden**, **Spiegeln**, **90°-Drehen**, **aktuelles Bild als Foto speichern** |
 | **Bewegung** | **Keyframes** für Position, Größe, Drehung, Deckkraft (auch für Texte) · Bild-in-Bild · Ken Burns · Wackeln · **Bewegung verfolgen** |
 | **Look** | **32 Übergänge** mit Dauer + 5 Bewegungsarten · **eigene Übergänge aus Graustufen-Masken** (816 vom Generator, oder eigene Bilder) · **32 Effekte** mit Stärke + Tempo · **22 Farbfilter** · **12 Looks (3D-LUT)** + **eigene .cube-LUTs** · **Anpassen** (Helligkeit, Kontrast, Sättigung, Wärme) · **Masken** · **Green Screen** |
@@ -84,7 +84,24 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 - **KI-Werkzeuge:** Clip → **✨ KI**. Je nach Clip: Person freistellen, Stille entfernen, Szenen teilen, Auto-Farbe, Bewegung verfolgen (Sticker/Text erst auf das Objekt legen), bei Musik: *Im Takt schneiden*.
 - **Bild speichern:** *Bearbeiten* → *Bild speichern* (aktuelles Bild als PNG in voller Größe).
 
-**Tastatur (iPad/Magic Keyboard):** Leertaste Play · ⌘Z/⇧⌘Z · S Teilen · ⌫ Löschen · ⌘D Kopie · ←/→ Bild · ⇧←/→ Sekunde · +/− Zoom · R Aufnahme · ⌘E Export.
+**Tastatur (iPad/Magic Keyboard):**
+
+| Taste | Aktion |
+| --- | --- |
+| Leertaste · J / K / L | Play/Pause · rückwärts spulen / Stopp / abspielen |
+| ← / → · ⇧← / ⇧→ | ein Bild · eine Sekunde |
+| ↑ / ↓ | zum vorigen / nächsten Schnitt oder Marker |
+| ⌘B oder S | teilen am Abspielkopf |
+| ⌘C / ⌘X / ⌘V · ⌘D | kopieren / ausschneiden / einfügen · duplizieren |
+| ⌘A · Esc | alles auswählen · Auswahl aufheben |
+| ⌫ · ⇧⌫ | löschen · löschen und Lücke schließen |
+| M · ⇧M | Marker setzen · Marker entfernen |
+| I / O · ⌥X | In- / Out-Punkt · beide entfernen |
+| V / N / Y / U | Werkzeug Auswahl / Roll / Slip / Slide |
+| ⌘Z / ⇧⌘Z · ⌘S · ⌘E | rückgängig / wiederholen · speichern · Export |
+| + / − · R | Zoom · Voiceover aufnehmen |
+
+**Profi-Werkzeuge** (Leiste über der Timeline): ↖ Auswahl · ⇹ **Roll** (Griff am Schnitt ziehen: ein Clip wird länger, der Nachbar kürzer) · ⇆ **Slip** (Clip ziehen: anderer Ausschnitt, gleiche Position) · ⇄ **Slide** (Clip zwischen seinen Nachbarn verschieben) · ☑ Mehrfachauswahl · ◆ Marker · I / O.
 
 ---
 

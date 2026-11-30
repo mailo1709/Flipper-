@@ -5,6 +5,7 @@ import { uid } from '../types';
 import { putAsset, getAsset } from '../engine/assets';
 import { defaultText, ensureFont } from '../engine/text';
 import { toast } from './uiStore';
+import { deleteClips } from '../timeline/tracks';
 import { packMainTrack, insertMain, splitClip, maxDuration, type SourceInfo } from '../timeline/logic';
 import { realignWords } from '../subtitles/build';
 
@@ -120,15 +121,14 @@ export function splitAtPlayhead() {
   if (newId) st.select(newId);
 }
 
-export function deleteSelected() {
+/** Ausgewählte Clips löschen; ripple = Lücke in der Spur schließen (⇧⌫) */
+export function deleteSelected(ripple = false) {
   const st = useProject.getState();
-  const id = st.selectedId;
-  if (!id || !st.project) return;
-  const wasVideo = st.project.data.clips.find((c) => c.id === id)?.track === 'video';
-  st.commit((d) => {
-    d.clips = d.clips.filter((c) => c.id !== id);
-    if (wasVideo) packMainTrack(d);
-  });
+  const ids = st.selectedIds.length ? st.selectedIds : st.selectedId ? [st.selectedId] : [];
+  if (!ids.length || !st.project) return;
+  let n = 0;
+  st.commit((d) => { n = deleteClips(d, ids, ripple); });
+  if (n < ids.length) toast('Gesperrte Spur – nicht gelöscht');
   st.select(null);
 }
 
