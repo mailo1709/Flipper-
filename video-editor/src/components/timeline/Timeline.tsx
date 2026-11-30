@@ -307,7 +307,7 @@ export default function Timeline() {
             const h = !cs.length && tr.n === 1 && tr.kind !== 'video' ? 30 : laneH(tr.kind) + 6;
             const name = ts.name || (tr.n > 1 || tr.lane > 0 ? `${tr.label} ${tr.lane + 1}` : tr.label);
             return (
-              <div key={`${tr.kind}:${tr.lane}`} data-row={`${tr.kind}:${tr.lane}`} className={`relative border-b border-ink-800 ${lifted ? 'bg-ink-900/60' : ''} ${ts.hidden ? 'opacity-40' : ''} ${ts.locked ? 'bg-[repeating-linear-gradient(135deg,transparent_0_8px,rgba(255,255,255,0.03)_8px_16px)]' : ''}`} style={{ height: h }}>
+              <div key={`${tr.kind}:${tr.lane}`} data-row={`${tr.kind}:${tr.lane}`} className={`relative border-b border-ink-800 ${lifted ? 'bg-ink-900/60' : ''} ${ts.hidden ? 'opacity-40' : ''} ${ts.locked ? 'bg-[repeating-linear-gradient(135deg,transparent_0_8px,rgba(255,255,255,0.03)_8px_16px)]' : ''}`} style={{ height: h, marginLeft: -pad, width: `calc(100% + ${pad}px)` }}>
                 <button className="sticky left-0 z-[25] float-left w-[30px] sm:w-[96px] h-full flex flex-col sm:flex-row sm:justify-start sm:px-1.5 items-center justify-center gap-0.5 sm:gap-1 bg-ink-900 border-r border-ink-700 text-[9px] sm:text-[11px] font-bold overflow-hidden" style={{ color: tr.color }} title={name} aria-label={`Spur ${name}`}
                   onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setTrackMenu({ kind: tr.kind, lane: tr.lane, x: e.clientX, y: e.clientY }); }} data-testid={`track-${tr.kind}-${tr.lane}`}>
                   <span className="sm:hidden">{`${SHORT[tr.kind]}${tr.lane + 1}`}</span>
@@ -315,7 +315,7 @@ export default function Timeline() {
                   {(ts.locked || ts.hidden || ts.muted) && <span className="leading-none shrink-0">{ts.locked ? '🔒' : ''}{ts.hidden ? '🚫' : ''}{ts.muted ? '🔇' : ''}</span>}
                 </button>
                 {cs.map((c) => (
-                  <ClipView key={c.id} c={c} zoom={zoom} left={c.start * zoom} lane={0} h={laneH(tr.kind)} color={tr.color} selected={c.id === selectedId || selectedIds.includes(c.id)} lifted={c.id === lifted} />
+                  <ClipView key={c.id} c={c} zoom={zoom} left={pad + c.start * zoom} lane={0} h={laneH(tr.kind)} color={tr.color} selected={c.id === selectedId || selectedIds.includes(c.id)} lifted={c.id === lifted} />
                 ))}
               </div>
             );
