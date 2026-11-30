@@ -133,6 +133,11 @@ try {
   await page.click('[data-testid=haptics-toggle]');
   (await page.evaluate(() => localStorage.getItem('seacut.haptics'))) === 'off' ? ok('Haptik abschaltbar') : fail('Haptik-Schalter');
   await page.click('[data-testid=haptics-toggle]');
+  await page.click('[data-testid=open-storage]');
+  await page.waitForSelector('[data-testid=area-app]', { timeout: 30000 });
+  const appBytes = await page.locator('[data-testid=area-app]').innerText();
+  /MB/.test(appBytes) && (await page.locator('[data-testid=area-media-image]').count()) === 1 ? ok('Speicher-Übersicht: ' + appBytes.replace(/\s+/g, ' ').slice(0, 80)) : fail('Speicher-Übersicht: ' + appBytes);
+  await page.locator('.fixed.inset-0 button[aria-label=Schließen]').last().click();
   await closeModal();
 
   step('Projekt anlegen');
@@ -541,6 +546,9 @@ try {
     await page.waitForSelector('[data-testid=export-start]:not([disabled])');
     const fast = DEVICE === 'phone';
     if (fast) { await page.click('[data-testid=res-720]'); await page.click('[data-testid=fps-60]'); }
+    const hevcOk = !(await page.locator('[data-testid=codec-hevc]').isDisabled());
+    console.log('   HEVC auf diesem Gerät:', hevcOk ? 'ja' : 'nein (Knopf korrekt gesperrt)');
+    await page.click('[data-testid=codec-h264]');
     const t0 = Date.now();
     await page.click('[data-testid=export-start]');
     await page.waitForSelector('[data-testid=export-done]', { timeout: 1500000 });

@@ -5,10 +5,12 @@ import { hapticsEnabled } from '../../ui/haptics';
 import { APP_VERSION, BUILD_DATE } from '../../pwa';
 import { db } from '../../db/db';
 import { toast } from '../../store/uiStore';
+import StorageOverview from './StorageOverview';
 
 export default function SettingsModal({ onClose, onLibrary }: { onClose: () => void; onLibrary: () => void }) {
   const [info, setInfo] = useState<StorageInfo | null>(null);
   const [hap, setHap] = useState(hapticsEnabled());
+  const [overview, setOverview] = useState(false);
   useEffect(() => { storageInfo().then(setInfo); }, []);
   return (
     <Modal title="⚙️ Einstellungen" onClose={onClose}>
@@ -16,6 +18,7 @@ export default function SettingsModal({ onClose, onLibrary }: { onClose: () => v
         <section className="flex flex-col gap-1.5">
           <div className="label">Speicher</div>
           {info && <div className="text-sm">{fmtBytes(info.usage)} von {fmtBytes(info.quota)} belegt · {info.persisted ? '✅ dauerhaft geschützt' : '⚠️ nicht dauerhaft geschützt'}</div>}
+          <button className="opt self-start" onClick={() => setOverview(true)} data-testid="open-storage">📊 Was belegt wie viel Platz?</button>
           {info && !info.persisted && <button className="opt self-start" onClick={async () => { const ok = await requestPersist(); toast(ok ? 'Speicher ist jetzt geschützt' : 'Tipp: SeaCut zum Home-Bildschirm hinzufügen und von dort öffnen', ok ? 'ok' : 'info'); setInfo(await storageInfo()); }}>Speicher schützen</button>}
         </section>
         <section className="flex items-center justify-between">
@@ -39,6 +42,7 @@ export default function SettingsModal({ onClose, onLibrary }: { onClose: () => v
         </section>
         <div className="text-[11px] text-slate-500">SeaCut v{APP_VERSION} · {BUILD_DATE} · offline, ohne Konto, ohne Werbung, ohne Tracking</div>
       </div>
+      {overview && <StorageOverview onClose={() => setOverview(false)} />}
     </Modal>
   );
 }

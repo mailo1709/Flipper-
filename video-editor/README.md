@@ -5,10 +5,11 @@ Gemacht für TikTok-Storytelling mit Voiceover – zum Beispiel wochenlang auf e
 
 - 📱 **Handy zuerst** (iPhone, Safari): Hochformat, Daumenbedienung, große Knöpfe. Aufs iPad passt dasselbe Layout, nur breiter mit Seitenleiste.
 - ✈️ Läuft im **Flugmodus**. Netzwerk nur im Download-Center und für Updates.
-- 🎞️ Export als **MP4 (H.264 + AAC)** in **1080p oder 720p**, **30 oder 60 fps** – direkt in die Fotos-App.
+- 🎞️ Export als **MP4 (H.264 oder HEVC + AAC)** von **720p bis 4K**, **24–60 fps (120 fps, wenn das Gerät es kann)**, Bitrate automatisch oder selbst gewählt – direkt in die Fotos-App.
+- 🧠 **KI direkt auf dem Gerät:** Personen freistellen, Stille entfernen, Szenen teilen, Beat-Sync, Auto-Farbe, Bewegung verfolgen, Auto-Untertitel.
 - 🔒 Kein Konto, kein Abo, keine Werbung, keine Tracker.
 
-**👉 App-Link:** https://mailo1709.github.io/Flipper-/seacut/
+**👉 App-Link:** https://mailo1709.github.io/easycut.com/seacut/
 
 ---
 
@@ -28,9 +29,9 @@ Gemacht für TikTok-Storytelling mit Voiceover – zum Beispiel wochenlang auf e
 
 ## 1. Auf dem Handy installieren
 
-1. Den Link **https://mailo1709.github.io/Flipper-/seacut/** in **Safari** öffnen (nicht Chrome – nur Safari kann Web-Apps installieren).
+1. Den Link **https://mailo1709.github.io/easycut.com/seacut/** in **Safari** öffnen (nicht Chrome – nur Safari kann Web-Apps installieren).
 2. Unten auf **Teilen** (Quadrat mit Pfeil) → **„Zum Home-Bildschirm“** → **„Hinzufügen“**.
-3. SeaCut **vom Home-Bildschirm** öffnen. Warten, bis auf der Startseite **„✈️ offline bereit“** steht (einmalig ca. 60 MB).
+3. SeaCut **vom Home-Bildschirm** öffnen. Warten, bis auf der Startseite **„✈️ offline bereit“** steht (einmalig ca. 70 MB).
 4. Auf **„⚠️ nicht dauerhaft“** tippen, falls angezeigt – dann darf iOS die Daten nicht automatisch löschen.
 
 > ⚠️ **Immer über das Icon auf dem Home-Bildschirm öffnen.** Safari-Tab und Home-Bildschirm-App haben getrennte Speicher.
@@ -43,17 +44,21 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 
 | Bereich | Funktionen |
 | --- | --- |
-| **Projekte** | anlegen, aus **Storytelling-Vorlage** starten (Mystery, Horror, Kreuzfahrt-Vlog, Top-5-Fakten, Vorher/Nachher), umbenennen, duplizieren, **Autosave** |
-| **Timeline** | 6 Spuren (Text, Overlay, Video/Bild, Voiceover, Musik, Sounds) · Abspielkopf fest in der Mitte, **Wischen = Spulen** · Tippen = auswählen · **weiße Griffe** = kürzen · **lange drücken** = Clip anheben & verschieben (auch in andere Spur) bzw. Menü · **zwei Finger** = Zoom · Einrasten an Abspielkopf/Clipkanten mit Vibration |
-| **Clips** | Teilen, Kopieren, Löschen, Länge, Lautstärke, Ein-/Ausblenden, Tempo 0,5×–2×, **5 Tempokurven** (Bullet-Time …), **Rückwärts** |
-| **Bewegung** | **Keyframes** für Position, Größe, Drehung, Deckkraft · **Bild-in-Bild** · in der Vorschau mit dem Finger verschieben · Ken Burns · Wackeln |
-| **Look** | **32 Übergänge**, **32 Effekte** (VHS, Glitch, Regen, Schnee, Nachtsicht …), **23 Farbfilter**, **Masken** (Kreis, Rechteck, Herz, Stern …), **Green Screen / Chroma Key** |
-| **Text** | **21 Text-Vorlagen**, 10 Schriften, Kontur, Schatten, Box, 7 Animationen |
-| **Untertitel** | **Automatisch aus dem Voiceover – offline** (Whisper), TikTok-Stil mit **Wort-für-Wort-Highlight**, danach editierbar |
-| **Audio** | Voiceover mit **Pegelanzeige** · automatisch **säubern** (Rauschen weg) & **Lautheit angleichen** · Stimm-Effekte **tief, hoch, Radio, Hall, Monster** · **Musik-Ducking** · **Ton aus Videos** trennen/extrahieren · **Ausschnitte als eigene Sounds/Songs** speichern |
-| **Mediathek** | Videos, Musik (Stimmung + **BPM**), Sounds, Bilder, Sticker, Overlays, eigene Medien · Suche nach Titel/Tags · Favoriten · Vorhören · bleibt auch mit **30.000+ Einträgen** schnell |
-| **Download-Center** | Lädt CC0-/Pixabay-Medien direkt aufs Handy (Ziel ~100 GB), Warteschlange, Pause/Fortsetzen, macht nach App-Neustart weiter |
-| **Export** | 1080p/720p, 30/60 fps, H.264 + AAC · „Teilen → Video sichern“ |
+| **Startseite** | Neues Projekt (Format **9:16, 16:9, 1:1, 4:5, 3:4, 21:9**) · Letzte/Alle Projekte mit **Archiv**, Suche, Sortierung · Vorlagen · Medienbibliothek · Sounds · Effekt-Galerie mit Live-Vorschau · Text & Schriften · KI-Werkzeuge · Download-Center · Projekt importieren · Einstellungen |
+| **Projekte** | umbenennen, duplizieren, archivieren, löschen · **Projektpaket (.seacut)** exportieren/importieren · **Autosave** · **automatische Sicherungsstände** (zurückholbar) · **„Weiter bearbeiten“ nach Absturz** |
+| **Vorlagen** | **27 Vorlagen in 10 Kategorien** (Storytelling, Horror & Mystery, Reise & Vlog, Wissen, Humor, Liebe, Werbung, Intro/Outro, Sport, Untertitel & Lauftext) |
+| **Timeline** | Spuren für Text, Overlay, Video/Bild, Voiceover, Musik, Sounds – überlappende Clips stapeln sich automatisch in weiteren Zeilen · Abspielkopf fest in der Mitte, **Wischen = Spulen** · **lange drücken** = verschieben bzw. Menü · **zwei Finger** = Zoom · Einrasten mit Vibration |
+| **Clips** | Teilen, **Kopieren/Einfügen** (auch in andere Projekte), Duplizieren, Löschen, **Gruppieren**, **Ebenen nach vorne/hinten**, Tempo 0,5×–2×, **5 Tempokurven**, **Rückwärts**, **Standbild**, **Zuschneiden**, **Spiegeln**, **90°-Drehen**, **aktuelles Bild als Foto speichern** |
+| **Bewegung** | **Keyframes** für Position, Größe, Drehung, Deckkraft (auch für Texte) · Bild-in-Bild · Ken Burns · Wackeln · **Bewegung verfolgen** |
+| **Look** | **32 Übergänge** mit Dauer + 5 Bewegungsarten · **32 Effekte** mit Stärke + Tempo · **22 Farbfilter** · **12 Looks (3D-LUT)** + **eigene .cube-LUTs** · **Anpassen** (Helligkeit, Kontrast, Sättigung, Wärme) · **Masken** · **Green Screen** |
+| **Text** | 21 Text-Vorlagen, eigene **Schriften importieren** (.ttf/.otf/.woff) · Kontur, Schatten, Box · **16 Ein-/Ausblendungen** (u. a. Wort für Wort, Hüpfen, Glitch) · **8 Dauer-Animationen** (Pulsieren, Welle, Schaukeln …) · **Lauftext** |
+| **Untertitel** | **Automatisch aus dem Voiceover – offline** (Whisper), Wort-für-Wort-Highlight, editierbar |
+| **Audio** | Voiceover mit Pegelanzeige · Rauschen entfernen & Lautheit angleichen · Stimm-Effekte · Musik-Ducking · Ton aus Videos trennen · **Klang:** 5-Band-Equalizer, Bass, Höhen, Echo, Hall, Verzerrung, Stereo-Position, Mono, 9 Schnellwahlen · **Lautstärke-Verlauf (Keyframes)** |
+| **KI (offline)** | **Person freistellen** · **Stille entfernen** · **Szenen teilen** · **Im Takt schneiden (Beat-Sync)** · **Auto-Farbe** · **Bewegung verfolgen** · Auto-Untertitel · BPM-Erkennung |
+| **Mediathek** | Videos, Musik (Stimmung + BPM), Sounds, Bilder, Sticker, Overlays, eigene Medien · Suche · Favoriten · Vorhören · schnell auch mit 30.000+ Einträgen |
+| **Download-Center** | Lädt CC0-/Pixabay-Medien direkt aufs Handy (Ziel ~100 GB), Warteschlange, Pause/Fortsetzen |
+| **Export** | **720p, 1080p, 2K, 4K** · **24, 25, 30, 50, 60 (120) fps** · Qualität Standard/Hoch/Maximal oder **eigene Bitrate** · **H.264** oder **HEVC** (wenn das Gerät es kann) · „Teilen → Video sichern“ |
+| **Speicher** | **Speicher-Übersicht** (was belegt wie viel), Exporte und alte Sicherungsstände mit einem Tipp aufräumen |
 
 ---
 
@@ -69,7 +74,15 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 - **Keyframes:** Clip → *Keyframes* → „◆ Keyframe hier setzen“. Abspielkopf weiterbewegen und Position/Größe ändern – ab dann entsteht automatisch ein neuer Keyframe.
 - **Green Screen:** Green-Screen-Video auf die Overlay-Spur ziehen (lange drücken) → *Chroma* → „Grün“.
 - **Auto-Untertitel:** *Text* → „🗣 Auto-Untertitel aus Voiceover“ → Sprache wählen → *Erstellen*.
-- **Vorlage im Projekt:** *Bearbeiten* → *Vorlage*.
+- **Vorlage im Projekt:** *Bearbeiten* → *Vorlage* (oben nach Kategorie filtern).
+- **Kopieren/Einfügen:** Clip → *Kopieren*; dann Abspielkopf platzieren → *Bearbeiten* → *Einfügen*.
+- **Format ändern:** *Bearbeiten* → *Projekt* → Format (z. B. 16:9 für YouTube).
+- **Zuschneiden/Spiegeln/Drehen:** Clip → *Zuschneiden*. **Standbild:** Video-Clip → *Standbild* (friert das Bild am Abspielkopf 3 s ein).
+- **Klang:** Ton-Clip → *Klang* (Equalizer, Hall, Echo …). **Lautstärke-Verlauf:** *Lautstärke* → „◆ Punkt am Abspielkopf“.
+- **Looks:** Clip → *Filter* → *Looks* – oder „＋ .cube laden“ für eigene LUTs.
+- **Lauftext & Animationen:** Text-Clip → *Animation* → *Dauer-Animation* → *Lauftext*.
+- **KI-Werkzeuge:** Clip → **✨ KI**. Je nach Clip: Person freistellen, Stille entfernen, Szenen teilen, Auto-Farbe, Bewegung verfolgen (Sticker/Text erst auf das Objekt legen), bei Musik: *Im Takt schneiden*.
+- **Bild speichern:** *Bearbeiten* → *Bild speichern* (aktuelles Bild als PNG in voller Größe).
 
 **Tastatur (iPad/Magic Keyboard):** Leertaste Play · ⌘Z/⇧⌘Z · S Teilen · ⌫ Löschen · ⌘D Kopie · ←/→ Bild · ⇧←/→ Sekunde · +/− Zoom · R Aufnahme · ⌘E Export.
 
@@ -116,7 +129,9 @@ Dort gibt es auch `npm run model`. Das erzeugt das Untertitel-Modell als ZIP, da
 
 ## 5. Speicher, Backup & Wiederherstellung
 
+- **⚙️ Einstellungen → 📊 Was belegt wie viel Platz?** zeigt Mediathek (je Kategorie), Exporte, Vorschaubilder, Schriften/LUTs, Projekte, Sicherungsstände, KI-Modell und die Offline-Kopie der App. Export-Kopien und alte Sicherungsstände lassen sich dort direkt löschen.
 - **📦 Mediathek** zeigt die **Belegung pro Kategorie** und alle **Pakete** – einzeln löschbar.
+- **Projektpaket:** Startseite → ⋯ an einem Projekt → *Als Projektpaket exportieren* – eine `.seacut`-Datei mit Projekt und deinen eigenen Aufnahmen. Auf einem anderen Gerät: *Projekt importieren*.
 - **💾 Sichern:** Projekte und Mediathek-Daten (Titel, Tags, Lizenzen …) als ZIP in die Dateien-App. **„Sichern + eigene Medien“** packt zusätzlich deine Aufnahmen und Importe mit hinein.
 - **♻️ Wiederherstellen:** Sicherung auswählen – Projekte und Einträge kommen zurück.
 - **🔍 Dateien prüfen:** findet Einträge, deren Datei fehlt (z. B. wenn iOS Speicher freigegeben hat) und räumt sie auf. Pakete danach einfach erneut importieren/laden.
@@ -143,6 +158,8 @@ Zu Hause durchspielen, bevor es losgeht:
 12. [ ] **Export** → 1080p, 30 fps → *Export starten*.
 13. [ ] **„📲 Teilen / In Fotos sichern“** → „Video sichern“ → in der Fotos-App ansehen (60 s, Bild + Ton).
 14. [ ] App schließen und wieder öffnen → Projekt ist noch da.
+15. [ ] **✨ KI** an einem Clip ausprobieren (z. B. *Auto-Farbe* oder *Person freistellen*) – funktioniert auch im Flugmodus.
+16. [ ] **⚙️ Einstellungen → 📊 Speicher** ansehen: genug Platz frei für die Reise?
 
 Klappt alles: ✅ bereit für die Reise.
 
@@ -163,6 +180,8 @@ Neue Versionen lädt die App im Hintergrund, sobald sie mit Internet geöffnet i
 | Export langsam | Steht im Export-Fenster „ffmpeg.wasm“, fehlt WebCodecs (iOS < 16.4) → iOS aktualisieren. Videos (nicht Bilder) brauchen beim Export am längsten; 720p ist deutlich schneller. |
 | Export bricht ab | App im Vordergrund lassen (sie hält den Bildschirm wach), andere Apps schließen. |
 | Untertitel-Knopf grau | Modell im Download-Center laden. |
+| „HEVC – nicht verfügbar“ | Dein Gerät/Browser kann HEVC nicht kodieren → H.264 nehmen (funktioniert überall). |
+| Person freistellen ruckelt in der Vorschau | Die Maske wird live berechnet; im Export ist jedes Bild exakt freigestellt. |
 | Download „fehlgeschlagen (CORS)“ | Dieser Server erlaubt keine Browser-Downloads – nimm den PC-Downloader. |
 
 **Bekannte Grenzen (ehrlich):**
@@ -171,6 +190,12 @@ Neue Versionen lädt die App im Hintergrund, sobald sie mit Internet geöffnet i
 - Rückwärts-Videos ruckeln in der Vorschau etwas (Bild für Bild gesucht); im Export sind sie flüssig.
 - Tempo ändert auch die Tonhöhe. Stimm-Effekte erzeugen eine neue Datei (Rückgängig stellt das Original her).
 - Whisper „tiny“ ist klein und schnell, macht aber Fehler bei Namen/Fachwörtern – Untertitel lassen sich antippen und korrigieren.
+- **Nicht möglich im Browser/offline:** MOV- und ProRes-Export (es gibt nur MP4), KI-Videos und KI-Bilder erzeugen, echtes KI-Hochskalieren. **Objekterkennung** fehlt noch (braucht ein großes Modell aus dem Internet).
+- **Person freistellen** erkennt nur Menschen (kein Haustier, kein Gegenstand) und arbeitet mit 256 px Maskenauflösung – Haare/Kanten sind weich.
+- **Bewegung verfolgen** folgt einem gut sichtbaren, kontrastreichen Punkt; bei Szenenwechsel oder Verdecken stoppt es.
+- Es gibt **keine Proxy-Dateien**: Sehr große 4K-Videos können in der Vorschau ruckeln (der Export ist davon nicht betroffen).
+- 4K- und 120-fps-Export hängen von der Hardware ab; die App zeigt vorher an, was dein Gerät kann.
+- Native iOS-App (Swift) wurde bewusst nicht gebaut: ohne Mac und Apple-Entwicklerkonto läuft eine selbst installierte App nach 7 Tagen ab. Die Web-App läuft unbegrenzt.
 
 ---
 
@@ -180,9 +205,10 @@ Neue Versionen lädt die App im Hintergrund, sobald sie mit Internet geöffnet i
 cd video-editor
 npm install                 # .npmrc überspringt unnötige GPU-Binärdateien von onnxruntime-node
 npm run dev                 # Entwicklungsserver
-npm test                    # Vitest: Timeline-Logik, Download-Warteschlange, Keyframes/Tempo, BPM, DSP, Untertitel
+npm test                    # Vitest: Timeline-Logik, Warteschlange, Keyframes/Tempo, BPM, DSP, Untertitel, Klang, LUTs, Text-Animationen, Vorlagen, KI-Analysen
 npm run build               # Produktions-Build (inkl. Service Worker)
-node tests/e2e.mjs phone    # Playwright, iPhone-14-Emulation, echte Touch-Gesten, Offline, Export 720p60
+node tests/e2e.mjs phone    # Playwright, iPhone-14-Emulation: Touch-Gesten, Offline, Startseite, Projektverwaltung, Editor, Klang, Looks, KI, Export 720p60
+node tests/e2e.mjs phone noexport  # dasselbe ohne den langen Export
 node tests/e2e.mjs tablet   # dasselbe im Tablet-Layout, Export 1080p30
 node tests/downloads-e2e.mjs                       # Download-Center gegen nachgebildete APIs
 WHISPER_DIR=… node tests/subtitles-e2e.mjs         # Untertitel offline (braucht lokale Modelldateien)
@@ -194,15 +220,16 @@ WHISPER_DIR=… node tests/subtitles-e2e.mjs         # Untertitel offline (brauc
 
 Einmalig im Repo: *Settings → Pages → Source: GitHub Actions*. `.github/workflows/tests.yml` prüft jeden PR (Typecheck, Vitest, Build, Downloader-Test). Vercel geht weiterhin (`vercel.json`, Root Directory `video-editor`).
 
-**Technik:** Vite · React · TypeScript (strict) · Tailwind · vite-plugin-pwa · Dexie (IndexedDB) · OPFS (Worker, Sync-Access-Handle, Streaming) · fflate · @tanstack/react-virtual · WebGL2 (Übergänge/Effekte/Masken/Chroma in Shadern) · Web Audio · WebCodecs + mp4-muxer · ffmpeg.wasm (Fallback) · transformers.js (Whisper, ONNX/WASM lokal gebündelt).
+**Technik:** Vite · React · TypeScript (strict) · Tailwind · vite-plugin-pwa · Dexie (IndexedDB) · OPFS (Worker, Sync-Access-Handle, Streaming) · fflate · @tanstack/react-virtual · WebGL2 (Übergänge/Effekte/Masken/Chroma in Shadern) · Web Audio · WebCodecs + mp4-muxer · ffmpeg.wasm (Fallback) · transformers.js (Whisper, ONNX/WASM lokal gebündelt) · MediaPipe Selfie Segmentation (Personen freistellen, Apache-2.0, lokal gebündelt).
 
 ```
 src/
   timeline/   reine Timeline-Logik (+ Tests)
   downloads/  Warteschlange (+ Tests), API-Quellen, Katalog, Download-Center
   subtitles/  Whisper-Worker, Modell-Cache, Untertitel-Karten (+ Tests)
-  library/    Import, Suche, BPM, DSP, Audio-Werkzeuge, Backup
-  engine/     WebGL-Renderer, Shader, Keyframes/Tempo, Text, Audio-Mix, Wiedergabe
+  library/    Import, Suche, BPM, DSP, Audio-Werkzeuge, Backup, LUTs, Schriften, Projektpakete, Speicher-Übersicht
+  library/ai/ KI-Analysen ohne Modell (Stille, Szenen, Beats, Auto-Farbe, Tracking) + Quellen
+  engine/     WebGL-Renderer, Shader, Keyframes/Tempo, Text, Audio-Mix + Klang-Effekte, Freistellen, Wiedergabe
   export/     WebCodecs-Export, ffmpeg.wasm-Fallback
   components/ editor/ timeline/ panels/ inspector/ library/ …
 ```
