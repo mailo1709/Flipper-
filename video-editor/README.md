@@ -50,13 +50,13 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 | **Timeline** | Spuren für Text, Overlay, Video/Bild, Voiceover, Musik, Sounds – überlappende Clips stapeln sich automatisch in weiteren Zeilen · Abspielkopf fest in der Mitte, **Wischen = Spulen** · **lange drücken** = verschieben bzw. Menü · **zwei Finger** = Zoom · Einrasten mit Vibration |
 | **Clips** | Teilen, **Kopieren/Einfügen** (auch in andere Projekte), Duplizieren, Löschen, **Gruppieren**, **Ebenen nach vorne/hinten**, Tempo 0,5×–2×, **5 Tempokurven**, **Rückwärts**, **Standbild**, **Zuschneiden**, **Spiegeln**, **90°-Drehen**, **aktuelles Bild als Foto speichern** |
 | **Bewegung** | **Keyframes** für Position, Größe, Drehung, Deckkraft (auch für Texte) · Bild-in-Bild · Ken Burns · Wackeln · **Bewegung verfolgen** |
-| **Look** | **32 Übergänge** mit Dauer + 5 Bewegungsarten · **32 Effekte** mit Stärke + Tempo · **22 Farbfilter** · **12 Looks (3D-LUT)** + **eigene .cube-LUTs** · **Anpassen** (Helligkeit, Kontrast, Sättigung, Wärme) · **Masken** · **Green Screen** |
+| **Look** | **32 Übergänge** mit Dauer + 5 Bewegungsarten · **eigene Übergänge aus Graustufen-Masken** (816 vom Generator, oder eigene Bilder) · **32 Effekte** mit Stärke + Tempo · **22 Farbfilter** · **12 Looks (3D-LUT)** + **eigene .cube-LUTs** · **Anpassen** (Helligkeit, Kontrast, Sättigung, Wärme) · **Masken** · **Green Screen** |
 | **Text** | 21 Text-Vorlagen, eigene **Schriften importieren** (.ttf/.otf/.woff) · Kontur, Schatten, Box · **16 Ein-/Ausblendungen** (u. a. Wort für Wort, Hüpfen, Glitch) · **8 Dauer-Animationen** (Pulsieren, Welle, Schaukeln …) · **Lauftext** |
 | **Untertitel** | **Automatisch aus dem Voiceover – offline** (Whisper), Wort-für-Wort-Highlight, editierbar |
 | **Audio** | Voiceover mit Pegelanzeige · Rauschen entfernen & Lautheit angleichen · Stimm-Effekte · Musik-Ducking · Ton aus Videos trennen · **Klang:** 5-Band-Equalizer, Bass, Höhen, Echo, Hall, Verzerrung, Stereo-Position, Mono, 9 Schnellwahlen · **Lautstärke-Verlauf (Keyframes)** |
 | **KI (offline)** | **Person freistellen** · **Stille entfernen** · **Szenen teilen** · **Im Takt schneiden (Beat-Sync)** · **Auto-Farbe** · **Bewegung verfolgen** · Auto-Untertitel · BPM-Erkennung |
 | **Mediathek** | Videos, Musik (Stimmung + BPM), Sounds, Bilder, Sticker, Overlays, eigene Medien · Suche · Favoriten · Vorhören · schnell auch mit 30.000+ Einträgen |
-| **Download-Center** | Lädt CC0-/Pixabay-Medien direkt aufs Handy (Ziel ~100 GB), Warteschlange, Pause/Fortsetzen |
+| **Download-Center** | Lädt CC0-/Pixabay-Medien direkt aufs Gerät (49 Pakete, Schnellwahl **50-GB-Plan** oder alles ≈ 170 GB), Warteschlange, Pause/Fortsetzen · **Selbst erzeugen ohne Internet:** 816 Übergänge, 1.050 Hintergründe, 540 Looks |
 | **Export** | **720p, 1080p, 2K, 4K** · **24, 25, 30, 50, 60 (120) fps** · Qualität Standard/Hoch/Maximal oder **eigene Bitrate** · **H.264** oder **HEVC** (wenn das Gerät es kann) · „Teilen → Video sichern“ |
 | **Speicher** | **Speicher-Übersicht** (was belegt wie viel), Exporte und alte Sicherungsstände mit einem Tipp aufräumen |
 
@@ -97,23 +97,33 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
    - **Pixabay** (Bilder & Videos): Konto anlegen → https://pixabay.com/api/docs/ → Schlüssel steht im Abschnitt „key“.
    - **Freesound** (Musik & Sounds): Konto anlegen → https://freesound.org/apiv2/apply → „Client secret/Api key“.
    - Openverse braucht keinen Schlüssel.
-3. **Pakete auswählen.** Die App zeigt vorher die Gesamtgröße und deinen freien Speicher.
+3. **Pakete auswählen** – am einfachsten mit der Schnellwahl **„50-GB-Plan“** (≈ 48 GB aus dem Netz) oder **„Alles in voller Menge“** (≈ 170 GB). Die App zeigt vorher die Gesamtgröße und deinen freien Speicher.
 4. **Untertitel-Modell** (45 MB) im selben Fenster laden.
 5. **Starten.** Handy ans Ladegerät, App offen lassen. *Pause* jederzeit; wird die App geschlossen, fragt sie beim nächsten Öffnen „Downloads fortsetzen?“.
 
-Standard-Pakete (zusammen ca. 100 GB):
+**Selbst erzeugen (ohne Internet):** Im selben Fenster unter „🛠 Selbst erzeugen“ berechnet SeaCut drei Pakete direkt auf dem Gerät – das geht auch an Bord:
+
+| Paket | Menge | ca. Größe |
+| --- | --- | --- |
+| Übergänge (Graustufen-Masken: Wisch, Formen, Uhr, Jalousie, Kacheln, Tinte, Brand, Spirale, Wellen, Waben …) | 816 | ~0,3 GB |
+| Hintergründe & Texturen (Verläufe in 40 Farbwelten, Bokeh, Lichtstrahlen, Lichtlecks, Papier, Beton, Marmor, Holz …) | 1.050 | ~0,5 GB |
+| Looks (12 Looks × Wärme × Kontrast × Sättigung als .cube-Dateien) | 540 | ~0,5 GB |
+
+Die Übergänge findest du danach im Editor: Clip → *Übergang* → **Eigene Übergänge**; die Looks unter *Filter* → *Looks*.
+
+Download-Pakete in voller Menge (zusammen ca. 170 GB; der 50-GB-Plan lädt von jedem Paket weniger):
 
 | Bereich | Menge | ca. Größe |
 | --- | --- | --- |
-| Stock-Videos/B-Roll: Natur, Meer, Stadt, Weltraum, Horror, Hintergründe, Green Screen | 3.600 Clips (1080p) | ~84 GB |
-| Musik in 6 Stimmungen (spannend, traurig, episch, chill, horror, lustig) | 1.500 Titel | ~7 GB |
-| Sounds: Whoosh, Hit, Impact, Riser, Ambience, Horror, Comedy, UI, Natur | 10.000 | ~2,5 GB |
-| Bilder, Texturen, Sticker, Overlays | 20.000 | ~8,5 GB |
+| Stock-Videos/B-Roll: Natur, Meer, Stadt, Weltraum, Horror, Hintergründe, Green Screen, Cinematic, Reisen, Drohne, Menschen, Fahrzeuge, Technik, Sport, Zeitlupe, Zeitraffer, Gaming-Look | 6.150 Clips (1080p) | ~144 GB |
+| Musik in 7 Stimmungen (spannend, traurig, episch, chill, horror, lustig, elektronisch) | 1.750 Titel | ~8 GB |
+| Sounds: Whoosh, Hit, Impact, Riser, Ambience, Horror, Comedy, UI, Natur, Drops, Explosionen, Filmisch, Gaming | 13.600 | ~3,3 GB |
+| Bilder (Hintergründe, Natur, Texturen, Menschen, Fahrzeuge, Architektur, Städte, Technik, Gaming-Look, Abstrakt), Sticker, Overlays | 36.500 | ~15 GB |
 
 Geladen wird **nur CC0** (Freesound, Openverse) bzw. **Pixabay Content License**. Lizenz, Quelle und Urheber werden pro Datei gespeichert.
 
 > **Ehrliche Hinweise:**
-> - **Platz:** iOS gibt einer Web-App nur einen Teil des Gerätespeichers. Für 100 GB braucht es ein iPhone mit **256 GB oder mehr** und ausreichend freiem Platz. Wähle sonst nur einzelne Pakete.
+> - **Platz:** iOS gibt einer Web-App nur einen Teil des Gerätespeichers. Der 50-GB-Plan passt gut auf Geräte mit **256 GB oder mehr**; für alles (≈ 170 GB) braucht es 512 GB und viel freien Platz.
 > - **Pixabay** liefert pro Suchbegriff höchstens 500 Treffer, und seine Bedingungen untersagen *systematische Massen-Downloads*. Lade deshalb gezielt, was du brauchst.
 > - **Freesound** erlaubt 2.000 Anfragen pro Tag – große Pakete dauern evtl. mehrere Tage.
 > - **Musik:** Freesound liefert Vorschau-MP3s (~128 kbit/s). Wirklich gute **CC0-Musik ist rar**. Pixabay-Musik gibt es nicht über die API – über den PC-Downloader (`add-local`) kannst du sie trotzdem einbinden.
