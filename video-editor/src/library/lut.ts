@@ -4,7 +4,7 @@ import { getSetting, setSetting } from '../db/db';
 import { writeFile, readFile, deleteFile } from '../storage/files';
 
 export interface LutData { size: number; /** RGBA8, r läuft am schnellsten (wie .cube) */ data: Uint8Array }
-export interface LutInfo { id: string; name: string; builtin: boolean; path?: string }
+export interface LutInfo { id: string; name: string; builtin: boolean; path?: string; group?: string; pack?: string }
 
 /** Parst eine .cube-Datei (Adobe/Resolve-Format, nur 3D) */
 export function parseCube(text: string): LutData & { title?: string } {
@@ -55,8 +55,8 @@ const s = (x: number) => x * x * (3 - 2 * x); // S-Kurve
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const sat = (r: number, g: number, b: number, k: number): [number, number, number] => { const l = luma(r, g, b); return [mix(l, r, k), mix(l, g, k), mix(l, b, k)]; };
 
-/** Eingebaute Looks */
-const BUILTIN: { id: string; name: string; fn: (r: number, g: number, b: number) => [number, number, number] }[] = [
+/** Eingebaute Looks (auch Basis für das LUT-Paket des Generators) */
+export const BUILTIN: { id: string; name: string; fn: (r: number, g: number, b: number) => [number, number, number] }[] = [
   { id: 'teal-orange', name: 'Teal & Orange', fn: (r, g, b) => { const l = luma(r, g, b); const w = s(l); return sat(mix(r * 0.85, r * 1.1 + 0.06, w), mix(g * 1.0 + 0.04, g * 0.98, w), mix(b * 1.12 + 0.06, b * 0.8, w), 1.15); } },
   { id: 'bleach', name: 'Bleach Bypass', fn: (r, g, b) => { const l = luma(r, g, b); const [x, y, z] = sat(r, g, b, 0.45); return [mix(x, s(l), 0.35), mix(y, s(l), 0.35), mix(z, s(l), 0.35)]; } },
   { id: 'warmfilm', name: 'Warmer Film', fn: (r, g, b) => sat(s(r) * 1.06 + 0.03, s(g) * 1.0 + 0.015, s(b) * 0.86 + 0.02, 0.95) },
@@ -74,23 +74,71 @@ const BUILTIN: { id: string; name: string; fn: (r: number, g: number, b: number)
 const cache = new Map<string, LutData>();
 export const useLuts = create<{ list: LutInfo[] }>(() => ({ list: BUILTIN.map((b) => ({ id: b.id, name: b.name, builtin: true })) }));
 
-/** LUT-Daten (synchron; eigene LUTs werden beim Start geladen) */
+const loading = new Map<string, Promise<LutData | undefined>>();
+let onLoaded: (() => void) | null = null;
+/** Wird aufgerufen, wenn eine nachgeladene LUT bereit ist (Renderer zeichnet neu) */
+export function onLutLoaded(fn: () => void) { onLoaded = fn; }
+
+/** LUT-Daten, synchron. Eigene LUTs werden bei Bedarf nachgeladen (dann zunächst undefined). */
 export function getLut(id: string): LutData | undefined {
   let d = cache.get(id);
   if (!d) {
     const b = BUILTIN.find((x) => x.id === id);
     if (b) { d = makeLut(b.fn); cache.set(id, d); }
+    else void ensureLut(id);
   }
   return d;
 }
 
+/** Eigene LUT aus dem Speicher laden (einmal; danach im Speicher) */
+export function ensureLut(id: string): Promise<LutData | undefined> {
+  const have = cache.get(id);
+  if (have) return Promise.resolve(have);
+  let p = loading.get(id);
+  if (!p) {
+    const info = useLuts.getState().list.find((x) => x.id === id);
+    p = (async () => {
+      if (!info?.path) return undefined;
+      try { const d = parseCube(await (await readFile(info.path)).text()); cache.set(id, d); onLoaded?.(); return d; }
+      catch (e) { console.warn('LUT fehlt', info.name, e); return undefined; }
+    })();
+    loading.set(id, p);
+  }
+  return p;
+}
+
+/** Liste eigener LUTs laden (Dateien selbst erst bei Bedarf) */
 export async function loadCustomLuts() {
   const list = await getSetting<LutInfo[]>('customLuts', []);
-  const ok: LutInfo[] = [];
-  for (const l of list) {
-    try { cache.set(l.id, parseCube(await (await readFile(l.path!)).text())); ok.push(l); } catch (e) { console.warn('LUT fehlt', l.name, e); }
+  useLuts.setState((st) => ({ list: [...st.list.filter((x) => x.builtin), ...list] }));
+}
+
+/** Mehrere eigene LUTs auf einmal eintragen (Generator) */
+export async function addLuts(infos: LutInfo[]) {
+  const have = new Set(useLuts.getState().list.map((l) => l.id));
+  const custom = [...useLuts.getState().list.filter((x) => !x.builtin), ...infos.filter((i) => !have.has(i.id))];
+  await setSetting('customLuts', custom);
+  useLuts.setState((st) => ({ list: [...st.list.filter((x) => x.builtin), ...custom] }));
+}
+
+/** Alle LUTs eines Pakets entfernen */
+export async function removeLutPack(pack: string): Promise<number> {
+  const gone = useLuts.getState().list.filter((x) => x.pack === pack);
+  for (const l of gone) { try { await deleteFile(l.path!); } catch { /* weg */ } cache.delete(l.id); }
+  const custom = useLuts.getState().list.filter((x) => !x.builtin && x.pack !== pack);
+  await setSetting('customLuts', custom);
+  useLuts.setState((st) => ({ list: [...st.list.filter((x) => x.builtin), ...custom] }));
+  return gone.length;
+}
+
+/** .cube-Text aus einer Farbfunktion (Gleitkomma, 33er-Raster wie in Resolve/Premiere üblich) */
+export function toCube(fn: (r: number, g: number, b: number) => [number, number, number], title: string, size = 33): string {
+  const lines = [`TITLE "${title.replace(/"/g, "'")}"`, `LUT_3D_SIZE ${size}`, 'DOMAIN_MIN 0 0 0', 'DOMAIN_MAX 1 1 1'];
+  for (let b = 0; b < size; b++) for (let g = 0; g < size; g++) for (let r = 0; r < size; r++) {
+    const o = fn(r / (size - 1), g / (size - 1), b / (size - 1));
+    lines.push(`${clamp(o[0]).toFixed(5)} ${clamp(o[1]).toFixed(5)} ${clamp(o[2]).toFixed(5)}`);
   }
-  useLuts.setState((st) => ({ list: [...st.list.filter((x) => x.builtin), ...ok] }));
+  return lines.join('\n') + '\n';
 }
 
 export async function importLut(file: File): Promise<LutInfo> {

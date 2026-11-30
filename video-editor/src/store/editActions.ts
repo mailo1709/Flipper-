@@ -122,7 +122,7 @@ export async function exportFrame(): Promise<File> {
   const p = st.project;
   if (!p) throw new Error('Kein Projekt');
   const d = p.data;
-  await loadAssets(d.clips.map((c) => c.assetId));
+  await loadAssets(d.clips.flatMap((c) => [c.assetId, c.transitionIn?.mask]));
   await Promise.all([...new Set(d.clips.filter((c) => c.text).map((c) => c.text!.font))].map(ensureFont));
   const canvas = document.createElement('canvas');
   const r = new Renderer(canvas, d.width, d.height, true);

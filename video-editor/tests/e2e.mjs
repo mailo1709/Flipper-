@@ -140,6 +140,18 @@ try {
   await page.locator('.fixed.inset-0 button[aria-label=Schließen]').last().click();
   await closeModal();
 
+  step('Selbst erzeugen (ohne Internet): Übergänge, Hintergründe, Looks');
+  await page.click('[data-testid=open-downloads-home]');
+  for (const id of ['gen-masks', 'gen-backgrounds', 'gen-looks']) {
+    await page.click(`[data-testid=gen-sample-${id}]`);
+    await page.waitForFunction((id) => /^12 \//.test(document.querySelector(`[data-testid=gen-count-${id}]`)?.textContent || ''), id, { timeout: 120000 });
+  }
+  ok('Je 12 Übergangs-Masken, Hintergründe und Looks offline erzeugt');
+  await page.click('[data-testid=preset-50]');
+  const planOn = await page.locator('[data-testid=preset-50]').getAttribute('class');
+  /opt-on/.test(planOn || '') ? ok('50-GB-Plan auswählbar') : fail('50-GB-Plan');
+  await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click();
+
   step('Projekt anlegen');
   await page.click('[data-testid=new-project]');
   await page.click('[data-testid=np-aspect-9\\:16]');
@@ -445,6 +457,31 @@ try {
   pd = await saved();
   visibleTpl >= 2 && visibleTpl < 10 && pd.clips.filter((c) => c.text?.loop === 'marquee').length >= 2 ? ok(`Vorlagen-Kategorie „Werbung & Business“ (${visibleTpl} Vorlagen), Sale-Vorlage mit Lauftext eingefügt`) : fail('Vorlagen-Kategorie ' + visibleTpl);
   await closePanel();
+
+  step('Eigener Übergang (Luma-Maske) und erzeugter Look');
+  pd = await saved();
+  const trClip = pd.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start).find((c) => c.transitionIn);
+  await selectClip(page.locator(`[data-clip="${trClip.id}"]`));
+  await tool('clip-transition');
+  await page.locator('[data-testid=luma-thumb]').nth(3).click();
+  await page.locator('[data-testid=luma-soft]').fill('0.2');
+  await closePanel();
+  await tool('clip-filter');
+  await page.locator('[data-testid^=lutgroup-]').filter({ hasText: 'Teal' }).click();
+  await page.locator('[data-testid^=lut-look-]').first().click();
+  await closePanel();
+  pd = await saved();
+  const lumaC = pd.clips.find((c) => c.id === trClip.id);
+  lumaC.transitionIn?.type === 'luma' && lumaC.transitionIn.mask && lumaC.transitionIn.softness === 0.2 && lumaC.lut?.startsWith('look-') ? ok(`Luma-Übergang (${lumaC.transitionIn.mask}) + Look ${lumaC.lut}`) : fail('Luma/Look: ' + JSON.stringify({ tr: lumaC.transitionIn, lut: lumaC.lut }));
+  // Mitte des Übergangs: Vorschau zeigt Bild (keine Fehler, nicht schwarz)
+  await page.locator('[data-testid=tool-back]').click();
+  await page.keyboard.press('Home');
+  for (let i = 0; i < Math.round(lumaC.start * 30); i++) await page.keyboard.press('ArrowRight');
+  await sleep(900);
+  const lumaShot = (await page.locator('[data-testid=preview-canvas]').screenshot()).toString('base64');
+  const lumaLum = await page.evaluate(async (b64) => { const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode(); const t = document.createElement('canvas'); t.width = 36; t.height = 64; const g = t.getContext('2d'); g.drawImage(img, 0, 0, 36, 64); const d = g.getImageData(0, 0, 36, 64).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length / 4) / 3; }, lumaShot);
+  lumaLum > 10 ? ok(`Vorschau im Luma-Übergang sichtbar (Helligkeit ${Math.round(lumaLum)})`) : fail('Luma-Übergang schwarz');
+  await page.screenshot({ path: out + `${DEVICE}-luma.png` });
 
   step('KI: Szenen, Stille, Auto-Farbe, Bewegung verfolgen, Person freistellen, Beat-Sync');
   const aiErr0 = pageErrors.length;

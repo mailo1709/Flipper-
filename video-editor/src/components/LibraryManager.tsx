@@ -1,3 +1,4 @@
+import { removeLutPack } from '../library/lut';
 import { useRef, useState } from 'react';
 import Modal from './Modal';
 import { db } from '../db/db';
@@ -12,7 +13,7 @@ import { toast, useUI } from '../store/uiStore';
 import StorageBadge from './StorageBadge';
 import { CATALOG } from '../downloads/catalog';
 
-const LABEL: Record<string, string> = { video: 'Videos', music: 'Musik', sfx: 'Soundeffekte', image: 'Bilder', overlay: 'Overlays', voice: 'Voiceover', user: 'Eigene Medien' };
+const LABEL: Record<string, string> = { video: 'Videos', music: 'Musik', sfx: 'Soundeffekte', image: 'Bilder', overlay: 'Overlays', voice: 'Voiceover', user: 'Eigene Medien', transition: 'Übergangs-Masken' };
 
 function Tile({ icon, label, onClick, disabled, testid, primary }: { icon: string; label: string; onClick: () => void; disabled?: boolean; testid?: string; primary?: boolean }) {
   return (
@@ -46,6 +47,7 @@ export default function LibraryManager({ onClose }: { onClose: () => void }) {
 
   const removePack = async (id: string, name: string) => {
     if (!confirm(`„${name}“ mit allen Dateien löschen? Projekte, die diese Medien nutzen, zeigen sie dann nicht mehr.`)) return;
+    if (id === 'gen-looks') { const n = await removeLutPack(id); await db.packs.delete(id); toast(`${n} Looks gelöscht`, 'ok'); return; }
     const coll = db.assets.where('pack').equals(id);
     const total = await coll.count();
     let i = 0;

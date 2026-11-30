@@ -1,3 +1,4 @@
+import LumaPicker from './LumaPicker';
 import { AdjustSection } from './AiSections';
 import { LutSection } from './LutSection';
 import { VolumeKeysSection } from './AudioFxSections';
@@ -82,6 +83,7 @@ export function TransitionSection({ c }: { c: Clip }) {
           </button>
         ))}
       </div>
+      <LumaPicker c={c} />
       {c.transitionIn && <Slider value={c.transitionIn.duration} min={0.2} max={2} step={0.05} onChange={(v, l) => set(c, { transitionIn: { ...c.transitionIn!, duration: v } }, l)} fmt={(v) => 'Dauer ' + v.toFixed(2) + 's'} />}
       {c.transitionIn && (
         <div className="flex flex-wrap gap-1.5 mt-1">

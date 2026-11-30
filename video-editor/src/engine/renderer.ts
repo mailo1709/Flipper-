@@ -156,6 +156,31 @@ export class Renderer {
     }
   }
 
+  /** Masken-Textur für Luma-Übergänge (Einheit 2); ohne Maske → normale Überblendung */
+  private bindLumaMask(tr?: { mask?: string; softness?: number; invert?: boolean }) {
+    const gl = this.gl, T = this.trans;
+    let tex: WebGLTexture | null = null;
+    if (tr?.mask) {
+      const cached = this.imgTex.get(tr.mask);
+      if (cached) tex = cached.tex;
+      else {
+        const img = getImage(tr.mask);
+        if (img) {
+          tex = this.newTex();
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img as any);
+          this.imgTex.set(tr.mask, { tex, w: img.width, h: img.height });
+        }
+      }
+    }
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, tex ?? this.blankTex());
+    gl.uniform1i(T.u.uMask, 2);
+    gl.uniform1f(T.u.uSoft, tr?.softness ?? 0.08);
+    gl.uniform1i(T.u.uInvert, tr?.invert ? 1 : 0);
+    if (tr && !tex) gl.uniform1i(T.u.uType, 0); // Maske noch nicht geladen → kurz Überblendung
+    else if (tr) gl.uniform1i(T.u.uType, 99);
+  }
+
   private lutTex = new Map<string, { tex: WebGLTexture; size: number }>();
   private emptyLutTex: WebGLTexture | null = null;
   private tex3d(size: number, data: Uint8Array): WebGLTexture {
@@ -435,6 +460,8 @@ export class Renderer {
         else if (a.kind === 'video') { const v = getVideo(r.clip); if (v) await seekExact(v, r.srcTime); }
       }),
     );
+    const mask = fr.main?.type === 'luma' ? fr.main.b?.clip.transitionIn?.mask : undefined;
+    if (mask) await imageReady(mask);
     if (refs.some((r) => r.clip.cutout)) await this.prepareMattes(refs);
   }
 
@@ -473,6 +500,7 @@ export class Renderer {
       gl.uniform1i(T.u.uType, TRANSITION_INDEX[fr.main.type as keyof typeof TRANSITION_INDEX] ?? 0);
       gl.uniform1f(T.u.uSeed, 1.234);
       gl.uniform2f(T.u.uRes, this.W, this.H);
+      this.bindLumaMask(fr.main.type === 'luma' ? fr.main.b?.clip.transitionIn : undefined);
       gl.disable(gl.BLEND);
       gl.bindVertexArray(this.vao);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -489,7 +517,7 @@ export class Renderer {
   }
 
   /** Galerie-Vorschau: ein Bild (oder zwei für Übergänge) mit Filter/Effekt/Übergang zeichnen */
-  previewSample(a: TexImageSource & { width: number; height: number }, opts: { filter?: string; lut?: string; effect?: string; fx?: number; time: number; transition?: string; p?: number; b?: TexImageSource & { width: number; height: number } }) {
+  previewSample(a: TexImageSource & { width: number; height: number }, opts: { filter?: string; lut?: string; effect?: string; fx?: number; time: number; transition?: string; mask?: TexImageSource; softness?: number; p?: number; b?: TexImageSource & { width: number; height: number } }) {
     if (this.lost) return;
     const gl = this.gl;
     const up = (src: TexImageSource, key: string) => {
@@ -521,6 +549,11 @@ export class Renderer {
       gl.uniform1i(T.u.uType, TRANSITION_INDEX[opts.transition as keyof typeof TRANSITION_INDEX] ?? 0);
       gl.uniform1f(T.u.uSeed, 1.234);
       gl.uniform2f(T.u.uRes, this.W, this.H);
+      if (opts.transition === 'luma' && opts.mask) {
+        const mt = up(opts.mask, '__sampleMask');
+        gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, mt.tex);
+        gl.uniform1i(T.u.uMask, 2); gl.uniform1f(T.u.uSoft, opts.softness ?? 0.08); gl.uniform1i(T.u.uInvert, 0); gl.uniform1i(T.u.uType, 99);
+      } else { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.blankTex()); gl.uniform1i(T.u.uMask, 2); }
       gl.disable(gl.BLEND);
       gl.bindVertexArray(this.vao);
       gl.drawArrays(gl.TRIANGLES, 0, 6);

@@ -71,8 +71,14 @@ interface DlState {
   log: string[];
   parallel: number;
   quality: 'large' | 'medium';
+  /** Abweichende Zielmengen je Paket (z. B. 50-GB-Plan) */
+  targets: Record<string, number>;
 }
-export const useDownloads = create<DlState>(() => ({ state: 'idle', active: [], log: [], parallel: 3, quality: 'large' }));
+export const useDownloads = create<DlState>(() => ({ state: 'idle', active: [], log: [], parallel: 3, quality: 'large', targets: {} }));
+getSetting<Record<string, number>>('dl.targets', {}).then((t) => useDownloads.setState({ targets: t })).catch(() => {});
+export const targetOf = (p: PackageDef) => useDownloads.getState().targets[p.id] ?? p.target;
+/** Zielmengen setzen (leer = volle Mengen) */
+export async function setTargets(t: Record<string, number>) { useDownloads.setState({ targets: t }); await setSetting('dl.targets', t); }
 const log = (s: string) => useDownloads.setState((st) => ({ log: [`${new Date().toLocaleTimeString('de-DE')} ${s}`, ...st.log].slice(0, 40) }));
 
 let queue: DownloadQueue | null = null;
@@ -213,7 +219,7 @@ export async function startDownloads(pkgIds: string[]) {
   await setSetting('dl.selected', pkgIds);
   await setSetting('dl.running', true);
   log(`▶ Start: ${pkgIds.length} Pakete, ${st.parallel} parallel`);
-  const specs = pkgIds.map((id) => ({ id, target: defOf(id).target }));
+  const specs = pkgIds.map((id) => ({ id, target: targetOf(defOf(id)) }));
   const iv = setInterval(() => setSetting('dl.freesoundUsage', limiters.freesound.usage()), 10000);
   try {
     await queue.start(specs);

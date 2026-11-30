@@ -6,12 +6,14 @@ import App from './App';
 import { initPwa } from './pwa';
 import { requestPersist } from './storage/persist';
 import { loadCustomFonts } from './library/fonts';
-import { loadCustomLuts } from './library/lut';
+import { loadCustomLuts, onLutLoaded } from './library/lut';
+import { notify as notifyMedia } from './engine/media';
 
 initPwa();
 requestPersist();
 loadCustomFonts().catch(() => {});
 loadCustomLuts().catch(() => {});
+onLutLoaded(() => notifyMedia());
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

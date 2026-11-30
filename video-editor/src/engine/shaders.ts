@@ -207,6 +207,9 @@ uniform float uP;
 uniform int uType;
 uniform float uSeed;
 uniform vec2 uRes;
+uniform sampler2D uMask;
+uniform float uSoft;
+uniform bool uInvert;
 
 vec4 A(vec2 p) { return texture(uA, vec2(p.x, 1.0 - p.y)); }
 vec4 B(vec2 p) { return texture(uB, vec2(p.x, 1.0 - p.y)); }
@@ -226,7 +229,16 @@ void main() {
   float soft = 0.015;
   float asp = uRes.x / uRes.y;
   vec4 c;
-  if (uType == 0) { c = mix(A(q), B(q), p); }
+  if (uType == 99) {
+    // Luma-Wipe: quadratische Maske, seitenrichtig „füllend“ eingepasst
+    vec2 mq = 0.5 + (q - 0.5) * vec2(min(1.0, asp), min(1.0, 1.0 / asp));
+    float m = texture(uMask, mq).r;
+    if (uInvert) m = 1.0 - m;
+    float s = max(0.001, uSoft);
+    float t = smoothstep(m - s, m + s, p * (1.0 + 2.0 * s) - s);
+    c = mix(A(q), B(q), t);
+  }
+  else if (uType == 0) { c = mix(A(q), B(q), p); }
   else if (uType == 1) { c = p < 0.5 ? mix(A(q), vec4(0, 0, 0, 1), p * 2.0) : mix(vec4(0, 0, 0, 1), B(q), (p - 0.5) * 2.0); }
   else if (uType == 2) { float f = 1.0 - abs(p - 0.5) * 2.0; c = mix(p < 0.5 ? A(q) : B(q), vec4(1.0), pow(f, 1.5)); }
   else if (uType == 3) { c = mix(A(q), B(q), smoothstep(1.0 - e - soft, 1.0 - e + soft, q.x)); }

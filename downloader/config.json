@@ -19,7 +19,17 @@
       "weltraum":    { "count": 400, "queries": ["space", "galaxy", "stars", "planet", "nebula", "earth from space", "moon", "milky way", "astronaut", "universe"] },
       "horror":      { "count": 450, "queries": ["dark forest", "fog", "abandoned", "creepy", "haunted house", "candle dark", "storm night", "cemetery", "smoke dark", "old corridor"] },
       "hintergrund": { "count": 600, "queries": ["abstract background", "particles", "bokeh", "loop background", "gradient", "light rays", "smoke", "ink", "geometric", "liquid", "glitter", "light leak"] },
-      "greenscreen": { "count": 400, "queries": ["green screen", "greenscreen", "chroma key", "green background", "green screen effect", "green screen animation"] }
+      "greenscreen": { "count": 400, "queries": ["green screen", "greenscreen", "chroma key", "green background", "green screen effect", "green screen animation"] },
+      "cinematic": { "count": 300, "queries": ["cinematic", "film look", "moody", "golden hour", "silhouette", "dramatic sky", "slow motion cinematic"] },
+      "reisen": { "count": 300, "queries": ["travel", "airport", "road trip", "hotel", "tourist", "old town", "market", "train journey"] },
+      "drohne": { "count": 300, "queries": ["drone", "aerial", "aerial view", "bird eye view", "drone coast", "drone city", "flyover"] },
+      "menschen": { "count": 300, "queries": ["people", "friends", "dancing", "crowd", "portrait", "family", "walking", "laughing"] },
+      "fahrzeuge": { "count": 250, "queries": ["car", "driving", "motorcycle", "train", "airplane", "boat", "truck", "highway"] },
+      "technik": { "count": 250, "queries": ["technology", "computer", "smartphone", "data", "circuit", "robot", "code", "server"] },
+      "sport": { "count": 250, "queries": ["sport", "football", "running", "gym", "basketball", "surfing", "skateboard", "cycling"] },
+      "zeitlupe": { "count": 200, "queries": ["slow motion", "slowmotion", "splash slow motion", "slow motion water", "slow motion hair"] },
+      "zeitraffer": { "count": 200, "queries": ["timelapse", "time lapse", "hyperlapse", "clouds timelapse", "night timelapse", "stars timelapse"] },
+      "gaming": { "count": 200, "queries": ["neon", "retro arcade", "cyberpunk", "futuristic", "glitch", "synthwave", "hud"] }
     }
   },
 
@@ -33,7 +43,8 @@
       "episch":   { "count": 250, "queries": ["epic orchestral", "cinematic", "trailer", "heroic", "epic drums", "battle"] },
       "chill":    { "count": 250, "queries": ["lofi", "chill", "ambient music", "relaxing", "chillhop", "jazz loop"] },
       "horror":   { "count": 250, "queries": ["horror music", "creepy music", "dark ambient", "scary", "drone dark", "halloween"] },
-      "lustig":   { "count": 250, "queries": ["funny music", "comedy", "ukulele", "quirky", "cartoon", "happy"] }
+      "lustig":   { "count": 250, "queries": ["funny music", "comedy", "ukulele", "quirky", "cartoon", "happy"] },
+      "elektronisch": { "count": 250, "queries": ["electronic", "edm", "synthwave", "techno", "house music", "future bass"] }
     }
   },
 
@@ -49,7 +60,11 @@
       "horror":   { "count": 1200, "queries": ["scream", "creepy", "ghost", "horror", "heartbeat", "door creak", "whisper", "monster"] },
       "comedy":   { "count": 1000, "queries": ["cartoon", "boing", "funny", "fail", "laugh", "squeak", "slide whistle", "pop"] },
       "ui":       { "count": 1100, "queries": ["click", "notification", "pop", "button", "ding", "typing", "beep", "swipe"] },
-      "natur":    { "count": 1100, "queries": ["birds", "water stream", "thunder", "fire crackling", "insects", "waves", "leaves", "rain drops"] }
+      "natur":    { "count": 1100, "queries": ["birds", "water stream", "thunder", "fire crackling", "insects", "waves", "leaves", "rain drops"] },
+      "drop": { "count": 800, "queries": ["bass drop", "drop", "sub drop", "downlifter", "boom drop"] },
+      "explosion": { "count": 800, "queries": ["explosion", "blast", "detonation", "firework", "debris"] },
+      "film": { "count": 1000, "queries": ["cinematic", "trailer", "suspense hit", "tension", "stinger", "drone sound"] },
+      "gaming": { "count": 1000, "queries": ["game", "8 bit", "arcade", "power up", "coin", "level up", "retro game"] }
     }
   },
 
@@ -60,7 +75,14 @@
       "hintergrund": { "count": 7000, "queries": ["background", "wallpaper", "sky", "sunset", "night sky", "ocean", "city night", "fog", "mountains", "space", "abstract", "gradient", "beach", "forest", "storm", "desert", "texture paper", "dark background"] },
       "natur":       { "count": 5000, "queries": ["nature", "travel", "cruise ship", "island", "harbor", "lighthouse", "waterfall", "animals", "flowers", "landscape", "tropical", "snow"] },
       "textur":      { "count": 3000, "queries": ["texture", "grunge", "paper", "wood", "concrete", "metal", "fabric", "marble", "rust"] },
-      "sticker":     { "count": 3000, "sources": ["pixabay"], "imageType": "vector", "queries": ["emoji", "arrow", "icon", "star", "heart", "speech bubble", "badge", "frame", "sticker", "cartoon"] }
+      "sticker":     { "count": 3000, "sources": ["pixabay"], "imageType": "vector", "queries": ["emoji", "arrow", "icon", "star", "heart", "speech bubble", "badge", "frame", "sticker", "cartoon"] },
+      "menschen": { "count": 3000, "queries": ["people", "portrait", "friends", "family", "woman", "man", "children", "crowd"] },
+      "fahrzeuge": { "count": 2000, "queries": ["car", "motorcycle", "train", "airplane", "ship", "bicycle", "vintage car"] },
+      "architektur": { "count": 2500, "queries": ["architecture", "building", "bridge", "church", "interior", "skyscraper", "castle"] },
+      "stadt": { "count": 2500, "queries": ["city", "street", "skyline", "night city", "alley", "downtown", "rooftop"] },
+      "technik": { "count": 2000, "queries": ["technology", "computer", "smartphone", "circuit", "robot", "laptop", "gadget"] },
+      "gaming": { "count": 2000, "queries": ["neon", "cyberpunk", "retro", "arcade", "futuristic", "synthwave"] },
+      "abstrakt": { "count": 2500, "queries": ["abstract", "fractal", "geometric", "liquid", "smoke", "colorful", "pattern"] }
     }
   },
 

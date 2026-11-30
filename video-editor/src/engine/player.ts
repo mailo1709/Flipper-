@@ -42,7 +42,7 @@ onMediaReady(() => requestStill());
 useProject.subscribe((s, prev) => {
   if (!s.project) return;
   if (s.project.data !== prev.project?.data) {
-    loadAssets(s.project.data.clips.map((c) => c.assetId)).then(() => requestStill());
+    loadAssets(s.project.data.clips.flatMap((c) => [c.assetId, c.transitionIn?.mask])).then(() => requestStill());
     gcVideos(new Set(s.project.data.clips.map((c) => c.id)));
     renderer?.gc(s.project.data);
     if (s.playing && lastData !== s.project.data) restartAudio();
@@ -80,7 +80,7 @@ export async function play(opts: { skipTrack?: Clip['track']; from?: number } = 
   const dur = projectDuration(st.project.data);
   let from = opts.from ?? st.time;
   if (from >= dur - 0.05 && !opts.skipTrack) from = 0; // bei Aufnahme auch am Ende weiter
-  await loadAssets(st.project.data.clips.map((c) => c.assetId));
+  await loadAssets(st.project.data.clips.flatMap((c) => [c.assetId, c.transitionIn?.mask]));
   const buffers = await loadBuffers(st.project.data);
   lastData = st.project.data;
   t0 = from;

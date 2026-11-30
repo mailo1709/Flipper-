@@ -1,7 +1,8 @@
+import GeneratorSection from './GeneratorSection';
 import { useEffect, useState } from 'react';
 import Modal from './Modal';
-import { CATALOG, GROUPS, estimateBytes } from '../downloads/catalog';
-import { useDownloads, startDownloads, pauseDownloads, setParallel, loadKeys, saveKeys, pkgCounts, resetFailed } from '../downloads/center';
+import { CATALOG, GROUPS, estimateBytes, PLAN_50 } from '../downloads/catalog';
+import { useDownloads, startDownloads, pauseDownloads, setParallel, loadKeys, saveKeys, pkgCounts, resetFailed, setTargets } from '../downloads/center';
 import { getSetting } from '../db/db';
 import { useLive } from '../hooks/useLive';
 import { db } from '../db/db';
@@ -54,8 +55,9 @@ export default function DownloadCenter({ onClose, autoResume }: { onClose: () =>
   const selected = CATALOG.filter((p) => sel.has(p.id));
   const remaining = selected.reduce((n, p) => {
     const c = counts[p.id];
-    const left = Math.max(0, p.target - (c?.done ?? 0));
-    return n + (left / p.target) * estimateBytes(p);
+    const t = st.targets[p.id] ?? p.target;
+    const left = Math.max(0, t - (c?.done ?? 0));
+    return n + (left / t) * estimateBytes(p, t);
   }, 0);
   const loadedBytes = Object.values(counts).reduce((n, c) => n + c.bytes, 0);
   const free = info ? Math.max(0, info.quota - info.usage) : 0;
@@ -96,6 +98,8 @@ export default function DownloadCenter({ onClose, autoResume }: { onClose: () =>
           )}
         </div>
 
+        <GeneratorSection />
+
         <ModelSection />
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
@@ -105,6 +109,12 @@ export default function DownloadCenter({ onClose, autoResume }: { onClose: () =>
           <div className="panel p-2"><div className="label">Speicher</div>
             <button className="text-xs underline" onClick={async () => { await requestPersist(); setInfo(await storageInfo()); }}>{info?.persisted ? '🔒 dauerhaft' : '⚠️ nicht dauerhaft – antippen'}</button>
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2" data-testid="dl-presets">
+          <span className="text-xs text-slate-400">Schnellwahl:</span>
+          <button className={Object.keys(st.targets).length ? 'opt-on' : 'opt'} disabled={running} data-testid="preset-50" onClick={async () => { await setTargets(PLAN_50); setSel(new Set(Object.keys(PLAN_50))); }}>50-GB-Plan (≈ 48 GB + Selbst erzeugen)</button>
+          <button className={!Object.keys(st.targets).length && sel.size === CATALOG.length ? 'opt-on' : 'opt'} disabled={running} data-testid="preset-full" onClick={async () => { await setTargets({}); setSel(new Set(CATALOG.map((p) => p.id))); }}>Alles in voller Menge (≈ {fmtBytes(CATALOG.reduce((n, p) => n + estimateBytes(p), 0))})</button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -141,7 +151,8 @@ export default function DownloadCenter({ onClose, autoResume }: { onClose: () =>
               </button>
               {pk.map((p) => {
                 const c = counts[p.id];
-                const pct = c ? Math.min(100, (c.done / p.target) * 100) : 0;
+                const tg = st.targets[p.id] ?? p.target;
+                const pct = c ? Math.min(100, (c.done / tg) * 100) : 0;
                 return (
                   <label key={p.id} className={`panel px-3 py-2 flex items-center gap-3 min-h-[56px] ${sel.has(p.id) ? '!border-accent' : ''}`} data-testid={`pkg-${p.id}`}>
                     <input type="checkbox" className="w-5 h-5 accent-cyan-400" checked={sel.has(p.id)} onChange={() => toggle(p.id)} disabled={running} />
@@ -149,7 +160,7 @@ export default function DownloadCenter({ onClose, autoResume }: { onClose: () =>
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-medium flex justify-between gap-2">
                         <span className="truncate">{p.label}</span>
-                        <span className="text-xs text-slate-400 shrink-0">{(c?.done ?? 0).toLocaleString('de-DE')} / {p.target.toLocaleString('de-DE')} · {fmtBytes(c?.bytes ?? 0)} / ~{fmtBytes(estimateBytes(p))}</span>
+                        <span className="text-xs text-slate-400 shrink-0">{(c?.done ?? 0).toLocaleString('de-DE')} / {tg.toLocaleString('de-DE')} · {fmtBytes(c?.bytes ?? 0)} / ~{fmtBytes(estimateBytes(p, tg))}</span>
                       </div>
                       <div className="h-1.5 bg-ink-600 rounded mt-1 overflow-hidden"><div className="h-full bg-accent" style={{ width: pct + '%' }} /></div>
                       {!!c?.failed && <button className="text-[11px] text-amber-300 underline" onClick={(e) => { e.preventDefault(); resetFailed(p.id); }}>{c.failed} fehlgeschlagen – erneut versuchen</button>}
