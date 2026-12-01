@@ -2,10 +2,14 @@ import { useProject, saveNow } from '../../store/projectStore';
 import { useUI } from '../../store/uiStore';
 import { pause } from '../../engine/player';
 import { stopPreview } from '../LibraryPanel';
+import { usePro } from '../../ui/proStore';
+import { useLayout } from '../../ui/useLayout';
 
 export default function TopBar() {
   const name = useProject((s) => s.project?.name ?? '');
   const dirty = useProject((s) => s.dirty);
+  const pro = usePro((s) => s.pro);
+  const wide = useLayout() === 'tablet';
   const back = async () => {
     pause();
     stopPreview();
@@ -19,6 +23,12 @@ export default function TopBar() {
       <input className="bg-transparent font-semibold text-sm px-2 h-11 rounded-lg focus:bg-ink-800 outline-none min-w-0 flex-1" value={name}
         onChange={(e) => useProject.getState().rename(e.target.value)} aria-label="Projektname" />
       <span className="text-[10px] text-slate-500 whitespace-nowrap">{dirty ? '…' : '✓'}</span>
+      {wide && (
+        <div className="flex rounded-lg bg-ink-800 p-0.5 text-xs mr-1" data-testid="mode-toggle">
+          <button className={`h-8 px-3 rounded-md ${!pro ? 'bg-ink-600 font-semibold' : 'text-slate-400'}`} onClick={() => usePro.getState().setPro(false)} data-testid="mode-simple">Einfach</button>
+          <button className={`h-8 px-3 rounded-md ${pro ? 'bg-accent text-ink-950 font-semibold' : 'text-slate-400'}`} onClick={() => usePro.getState().setPro(true)} data-testid="mode-pro">Profi</button>
+        </div>
+      )}
       <button className="btn-primary !rounded-full !px-4 h-9 mx-1" onClick={() => useUI.getState().setModal('export')} data-testid="export">Export</button>
     </header>
   );

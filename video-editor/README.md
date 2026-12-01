@@ -66,6 +66,8 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 
 **Aufbau (Hochformat):** oben die **Vorschau** (antippen = Play/Pause), darunter die **Timeline**, ganz unten die **Werkzeugleiste**.
 
+**Profi-Modus (iPad quer):** oben rechts **Einfach | Profi** umschalten (oder ⌥P). Dann liegen **Medien links**, die **Vorschau in der Mitte**, der **Inspektor rechts** (Werkzeuge des ausgewählten Clips) und die **Timeline unten**. Die Trennlinien lassen sich mit Finger, Pencil oder Trackpad verschieben (Doppelklick = Standard). **Arbeitsbereiche** Schnitt, Audio, Effekte, Text (⌥1–⌥4) stellen Medien und Größen passend ein. Rechtsklick auf einen Clip öffnet sein Menü.
+
 - **Unten ohne Auswahl:** Reiter *Bearbeiten · Audio · Text · Effekte · Übergänge · Mediathek*. Ein Reiter öffnet ein Fenster von unten (nach unten wischen oder ✓ schließt es).
 - **Clip angetippt:** Die Leiste zeigt Werkzeuge für genau diesen Clip (Teilen, Länge, Lautstärke, Tempo, Filter, Effekte, Keyframes, Maske, Übergang, Audio, Stimme, Löschen …). **‹ Zurück** hebt die Auswahl auf.
 - **Lange drücken auf einen Clip:** Ziehen verschiebt ihn. Loslassen ohne zu ziehen öffnet ein Menü.
@@ -84,7 +86,7 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 - **KI-Werkzeuge:** Clip → **✨ KI**. Je nach Clip: Person freistellen, Stille entfernen, Szenen teilen, Auto-Farbe, Bewegung verfolgen (Sticker/Text erst auf das Objekt legen), bei Musik: *Im Takt schneiden*.
 - **Bild speichern:** *Bearbeiten* → *Bild speichern* (aktuelles Bild als PNG in voller Größe).
 
-**Tastatur (iPad/Magic Keyboard):**
+**Tastatur (iPad/Magic Keyboard)** – alle Kürzel sind **frei belegbar** (*Bearbeiten → Tastenkürzel*, *Einstellungen → Tastatur* oder **?**):
 
 | Taste | Aktion |
 | --- | --- |
@@ -100,6 +102,7 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 | V / N / Y / U | Werkzeug Auswahl / Roll / Slip / Slide |
 | ⌘Z / ⇧⌘Z · ⌘S · ⌘E | rückgängig / wiederholen · speichern · Export |
 | + / − · R | Zoom · Voiceover aufnehmen |
+| ⌥P · ⌥1–⌥4 · ? | Einfach/Profi · Arbeitsbereiche · Kürzel-Übersicht |
 
 **Profi-Werkzeuge** (Leiste über der Timeline): ↖ Auswahl · ⇹ **Roll** (Griff am Schnitt ziehen: ein Clip wird länger, der Nachbar kürzer) · ⇆ **Slip** (Clip ziehen: anderer Ausschnitt, gleiche Position) · ⇄ **Slide** (Clip zwischen seinen Nachbarn verschieben) · ☑ Mehrfachauswahl · ◆ Marker · I / O.
 

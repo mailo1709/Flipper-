@@ -6,11 +6,13 @@ import { APP_VERSION, BUILD_DATE } from '../../pwa';
 import { db } from '../../db/db';
 import { toast } from '../../store/uiStore';
 import StorageOverview from './StorageOverview';
+import KeyboardModal from '../KeyboardModal';
 
 export default function SettingsModal({ onClose, onLibrary }: { onClose: () => void; onLibrary: () => void }) {
   const [info, setInfo] = useState<StorageInfo | null>(null);
   const [hap, setHap] = useState(hapticsEnabled());
   const [overview, setOverview] = useState(false);
+  const [keys, setKeys] = useState(false);
   useEffect(() => { storageInfo().then(setInfo); }, []);
   return (
     <Modal title="⚙️ Einstellungen" onClose={onClose}>
@@ -24,6 +26,10 @@ export default function SettingsModal({ onClose, onLibrary }: { onClose: () => v
         <section className="flex items-center justify-between">
           <div><div className="text-sm font-semibold">Vibration (Haptik)</div><div className="text-[11px] text-slate-400">Kurzes Ruckeln beim Schneiden und Einrasten</div></div>
           <button className={hap ? 'opt-on' : 'opt'} data-testid="haptics-toggle" onClick={() => { const n = !hap; localStorage.setItem('seacut.haptics', n ? 'on' : 'off'); setHap(n); }}>{hap ? 'An' : 'Aus'}</button>
+        </section>
+        <section className="flex items-center justify-between">
+          <div><div className="text-sm font-semibold">Tastenkürzel (Magic Keyboard)</div><div className="text-[11px] text-slate-400">Alle Kürzel ansehen und frei belegen</div></div>
+          <button className="opt" onClick={() => setKeys(true)} data-testid="open-keys">⌨️ Tastatur</button>
         </section>
         <section className="flex flex-col gap-1.5">
           <div className="label">Sicherung</div>
@@ -43,6 +49,7 @@ export default function SettingsModal({ onClose, onLibrary }: { onClose: () => v
         <div className="text-[11px] text-slate-500">SeaCut v{APP_VERSION} · {BUILD_DATE} · offline, ohne Konto, ohne Werbung, ohne Tracking</div>
       </div>
       {overview && <StorageOverview onClose={() => setOverview(false)} />}
+      {keys && <KeyboardModal onClose={() => setKeys(false)} />}
     </Modal>
   );
 }

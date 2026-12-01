@@ -656,6 +656,55 @@ try {
   rangeBox === 1 ? ok('Export bietet „Nur den Bereich In–Out“') : fail('Export-Bereich fehlt');
   await page.keyboard.press('Alt+x');
 
+  step('Tastenkürzel frei belegen + Rechtsklick-Menü');
+  await openPanel('edit'); await page.click('[data-testid=tile-keys]');
+  await page.click('[data-testid=key-add-marker]');
+  await page.waitForSelector('[data-testid=keys-recording]');
+  await page.keyboard.press('q');
+  const qBound = (await page.locator('[data-testid=key-marker]').innerText()).includes('Q');
+  await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click();
+  await closePanel();
+  pd = await saved();
+  const mBefore = pd.markers?.length ?? 0;
+  await page.keyboard.press('Home'); for (let i = 0; i < 45; i++) await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('q');
+  pd = await saved();
+  qBound && (pd.markers?.length ?? 0) === mBefore + 1 ? ok('Marker auf Taste Q gelegt und benutzt') : fail(`Tastenbelegung: Q ${qBound}, Marker ${mBefore} → ${pd.markers?.length}`);
+  await openPanel('edit'); await page.click('[data-testid=tile-keys]'); await page.click('[data-testid=keys-reset]');
+  await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click(); await closePanel();
+  const rc = page.locator('[data-testid=clip-video]').first();
+  const rcp = await center(rc);
+  await page.mouse.click(rcp.x, rcp.y, { button: 'right' });
+  await page.waitForSelector('[data-testid=clip-menu]', { timeout: 3000 }).then(() => ok('Rechtsklick öffnet das Clip-Menü')).catch(() => fail('Kein Rechtsklick-Menü'));
+  await page.mouse.click(5, 5);
+  await page.locator('[data-testid=tool-back]').isVisible().then((v) => v && page.locator('[data-testid=tool-back]').click());
+
+  if (DEVICE === 'tablet') {
+    step('Profi-Modus (Desktop-Layout)');
+    await page.click('[data-testid=mode-pro]');
+    await page.waitForSelector('[data-layout=pro]');
+    await page.click('[data-testid=left-audio]');
+    await page.waitForSelector('[data-testid=pro-left] [data-testid=record]');
+    await tapClip(page.locator('[data-testid=clip-video]').nth(1));
+    if (!(await page.locator('[data-testid=pro-inspector]').isVisible())) await tapClip(page.locator('[data-testid=clip-video]').nth(1));
+    await page.waitForSelector('[data-testid=pro-inspector] [data-testid=insp-clip-filter]');
+    await page.click('[data-testid=insp-clip-filter]');
+    await page.waitForSelector('[data-testid=pro-right] [data-testid=luts]');
+    const w0 = (await page.locator('[data-testid=pro-left]').boundingBox()).width;
+    const sb = await page.locator('[data-testid=split-left]').boundingBox();
+    await page.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2); await page.mouse.down(); await page.mouse.move(sb.x + 80, sb.y + sb.height / 2, { steps: 6 }); await page.mouse.up();
+    const w1 = (await page.locator('[data-testid=pro-left]').boundingBox()).width;
+    await page.click('[data-testid=ws-audio]');
+    const wsAudio = await page.locator('[data-testid=left-audio]').getAttribute('class');
+    await page.screenshot({ path: out + 'tablet-pro.png' });
+    w1 > w0 + 60 && /bg-accent/.test(wsAudio || '') ? ok(`Profi-Layout: Medien links, Inspektor rechts, Trennlinie verschiebbar (${Math.round(w0)} → ${Math.round(w1)} px), Arbeitsbereich Audio`) : fail(`Profi-Layout ${w0}→${w1} ${wsAudio}`);
+    await page.keyboard.press('Escape');
+    await page.click('[data-testid=ws-schnitt]');
+    await page.click('[data-testid=mode-simple]');
+    await page.waitForSelector('[data-layout=tablet]');
+    ok('Zurück zum Einfach-Modus');
+  }
+
   for (const t of [0.5, 2.0, 4.6, 7.5]) {
     await page.evaluate(() => 0);
     await page.keyboard.press('Home');
