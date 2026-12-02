@@ -14,12 +14,13 @@ import { getAsset } from '../../engine/assets';
 import { splitAtPlayhead } from '../../store/actions';
 import { extraPanel, extraPanelTitle } from './registry';
 import TemplatePicker from '../TemplatePicker';
+import { ScopesPanel } from '../color/ColorPanel';
 
 export const PANEL_TITLES: Partial<Record<PanelId, string>> = {
   edit: 'Bearbeiten', audio: 'Audio', text: 'Text', effects: 'Effekte', transitions: 'Übergänge', library: 'Mediathek',
   'clip-basic': 'Länge', 'clip-speed': 'Tempo', 'clip-volume': 'Lautstärke', 'clip-filter': 'Filter', 'clip-motion': 'Bewegung',
   'clip-transition': 'Übergang', 'clip-text': 'Text', 'clip-textstyle': 'Stil', 'clip-anim': 'Animation', 'clip-overlay': 'Mischen',
-  project: 'Projekt', templates: 'Vorlagen',
+  project: 'Projekt', templates: 'Vorlagen', scopes: 'Messung',
 };
 export const panelTitle = (p: PanelId) => PANEL_TITLES[p] ?? extraPanelTitle(p) ?? '';
 
@@ -106,6 +107,7 @@ export default function PanelContent({ panel }: { panel: PanelId }) {
     case 'transitions': return <TransitionsTab />;
     case 'library': return <LibraryPanel tabs={['user', 'video', 'image', 'overlay']} />;
     case 'project': return <ProjectSettings />;
+    case 'scopes': return <ScopesPanel />;
     case 'templates': return <div className="p-2 overflow-y-auto h-full"><TemplatePicker mode="insert" onDone={() => useUI.getState().setPanel(null)} /></div>;
     default: return <ClipPanel panel={panel} />;
   }

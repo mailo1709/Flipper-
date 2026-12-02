@@ -5,6 +5,7 @@ import { useProject } from '../store/projectStore';
 import { useUI } from '../store/uiStore';
 import { updateText } from '../store/actions';
 import { previewDragHandler } from './previewDrag';
+import { useColor, scopeTap } from '../color/colorStore';
 
 /** Vorschau-Auflösung: kurze Seite 720 px, lange Seite passend zum Projektformat */
 export function previewDims(w: number, h: number) {
@@ -30,6 +31,8 @@ export default function Preview() {
     try {
       const { W, H } = previewDims(pw, ph);
       r = new Renderer(canvasRef.current, W, H);
+      r.tap = scopeTap;
+      r.split = useColor.getState().compare ? useColor.getState().split : -1;
       rendRef.current = r;
       attachRenderer(r);
     } catch (e: any) {
@@ -38,6 +41,21 @@ export default function Preview() {
     return () => { attachRenderer(null); r?.destroy(); rendRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Vorher/Nachher-Trennlinie an den Renderer geben
+  const compare = useColor((s) => s.compare);
+  const split = useColor((s) => s.split);
+  const picking = useColor((s) => s.picking);
+  useEffect(() => {
+    if (rendRef.current) rendRef.current.split = compare ? split : -1;
+    requestStill();
+  }, [compare, split]);
+  const splitDrag = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    const box = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
+    if (e.type === 'pointerdown') (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    useColor.getState().set({ split: Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)) });
+  };
 
   // Format geändert → Renderer-Größe anpassen
   useEffect(() => {
@@ -63,6 +81,14 @@ export default function Preview() {
   // Ziehen: Text-Position bzw. (ab Etappe 4) Clip-Transformation
   const drag = useRef<{ x: number; y: number; moved: boolean; apply?: (dx: number, dy: number) => void } | null>(null);
   const onDown = (e: React.PointerEvent) => {
+    // Pipette der Farbseite: Farbe an dieser Stelle messen
+    const pk = useColor.getState().picking;
+    if (pk) {
+      const r = rendRef.current, st = useProject.getState(), box = (e.target as HTMLElement).getBoundingClientRect();
+      if (r && st.project) pk(r.pick(st.project.data, st.time, (e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height));
+      drag.current = null;
+      return;
+    }
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     let apply: ((dx: number, dy: number) => void) | undefined;
     if (sel?.text) {
@@ -91,8 +117,18 @@ export default function Preview() {
     <div className={fullscreen ? 'fixed inset-0 z-[60] bg-black flex flex-col' : 'flex-1 min-h-0 flex flex-col'}>
       <div ref={wrapRef} className="flex-1 min-h-0 w-full grid place-items-center">
         <div className="relative rounded-md overflow-hidden bg-black ring-1 ring-ink-700" style={{ width: size.w, height: size.h }}>
-          <canvas ref={canvasRef} className="w-full h-full block touch-none" data-testid="preview-canvas"
+          <canvas ref={canvasRef} className={`w-full h-full block touch-none ${picking ? 'cursor-crosshair' : ''}`} data-testid="preview-canvas"
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => (drag.current = null)} />
+          {compare && (
+            <>
+              <div className="absolute top-0 bottom-0 w-0.5 bg-white/80 pointer-events-none" style={{ left: `${split * 100}%` }} />
+              <div className="absolute top-1/2 -mt-5 -ml-5 w-10 h-10 rounded-full bg-white/90 text-ink-950 grid place-items-center text-sm font-bold touch-none cursor-ew-resize shadow" style={{ left: `${split * 100}%` }}
+                onPointerDown={splitDrag} onPointerMove={(e) => { if ((e.target as HTMLElement).hasPointerCapture?.(e.pointerId)) splitDrag(e); }} data-testid="compare-handle">⇔</div>
+              <span className="absolute top-2 left-2 text-[10px] px-1.5 py-0.5 rounded bg-black/60 pointer-events-none">Vorher</span>
+              <span className="absolute top-2 right-2 text-[10px] px-1.5 py-0.5 rounded bg-black/60 pointer-events-none">Nachher</span>
+            </>
+          )}
+          {picking && <div className="absolute bottom-2 inset-x-2 text-center text-xs py-1 rounded bg-black/70 pointer-events-none" data-testid="pick-hint">💧 Tippe auf die Farbe, die du ändern willst</div>}
           {err && <div className="absolute inset-0 grid place-items-center p-4 text-center text-sm text-hot">{err}</div>}
         </div>
       </div>

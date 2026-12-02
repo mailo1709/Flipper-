@@ -47,6 +47,20 @@ uniform int uMask;
 uniform vec4 uMaskRect;
 uniform float uMaskFeather;
 uniform bool uMaskInvert;
+// Farbseite (Profi-Farbkorrektur)
+uniform bool uGrade;
+uniform vec3 uLift, uGamma, uGain, uOffs;
+uniform float uTintG, uVib, uShad, uHigh;
+uniform sampler2D uCurve;
+uniform bool uCurves;
+uniform bool uHslOn;
+uniform vec3 uHsl[8];
+uniform bool uQual, uQShow, uQInvert;
+uniform vec3 uQHue;   // Farbton-Mitte, Breite (Grad), Weichheit
+uniform vec4 uQRange; // Sättigung von/bis, Helligkeit von/bis
+uniform vec3 uQCorr;  // Farbton, Sättigung, Helligkeit in der Auswahl
+// Vorher/Nachher: links von uSplit (0..1) ohne Farbkorrektur; < 0 = aus
+uniform float uSplit;
 // Effekt
 uniform int uEffect;
 uniform float uFx;
@@ -131,6 +145,74 @@ vec3 fxColor(vec3 col, vec2 b) {
   return col;
 }
 
+// ── Farbseite ──
+vec3 rgb2hsl(vec3 c) {
+  float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+  float l = (mx + mn) * 0.5, d = mx - mn;
+  if (d < 1e-5) return vec3(0.0, 0.0, l);
+  float s = d / (1.0 - abs(2.0 * l - 1.0) + 1e-5);
+  float h;
+  if (mx == c.r) h = mod((c.g - c.b) / d, 6.0); else if (mx == c.g) h = (c.b - c.r) / d + 2.0; else h = (c.r - c.g) / d + 4.0;
+  return vec3(mod(h * 60.0 + 360.0, 360.0), min(s, 1.0), l);
+}
+vec3 hsl2rgb(vec3 h) {
+  vec3 k = mod(vec3(0.0, 8.0, 4.0) + h.x / 30.0, 12.0);
+  float a = h.y * min(h.z, 1.0 - h.z);
+  return h.z - a * clamp(min(k - 3.0, 9.0 - k), -1.0, 1.0);
+}
+const float HC[8] = float[8](0.0, 30.0, 60.0, 120.0, 180.0, 225.0, 270.0, 315.0);
+float bandW(float h, int i) {
+  float c = HC[i], pv = HC[(i + 7) % 8], nx = HC[(i + 1) % 8];
+  float d = mod(h - c + 540.0, 360.0) - 180.0;
+  float span = d >= 0.0 ? mod(nx - c + 360.0, 360.0) : mod(c - pv + 360.0, 360.0);
+  return max(0.0, 1.0 - abs(d) / span);
+}
+float sm(float a, float b, float x) { return a == b ? step(a, x) : smoothstep(a, b, x); }
+float qualMatte(vec3 h) {
+  float soft = max(0.001, uQHue.z);
+  float dh = abs(mod(h.x - uQHue.x + 540.0, 360.0) - 180.0);
+  float hw = uQHue.y * 0.5;
+  float kh = 1.0 - sm(hw, hw + soft * 60.0 + 0.001, dh);
+  float ks = sm(uQRange.x - soft * 0.2, uQRange.x, h.y) * (1.0 - sm(uQRange.y, uQRange.y + soft * 0.2 + 0.001, h.y));
+  float kl = sm(uQRange.z - soft * 0.2, uQRange.z, h.z) * (1.0 - sm(uQRange.w, uQRange.w + soft * 0.2 + 0.001, h.z));
+  float k = kh * ks * kl;
+  return uQInvert ? 1.0 - k : k;
+}
+vec3 gradeCol(vec3 col, out float k) {
+  k = 0.0;
+  if (uQual) k = qualMatte(rgb2hsl(clamp(col, 0.0, 1.0)));
+  col += uOffs;
+  col = col * (1.0 + uGain) + uLift * (1.0 - col);
+  col = pow(max(col, 0.0), 1.0 / max(vec3(0.1), 1.0 + uGamma));
+  float l = luma(col);
+  col += uShad * 0.25 * (1.0 - smoothstep(0.0, 0.55, l)) + uHigh * 0.25 * smoothstep(0.45, 1.0, l);
+  col *= vec3(1.0 + uTintG * 0.06, 1.0 - uTintG * 0.08, 1.0 + uTintG * 0.06);
+  if (uVib != 0.0) {
+    float s = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
+    col = mix(vec3(luma(col)), col, 1.0 + uVib * (1.0 - clamp(s, 0.0, 1.0)));
+  }
+  if (uCurves) {
+    vec3 cc = clamp(col, 0.0, 1.0) * (255.0 / 256.0) + 0.5 / 256.0;
+    col = vec3(texture(uCurve, vec2(cc.r, 0.5)).r, texture(uCurve, vec2(cc.g, 0.5)).g, texture(uCurve, vec2(cc.b, 0.5)).b);
+  }
+  if (uHslOn) {
+    vec3 h = rgb2hsl(clamp(col, 0.0, 1.0));
+    float dh = 0.0, ds = 0.0, dl = 0.0;
+    for (int i = 0; i < 8; i++) { float w = bandW(h.x, i); dh += w * uHsl[i].x; ds += w * uHsl[i].y; dl += w * uHsl[i].z; }
+    float sw = smoothstep(0.02, 0.2, h.y);
+    h.x = mod(h.x + dh * sw + 360.0, 360.0);
+    h.y = clamp(h.y * (1.0 + ds * sw), 0.0, 1.0);
+    h.z = clamp(h.z + dl * 0.35 * sw * (1.0 - abs(2.0 * h.z - 1.0)), 0.0, 1.0);
+    col = hsl2rgb(h);
+  }
+  if (uQual && !uQShow) {
+    vec3 h = rgb2hsl(clamp(col, 0.0, 1.0));
+    vec3 h2 = vec3(mod(h.x + uQCorr.x * 60.0 + 360.0, 360.0), clamp(h.y * (1.0 + uQCorr.y), 0.0, 1.0), clamp(h.z + uQCorr.z * 0.35, 0.0, 1.0));
+    col = mix(col, hsl2rgb(h2), k);
+  }
+  return col;
+}
+
 float sdHeart(vec2 p) { p.x = abs(p.x); p.y = -p.y + 0.35; if (p.y + p.x > 1.0) return sqrt(dot(p - vec2(0.25, 0.75), p - vec2(0.25, 0.75))) - sqrt(2.0) / 4.0; return sqrt(min(dot(p - vec2(0.0, 1.0), p - vec2(0.0, 1.0)), dot(p - 0.5 * max(p.x + p.y, 0.0), p - 0.5 * max(p.x + p.y, 0.0)))) * sign(p.x - p.y); }
 float sdStar(vec2 p, float r, float rf) { vec2 k1 = vec2(0.809016994375, -0.587785252292); vec2 k2 = vec2(-k1.x, k1.y); p.x = abs(p.x); p -= 2.0 * max(dot(k1, p), 0.0) * k1; p -= 2.0 * max(dot(k2, p), 0.0) * k2; p.x = abs(p.x); p.y -= r; vec2 ba = rf * vec2(-k1.y, k1.x) - vec2(0.0, 1.0); float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r); return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y); }
 
@@ -174,7 +256,8 @@ void main() {
     float spill = clamp(1.0 - k, 0.0, 1.0);
     col = mix(col, vec3(luma(col)), spill * 0.6);
   }
-  if (uFilter) {
+  bool graded = q.x >= uSplit;
+  if (uFilter && graded) {
     col *= pow(2.0, uExposure);
     col += vec3(uTemperature, uTemperature * 0.2, -uTemperature) * 0.5;
     col *= uTint;
@@ -187,10 +270,13 @@ void main() {
     col *= 1.0 - uVignette * smoothstep(0.3, 0.85, distance(q, vec2(0.5)));
     col += (hash(q * 1000.0) - 0.5) * uGrain;
   }
-  if (uLutMix > 0.0) {
+  float qk = 0.0;
+  if (uGrade && graded) col = gradeCol(col, qk);
+  if (uLutMix > 0.0 && graded) {
     vec3 lc = clamp(col, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize;
     col = mix(col, texture(uLut, lc).rgb, uLutMix);
   }
+  if (uGrade && graded && uQual && uQShow) col = vec3(qk);
   if (uEffect > 0) col = fxColor(col, b);
   a *= ma * uOpacity;
   outColor = vec4(clamp(col, 0.0, 1.0) * a, a);

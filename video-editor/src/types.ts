@@ -112,6 +112,25 @@ export interface TextStyle {
 /** Transformation eines visuellen Clips (Mitte x/y normiert, Größe 1 = bildfüllend) */
 export interface Transform { x: number; y: number; scale: number; rotation: number; opacity: number }
 export interface Keyframe extends Transform { t: number /* Sekunden ab Clip-Start */; ease?: 'linear' | 'ease' }
+/** Farbrad: Punkt im Kreis (x/y −1..1, Rot rechts) + Helligkeit (−1..1) */
+export interface Wheel { x: number; y: number; l: number }
+/** Kurvenpunkt [Eingang, Ausgang] 0..1 */
+export type CurvePt = [number, number];
+export interface ColorGrade {
+  lift?: Wheel; gamma?: Wheel; gain?: Wheel; offset?: Wheel;
+  curves?: { m?: CurvePt[]; r?: CurvePt[]; g?: CurvePt[]; b?: CurvePt[] };
+  /** 8 Farbbereiche (siehe color/grade.ts) × [Farbton −1..1, Sättigung −1..1, Helligkeit −1..1] */
+  hsl?: number[][];
+  /** Farbe auswählen (Qualifier) und nur dort ändern */
+  qual?: {
+    on: boolean; hue: number; width: number; sat: [number, number]; lum: [number, number]; soft: number;
+    invert: boolean; show: boolean; dHue: number; dSat: number; dLum: number;
+  };
+  tint?: number;      // −1 (grün) .. +1 (magenta)
+  vibrance?: number;  // −1..1
+  shadows?: number;   // −1..1
+  highlights?: number; // −1..1
+}
 export interface ChromaKey { color: string; similarity: number; smoothness: number }
 export type MaskShape = 'none' | 'circle' | 'rect' | 'rounded' | 'heart' | 'star' | 'linear';
 export interface Mask { shape: MaskShape; x: number; y: number; w: number; h: number; feather: number; invert: boolean }
@@ -175,6 +194,8 @@ export interface Clip {
   /** Farb-Look (3D-LUT, siehe library/lut.ts) */
   lut?: string;
   lutIntensity?: number;
+  /** Profi-Farbkorrektur der Farbseite (Räder, Kurven, HSL, Auswahl) */
+  grade?: ColorGrade;
   /** Spiegeln */
   flipX?: boolean;
   flipY?: boolean;
