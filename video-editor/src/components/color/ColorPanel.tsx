@@ -40,8 +40,8 @@ export default function ColorPanel({ c }: { c: Clip }) {
         <button className="opt !min-h-[36px] !text-xs" onClick={() => resetColor(c)} data-testid="color-reset">⟲ Zurück</button>
       </div>
       {scopes && !pro && <Scopes />}
-      <div className="flex gap-1.5 overflow-x-auto scroll-thin pb-1 -mx-1 px-1">
-        {TABS.map((t) => <button key={t.id} className={tab === t.id ? 'opt-on' : 'opt'} onClick={() => useColor.getState().set({ tab: t.id })} data-testid={`ctab-${t.id}`}>{t.label}</button>)}
+      <div className="flex flex-wrap gap-1.5">
+        {TABS.map((t) => <button key={t.id} className={`${tab === t.id ? 'opt-on' : 'opt'} !px-2.5 !text-[13px]`} onClick={() => useColor.getState().set({ tab: t.id })} data-testid={`ctab-${t.id}`}>{t.label}</button>)}
       </div>
 
       {tab === 'basis' && (
