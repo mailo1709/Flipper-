@@ -679,6 +679,112 @@ try {
   await page.mouse.click(5, 5);
   await page.locator('[data-testid=tool-back]').isVisible().then((v) => v && page.locator('[data-testid=tool-back]').click());
 
+  step('Farbseite: Farbräder, Kurven, einzelne Farben, Auswahl mit Pipette, Messanzeigen, Vorher/Nachher, Farbe kopieren');
+  {
+    const colErr0 = pageErrors.length;
+    // Mittlere Farbe der Vorschau (r, g, b)
+    const rgbNow = async () => {
+      await sleep(450);
+      const b64 = (await page.locator('[data-testid=preview-canvas]').screenshot()).toString('base64');
+      return page.evaluate(async (b) => { const img = new Image(); img.src = 'data:image/png;base64,' + b; await img.decode(); const t = document.createElement('canvas'); t.width = 36; t.height = 64; const g = t.getContext('2d'); g.drawImage(img, 0, 0, 36, 64); const d = g.getImageData(0, 0, 36, 64).data; const s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) s[k] += d[i + k]; return s.map((v) => v / (d.length / 4)); }, b64);
+    };
+    const canvasLit = (sel) => page.locator(sel).evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 30) n++; return n; });
+    pd = await saved();
+    const c0 = pd.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start)[0];
+    const c1 = pd.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start)[1];
+    const loc0 = page.locator(`[data-clip="${c0.id}"]`);
+    await page.keyboard.press('Home'); for (let i = 0; i < Math.round((c0.start + Math.min(0.5, c0.duration / 3)) * 30); i++) await page.keyboard.press('ArrowRight');
+    await selectClip(loc0);
+    await tool('clip-color');
+    await page.waitForSelector('[data-testid=color-panel]');
+    await page.click('[data-testid=ctab-raeder]');
+    const base = await rgbNow();
+    const pad = page.locator('[data-testid=wheel-gain-pad]');
+    await pad.scrollIntoViewIfNeeded();
+    const pb = await pad.boundingBox();
+    await page.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2); await page.mouse.down();
+    await page.mouse.move(pb.x + pb.width * 0.98, pb.y + pb.height / 2, { steps: 8 }); await page.mouse.up();
+    pd = await saved();
+    const red = await rgbNow();
+    const gx = pd.clips.find((c) => c.id === c0.id).grade?.gain?.x ?? 0;
+    gx > 0.8 && red[0] - red[2] > base[0] - base[2] + 8 ? ok(`Farbrad „Lichter“ Richtung Rot: Vorschau röter (R−B ${Math.round(base[0] - base[2])} → ${Math.round(red[0] - red[2])})`) : fail(`Farbrad: x ${gx}, R−B ${base[0] - base[2]} → ${red[0] - red[2]}`);
+    await page.locator('[data-testid=wheel-gain-reset]').click();
+
+    await page.click('[data-testid=ctab-kurven]');
+    await page.click('[data-testid=curve-preset-s]');
+    const sv = page.locator('[data-testid=curve-svg]'); await sv.scrollIntoViewIfNeeded();
+    const svb = await sv.boundingBox();
+    await page.mouse.click(svb.x + svb.width * 0.62, svb.y + svb.height * 0.2);
+    await page.click('[data-testid=curve-ch-b]'); await page.click('[data-testid=curve-preset-hell]');
+    pd = await saved();
+    const cv = pd.clips.find((c) => c.id === c0.id).grade?.curves;
+    cv?.m?.length === 5 && cv.b?.length === 3 && (await page.locator('[data-testid=curve-pt]').count()) === 3 ? ok('Kurven: S-Kurve + eigener Punkt (5 Punkte), Blau-Kurve aufgehellt') : fail('Kurven ' + JSON.stringify(cv));
+
+    await page.click('[data-testid=ctab-hsl]');
+    await page.click('[data-testid=hsl-band-blau]');
+    await page.locator('[data-testid=hsl-sat]').fill('0.8');
+    await page.click('[data-testid=hsl-band-orange]');
+    await page.locator('[data-testid=hsl-lum]').fill('0.4');
+    pd = await saved();
+    const hsl = pd.clips.find((c) => c.id === c0.id).grade?.hsl;
+    hsl?.[5]?.[1] === 0.8 && hsl?.[1]?.[2] === 0.4 ? ok('Einzelne Farben: Blau kräftiger, Orange heller') : fail('HSL ' + JSON.stringify(hsl));
+
+    await page.click('[data-testid=ctab-auswahl]');
+    await page.click('[data-testid=qual-pick]');
+    await page.waitForSelector('[data-testid=pick-hint]');
+    const pv = await page.locator('[data-testid=preview-canvas]').boundingBox();
+    await page.mouse.click(pv.x + pv.width * 0.5, pv.y + pv.height * 0.5);
+    await page.waitForSelector('[data-testid=pick-hint]', { state: 'detached', timeout: 3000 }).catch(() => {});
+    pd = await saved();
+    const q = pd.clips.find((c) => c.id === c0.id).grade?.qual;
+    q?.on && typeof q.hue === 'number' && q.lum[1] > q.lum[0] ? ok(`Pipette: Farbe gemessen (Farbton ${q.hue}°, Helligkeit ${q.lum[0]}–${q.lum[1]})`) : fail('Pipette ' + JSON.stringify(q));
+    await page.click('[data-testid=qual-show]');
+    const mk = await rgbNow();
+    Math.abs(mk[0] - mk[1]) < 3 && Math.abs(mk[1] - mk[2]) < 3 && mk[0] > 5 ? ok(`„Auswahl zeigen“: Vorschau zeigt Schwarz-Weiß-Maske (${Math.round(mk[0])})`) : fail('Maske ' + mk.map(Math.round));
+    await page.click('[data-testid=qual-show]');
+    await page.locator('[data-testid=qual-dsat]').fill('-1');
+    pd = await saved();
+    pd.clips.find((c) => c.id === c0.id).grade?.qual?.dSat === -1 ? ok('In der Auswahl entsättigt') : fail('Auswahl-Korrektur');
+
+    if (!(await page.locator('[data-testid=scopes]').isVisible())) await page.click('[data-testid=color-scopes-toggle]');
+    const lit = {};
+    for (const k of ['wave', 'parade', 'vector', 'hist']) { await page.click(`[data-testid=scope-${k}]`); await sleep(700); lit[k] = await canvasLit('[data-testid=scope-canvas]'); }
+    const hint = await page.locator('[data-testid=scope-hint]').innerText();
+    Object.values(lit).every((n) => n > 20) && !/Warte/.test(hint) ? ok(`Messanzeigen zeichnen (${Object.entries(lit).map(([k, n]) => `${k} ${n}`).join(', ')}) · „${hint}“`) : fail('Messanzeigen ' + JSON.stringify(lit) + ' ' + hint);
+    await page.click('[data-testid=scope-wave]');
+
+    const after = await rgbNow();
+    await page.click('[data-testid=color-compare]');
+    await page.waitForSelector('[data-testid=compare-handle]');
+    const hb = await page.locator('[data-testid=compare-handle]').boundingBox();
+    await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await page.mouse.down();
+    await page.mouse.move(pv.x + pv.width * 0.98, hb.y + hb.height / 2, { steps: 6 }); await page.mouse.up();
+    const before = await rgbNow();
+    const diff = Math.abs(before[0] - after[0]) + Math.abs(before[1] - after[1]) + Math.abs(before[2] - after[2]);
+    await page.screenshot({ path: out + `${DEVICE}-color.png` });
+    diff > 6 ? ok(`Vorher/Nachher: Trennlinie ganz rechts zeigt das Original (Unterschied ${Math.round(diff)})`) : fail('Vorher/Nachher ohne Unterschied ' + diff);
+    await page.click('[data-testid=color-compare]');
+
+    await page.click('[data-testid=color-copy]');
+    await closePanel();
+    await selectClip(page.locator(`[data-clip="${c1.id}"]`));
+    await tool('clip-color');
+    await page.click('[data-testid=color-paste]');
+    pd = await saved();
+    const g0 = pd.clips.find((c) => c.id === c0.id).grade, g1 = pd.clips.find((c) => c.id === c1.id).grade;
+    JSON.stringify(g0) === JSON.stringify(g1) ? ok('Farbe auf zweiten Clip übertragen') : fail('Farbe einfügen');
+    await page.click('[data-testid=color-reset]');
+    pd = await saved();
+    !pd.clips.find((c) => c.id === c1.id).grade ? ok('Farbe des zweiten Clips zurückgesetzt') : fail('Zurücksetzen');
+    await page.keyboard.press('Control+z');
+    pd = await saved();
+    pd.clips.find((c) => c.id === c1.id).grade ? ok('Rückgängig stellt die Farbe wieder her') : fail('Undo Farbe');
+    await page.click('[data-testid=color-reset]');
+    await closePanel();
+    await page.locator('[data-testid=tool-back]').isVisible().then((v) => v && page.locator('[data-testid=tool-back]').click());
+    pageErrors.length === colErr0 ? ok('Farbseite ohne Fehler') : fail('Fehler auf der Farbseite: ' + pageErrors.slice(colErr0).join(' | '));
+  }
+
   if (DEVICE === 'tablet') {
     step('Profi-Modus (Desktop-Layout)');
     await page.click('[data-testid=mode-pro]');
@@ -696,6 +802,14 @@ try {
     const w1 = (await page.locator('[data-testid=pro-left]').boundingBox()).width;
     await page.click('[data-testid=ws-audio]');
     const wsAudio = await page.locator('[data-testid=left-audio]').getAttribute('class');
+    await page.click('[data-testid=ws-farbe]');
+    await page.waitForSelector('[data-testid=pro-left] [data-testid=scopes-panel]');
+    await page.waitForSelector('[data-testid=pro-right] [data-testid=color-panel]');
+    await sleep(600);
+    const proLit = await page.locator('[data-testid=pro-left] [data-testid=scope-canvas]').evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 30) n++; return n; });
+    await page.screenshot({ path: out + 'tablet-pro-farbe.png' });
+    proLit > 20 ? ok('Arbeitsbereich Farbe: Messanzeige links, Farbseite rechts') : fail('Arbeitsbereich Farbe ' + proLit);
+    await page.click('[data-testid=ws-audio]');
     await page.screenshot({ path: out + 'tablet-pro.png' });
     w1 > w0 + 60 && /bg-accent/.test(wsAudio || '') ? ok(`Profi-Layout: Medien links, Inspektor rechts, Trennlinie verschiebbar (${Math.round(w0)} → ${Math.round(w1)} px), Arbeitsbereich Audio`) : fail(`Profi-Layout ${w0}→${w1} ${wsAudio}`);
     await page.keyboard.press('Escape');

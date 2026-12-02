@@ -8,7 +8,8 @@ import { getLut } from '../library/lut';
 import { segment } from './segment';
 import { clipFilter, filterParams, kenBurns, shake, textAnimState, TRANSITION_INDEX, EFFECT_INDEX, NEUTRAL, type FilterParams } from './effects';
 import { transformAt, rateAt } from './motion';
-import type { ChromaKey, Mask } from '../types';
+import type { ChromaKey, ColorGrade, Mask } from '../types';
+import { WHEELS, wheelRgb, hasCurves, bakeCurves, curveKey, hslUniform, isNeutralGrade } from '../color/grade';
 
 const MASK_INDEX: Record<string, number> = { none: 0, circle: 1, rect: 2, rounded: 3, heart: 4, star: 5, linear: 6 };
 const hexRgb = (hex: string): [number, number, number] => { const n = parseInt(hex.replace('#', '').padEnd(6, '0').slice(0, 6), 16) || 0; return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
@@ -82,6 +83,8 @@ export class Renderer {
     this.lutTex.clear();
     this.emptyLutTex = null;
     this.matteTex.clear();
+    this.curveTex.clear();
+    this.scopeFb = null;
     this.blank = null;
     this.layer = compile(gl, VERT, LAYER_FRAG);
     this.trans = compile(gl, VERT, TRANSITION_FRAG);
@@ -213,6 +216,110 @@ export class Renderer {
     return e;
   }
 
+  // ── Farbseite ──
+  /** Vorher/Nachher-Trennlinie (0..1, links = ohne Farbkorrektur); < 0 = aus. Nur Vorschau. */
+  split = -1;
+  /** Farbkorrektur kurz abschalten (Pipette misst die Ausgangsfarbe) */
+  private skipGrade = false;
+  /** Nach jedem Bild ein verkleinertes Abbild an die Messanzeigen geben */
+  tap: { want(): boolean; send(px: Uint8Array, w: number, h: number): void } | null = null;
+  private curveTex = new Map<string, WebGLTexture>();
+  private curveTexture(g: ColorGrade) {
+    const key = curveKey(g);
+    let t = this.curveTex.get(key);
+    if (!t) {
+      const gl = this.gl;
+      if (this.curveTex.size > 64) { for (const x of this.curveTex.values()) gl.deleteTexture(x); this.curveTex.clear(); }
+      t = this.newTex();
+      const pm = gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, bakeCurves(g));
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, pm);
+      this.curveTex.set(key, t);
+    }
+    return t;
+  }
+  private bindGrade(g: ColorGrade | undefined) {
+    const gl = this.gl, L = this.layer;
+    const on = !!g && !this.skipGrade && !isNeutralGrade(g);
+    gl.uniform1i(L.u.uGrade, on ? 1 : 0);
+    gl.uniform1f(L.u.uSplit, this.split);
+    gl.uniform1i(L.u.uCurve, 3);
+    gl.activeTexture(gl.TEXTURE3);
+    const curves = on && hasCurves(g);
+    gl.bindTexture(gl.TEXTURE_2D, curves ? this.curveTexture(g!) : this.blankTex());
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(L.u.uCurves, curves ? 1 : 0);
+    if (!on) { gl.uniform1i(L.u.uQual, 0); return; }
+    const amt = Object.fromEntries(WHEELS.map((w) => [w.id, w.amount]));
+    gl.uniform3fv(L.u.uLift, wheelRgb(g!.lift, amt.lift));
+    gl.uniform3fv(L.u.uGamma, wheelRgb(g!.gamma, amt.gamma));
+    gl.uniform3fv(L.u.uGain, wheelRgb(g!.gain, amt.gain));
+    gl.uniform3fv(L.u.uOffs, wheelRgb(g!.offset, amt.offset));
+    gl.uniform1f(L.u.uTintG, g!.tint ?? 0);
+    gl.uniform1f(L.u.uVib, g!.vibrance ?? 0);
+    gl.uniform1f(L.u.uShad, g!.shadows ?? 0);
+    gl.uniform1f(L.u.uHigh, g!.highlights ?? 0);
+    const hsl = hslUniform(g);
+    gl.uniform1i(L.u.uHslOn, hsl.some((v) => v !== 0) ? 1 : 0);
+    gl.uniform3fv(L.u['uHsl[0]'] ?? L.u.uHsl, hsl);
+    const q = g!.qual;
+    gl.uniform1i(L.u.uQual, q?.on ? 1 : 0);
+    if (q?.on) {
+      gl.uniform1i(L.u.uQShow, q.show ? 1 : 0);
+      gl.uniform1i(L.u.uQInvert, q.invert ? 1 : 0);
+      gl.uniform3f(L.u.uQHue, q.hue, q.width, q.soft);
+      gl.uniform4f(L.u.uQRange, q.sat[0], q.sat[1], q.lum[0], q.lum[1]);
+      gl.uniform3f(L.u.uQCorr, q.dHue, q.dSat, q.dLum);
+    }
+  }
+
+  /** Farbe an einer Stelle der Vorschau messen (x/y 0..1), ohne Farbkorrektur */
+  pick(d: ProjectData, t: number, x: number, y: number): [number, number, number] {
+    const gl = this.gl;
+    const split = this.split;
+    this.skipGrade = true; this.split = -1;
+    try { this.render(d, t, true); } finally { this.skipGrade = false; this.split = split; }
+    const px = new Uint8Array(4 * 9);
+    const X = Math.max(0, Math.min(this.W - 3, Math.round(x * this.W) - 1)), Y = Math.max(0, Math.min(this.H - 3, Math.round((1 - y) * this.H) - 1));
+    gl.readPixels(X, Y, 3, 3, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const avg = [0, 1, 2].map((c) => { let s = 0; for (let i = 0; i < 9; i++) s += px[i * 4 + c]; return s / 9 / 255; }) as [number, number, number];
+    this.render(d, t);
+    return avg;
+  }
+
+  private scopeFb: { fb: WebGLFramebuffer; rb: WebGLRenderbuffer; w: number; h: number } | null = null;
+  private lastTap = 0;
+  /** Verkleinertes Bild für die Messanzeigen (höchstens ~6× pro Sekunde) */
+  private sendTap() {
+    if (!this.tap?.want()) return;
+    const now = performance.now();
+    if (now - this.lastTap < 160) return;
+    this.lastTap = now;
+    const gl = this.gl;
+    const w = 180, h = Math.max(2, Math.round((180 * this.H) / this.W));
+    if (!this.scopeFb || this.scopeFb.w !== w || this.scopeFb.h !== h) {
+      const rb = gl.createRenderbuffer()!;
+      gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, w, h);
+      const fb = gl.createFramebuffer()!;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb);
+      this.scopeFb = { fb, rb, w, h };
+    }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.scopeFb.fb);
+    gl.blitFramebuffer(0, 0, this.W, this.H, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.scopeFb.fb);
+    const px = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    // Zeilen umdrehen (WebGL liest von unten)
+    const row = w * 4, flip = new Uint8Array(px.length);
+    for (let y = 0; y < h; y++) flip.set(px.subarray((h - 1 - y) * row, (h - y) * row), y * row);
+    this.tap.send(flip, w, h);
+  }
+
   private newTex(): WebGLTexture {
     const gl = this.gl;
     const t = gl.createTexture()!;
@@ -271,7 +378,7 @@ export class Renderer {
     tex: WebGLTexture, tw: number, th: number,
     o: {
       fit: 'cover' | 'contain' | 'full'; zoom: number; ox: number; oy: number; pivot?: [number, number]; opacity: number; filter?: FilterParams; seed?: number;
-      lut?: string; lutMix?: number; matte?: WebGLTexture | null;
+      lut?: string; lutMix?: number; matte?: WebGLTexture | null; grade?: ColorGrade;
       scale?: number; rot?: number; recenter?: boolean; flipX?: boolean; flipY?: boolean; crop?: { l: number; t: number; r: number; b: number }; chroma?: ChromaKey; mask?: Mask; effect?: number; fx?: number; time?: number;
     },
   ) {
@@ -335,6 +442,7 @@ export class Renderer {
     gl.uniform3fv(L.u.uShadows, F.shadows);
     gl.uniform3fv(L.u.uHighlights, F.highlights);
     gl.uniform1f(L.u.uSeed, o.seed ?? 0);
+    this.bindGrade(o.grade);
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
   }
@@ -355,7 +463,7 @@ export class Renderer {
       flipX: c.flipX, flipY: c.flipY, crop: c.crop, lut: c.lut, lutMix: c.lutIntensity ?? 1,
       matte: c.cutout ? this.matteFor(c, r.srcTime) : null,
       opacity: visualFade(r) * tr.opacity * opacityMul,
-      filter: clipFilter(c),
+      filter: clipFilter(c), grade: c.grade,
       seed: Math.floor(t * 24) * 0.37,
       chroma: c.chroma, mask: c.mask && c.mask.shape !== 'none' ? c.mask : undefined,
       effect: c.effect ? EFFECT_INDEX[c.effect] ?? 0 : 0, fx: c.effectIntensity ?? 0.7, time: r.local * (c.effectSpeed ?? 1),
@@ -465,7 +573,7 @@ export class Renderer {
     if (refs.some((r) => r.clip.cutout)) await this.prepareMattes(refs);
   }
 
-  render(d: ProjectData, t: number) {
+  render(d: ProjectData, t: number, noTap = false) {
     if (this.lost) return;
     const gl = this.gl;
     const fr = resolveFrame(d, t);
@@ -513,6 +621,7 @@ export class Renderer {
       this.drawVisual(r, t);
     }
     for (const r of fr.texts) this.drawTextClip(r);
+    if (!noTap) this.sendTap();
     gl.flush();
   }
 

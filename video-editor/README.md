@@ -50,7 +50,7 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 | **Timeline** | **Beliebig viele Spuren** je Art (Text, Overlay, Video/Bild, Voiceover, Musik, Sounds) · Spurkopf antippen: **sperren, ausblenden, stumm, umbenennen, Spur hinzufügen/entfernen** · höhere Overlay-/Textspur liegt vorne · **Mehrfachauswahl** (☑ oder ⇧/⌘-Klick) · **Löschen mit Lücke schließen** · Werkzeuge **Roll, Slip, Slide** · **Marker** · **In/Out-Punkte** (Export nur des Bereichs) · Abspielkopf fest in der Mitte, **Wischen = Spulen** · **lange drücken** = verschieben bzw. Menü · **zwei Finger** = Zoom · Einrasten mit Vibration |
 | **Clips** | Teilen, **Kopieren/Einfügen** (auch in andere Projekte), Duplizieren, Löschen, **Gruppieren**, **Ebenen nach vorne/hinten**, Tempo 0,5×–2×, **5 Tempokurven**, **Rückwärts**, **Standbild**, **Zuschneiden**, **Spiegeln**, **90°-Drehen**, **aktuelles Bild als Foto speichern** |
 | **Bewegung** | **Keyframes** für Position, Größe, Drehung, Deckkraft (auch für Texte) · Bild-in-Bild · Ken Burns · Wackeln · **Bewegung verfolgen** |
-| **Look** | **32 Übergänge** mit Dauer + 5 Bewegungsarten · **eigene Übergänge aus Graustufen-Masken** (816 vom Generator, oder eigene Bilder) · **32 Effekte** mit Stärke + Tempo · **22 Farbfilter** · **12 Looks (3D-LUT)** + **eigene .cube-LUTs** · **Anpassen** (Helligkeit, Kontrast, Sättigung, Wärme) · **Masken** · **Green Screen** |
+| **Look** | **32 Übergänge** mit Dauer + 5 Bewegungsarten · **eigene Übergänge aus Graustufen-Masken** (816 vom Generator, oder eigene Bilder) · **32 Effekte** mit Stärke + Tempo · **22 Farbfilter** · **12 Looks (3D-LUT)** + **eigene .cube-LUTs** · **Anpassen** (Helligkeit, Kontrast, Sättigung, Wärme) · **Farbseite** (Farbräder, Kurven, einzelne Farben, Farbauswahl mit Pipette, Messanzeigen, Vorher/Nachher) · **Masken** · **Green Screen** |
 | **Text** | 21 Text-Vorlagen, eigene **Schriften importieren** (.ttf/.otf/.woff) · Kontur, Schatten, Box · **16 Ein-/Ausblendungen** (u. a. Wort für Wort, Hüpfen, Glitch) · **8 Dauer-Animationen** (Pulsieren, Welle, Schaukeln …) · **Lauftext** |
 | **Untertitel** | **Automatisch aus dem Voiceover – offline** (Whisper), Wort-für-Wort-Highlight, editierbar |
 | **Audio** | Voiceover mit Pegelanzeige · Rauschen entfernen & Lautheit angleichen · Stimm-Effekte · Musik-Ducking · Ton aus Videos trennen · **Klang:** 5-Band-Equalizer, Bass, Höhen, Echo, Hall, Verzerrung, Stereo-Position, Mono, 9 Schnellwahlen · **Lautstärke-Verlauf (Keyframes)** |
@@ -66,7 +66,7 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 
 **Aufbau (Hochformat):** oben die **Vorschau** (antippen = Play/Pause), darunter die **Timeline**, ganz unten die **Werkzeugleiste**.
 
-**Profi-Modus (iPad quer):** oben rechts **Einfach | Profi** umschalten (oder ⌥P). Dann liegen **Medien links**, die **Vorschau in der Mitte**, der **Inspektor rechts** (Werkzeuge des ausgewählten Clips) und die **Timeline unten**. Die Trennlinien lassen sich mit Finger, Pencil oder Trackpad verschieben (Doppelklick = Standard). **Arbeitsbereiche** Schnitt, Audio, Effekte, Text (⌥1–⌥4) stellen Medien und Größen passend ein. Rechtsklick auf einen Clip öffnet sein Menü.
+**Profi-Modus (iPad quer):** oben rechts **Einfach | Profi** umschalten (oder ⌥P). Dann liegen **Medien links**, die **Vorschau in der Mitte**, der **Inspektor rechts** (Werkzeuge des ausgewählten Clips) und die **Timeline unten**. Die Trennlinien lassen sich mit Finger, Pencil oder Trackpad verschieben (Doppelklick = Standard). **Arbeitsbereiche** Schnitt, Audio, Effekte, Farbe, Text (⌥1–⌥5) stellen Medien und Größen passend ein. Rechtsklick auf einen Clip öffnet sein Menü.
 
 - **Unten ohne Auswahl:** Reiter *Bearbeiten · Audio · Text · Effekte · Übergänge · Mediathek*. Ein Reiter öffnet ein Fenster von unten (nach unten wischen oder ✓ schließt es).
 - **Clip angetippt:** Die Leiste zeigt Werkzeuge für genau diesen Clip (Teilen, Länge, Lautstärke, Tempo, Filter, Effekte, Keyframes, Maske, Übergang, Audio, Stimme, Löschen …). **‹ Zurück** hebt die Auswahl auf.
@@ -82,6 +82,14 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 - **Zuschneiden/Spiegeln/Drehen:** Clip → *Zuschneiden*. **Standbild:** Video-Clip → *Standbild* (friert das Bild am Abspielkopf 3 s ein).
 - **Klang:** Ton-Clip → *Klang* (Equalizer, Hall, Echo …). **Lautstärke-Verlauf:** *Lautstärke* → „◆ Punkt am Abspielkopf“.
 - **Looks:** Clip → *Filter* → *Looks* – oder „＋ .cube laden“ für eigene LUTs.
+- **Farbseite:** Clip → *🎨 Farbe* (im Profi-Modus: Arbeitsbereich *Farbe* mit großer Messanzeige links):
+  - *Grundlagen:* Helligkeit, Kontrast, Sättigung, Wärme, Schatten, Lichter, Dynamik, Grün↔Magenta, Looks.
+  - *Farbräder:* Tiefen, Mitten, Lichter, Gesamt – Punkt in eine Farbe ziehen färbt diesen Helligkeitsbereich, der Regler darunter macht ihn heller/dunkler. Doppelt tippen = Mitte.
+  - *Kurven:* Gesamt + Rot/Grün/Blau. Tippen setzt einen Punkt, doppelt tippen oder aus dem Feld ziehen löscht ihn. Vorlagen: mehr Kontrast, weicher, matt, aufhellen, abdunkeln.
+  - *Einzelne Farben:* Rot, Orange, Gelb, Grün, Cyan, Blau, Lila, Magenta je Farbton/Sättigung/Helligkeit (z. B. Meer kräftiger, Haut heller).
+  - *Auswahl:* 💧 Pipette, dann ins Bild tippen – nur diese Farbe wird geändert. „Auswahl zeigen“ zeigt die Maske (weiß = erfasst).
+  - *Messung:* Wellenform, RGB-Parade, Farbkreis (Vektorskop mit Hautton-Linie), Histogramm + Hinweis „zu dunkel/zu hell“.
+  - *◧ Vorher/Nachher:* Trennlinie in der Vorschau ziehen. *⎘ Kopieren / 📋 Einfügen / ⇉ Auf alle* überträgt die ganze Farbe (bei Mehrfachauswahl auf alle markierten Clips).
 - **Lauftext & Animationen:** Text-Clip → *Animation* → *Dauer-Animation* → *Lauftext*.
 - **KI-Werkzeuge:** Clip → **✨ KI**. Je nach Clip: Person freistellen, Stille entfernen, Szenen teilen, Auto-Farbe, Bewegung verfolgen (Sticker/Text erst auf das Objekt legen), bei Musik: *Im Takt schneiden*.
 - **Bild speichern:** *Bearbeiten* → *Bild speichern* (aktuelles Bild als PNG in voller Größe).
@@ -102,7 +110,7 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 | V / N / Y / U | Werkzeug Auswahl / Roll / Slip / Slide |
 | ⌘Z / ⇧⌘Z · ⌘S · ⌘E | rückgängig / wiederholen · speichern · Export |
 | + / − · R | Zoom · Voiceover aufnehmen |
-| ⌥P · ⌥1–⌥4 · ? | Einfach/Profi · Arbeitsbereiche · Kürzel-Übersicht |
+| ⌥P · ⌥1–⌥5 · ? | Einfach/Profi · Arbeitsbereiche · Kürzel-Übersicht |
 
 **Profi-Werkzeuge** (Leiste über der Timeline): ↖ Auswahl · ⇹ **Roll** (Griff am Schnitt ziehen: ein Clip wird länger, der Nachbar kürzer) · ⇆ **Slip** (Clip ziehen: anderer Ausschnitt, gleiche Position) · ⇄ **Slide** (Clip zwischen seinen Nachbarn verschieben) · ☑ Mehrfachauswahl · ◆ Marker · I / O.
 
@@ -235,7 +243,7 @@ Neue Versionen lädt die App im Hintergrund, sobald sie mit Internet geöffnet i
 cd video-editor
 npm install                 # .npmrc überspringt unnötige GPU-Binärdateien von onnxruntime-node
 npm run dev                 # Entwicklungsserver
-npm test                    # Vitest: Timeline-Logik, Warteschlange, Keyframes/Tempo, BPM, DSP, Untertitel, Klang, LUTs, Text-Animationen, Vorlagen, KI-Analysen
+npm test                    # Vitest: Timeline-Logik, Warteschlange, Keyframes/Tempo, BPM, DSP, Untertitel, Klang, LUTs, Farbseite (Kurven, HSL, Räder, Auswahl, Messanzeigen), Text-Animationen, Vorlagen, KI-Analysen
 npm run build               # Produktions-Build (inkl. Service Worker)
 node tests/e2e.mjs phone    # Playwright, iPhone-14-Emulation: Touch-Gesten, Offline, Startseite, Projektverwaltung, Editor, Klang, Looks, KI, Export 720p60
 node tests/e2e.mjs phone noexport  # dasselbe ohne den langen Export
@@ -258,6 +266,7 @@ src/
   downloads/  Warteschlange (+ Tests), API-Quellen, Katalog, Download-Center
   subtitles/  Whisper-Worker, Modell-Cache, Untertitel-Karten (+ Tests)
   library/    Import, Suche, BPM, DSP, Audio-Werkzeuge, Backup, LUTs, Schriften, Projektpakete, Speicher-Übersicht
+  color/      Farbseite: Kurven, Räder, HSL, Auswahl, Messanzeigen (reine Rechnung + Zustand)
   library/ai/ KI-Analysen ohne Modell (Stille, Szenen, Beats, Auto-Farbe, Tracking) + Quellen
   engine/     WebGL-Renderer, Shader, Keyframes/Tempo, Text, Audio-Mix + Klang-Effekte, Freistellen, Wiedergabe
   export/     WebCodecs-Export, ffmpeg.wasm-Fallback
