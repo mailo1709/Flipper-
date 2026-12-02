@@ -4,6 +4,7 @@ import { pause } from '../../engine/player';
 import { stopPreview } from '../LibraryPanel';
 import { usePro } from '../../ui/proStore';
 import { useLayout } from '../../ui/useLayout';
+import FormatMenu from './FormatMenu';
 
 export default function TopBar() {
   const name = useProject((s) => s.project?.name ?? '');
@@ -23,6 +24,7 @@ export default function TopBar() {
       <input className="bg-transparent font-semibold text-sm px-2 h-11 rounded-lg focus:bg-ink-800 outline-none min-w-0 flex-1" value={name}
         onChange={(e) => useProject.getState().rename(e.target.value)} aria-label="Projektname" />
       <span className="text-[10px] text-slate-500 whitespace-nowrap">{dirty ? '…' : '✓'}</span>
+      <FormatMenu />
       {wide && (
         <div className="flex rounded-lg bg-ink-800 p-0.5 text-xs mr-1" data-testid="mode-toggle">
           <button className={`h-8 px-3 rounded-md ${!pro ? 'bg-ink-600 font-semibold' : 'text-slate-400'}`} onClick={() => usePro.getState().setPro(false)} data-testid="mode-simple">Einfach</button>

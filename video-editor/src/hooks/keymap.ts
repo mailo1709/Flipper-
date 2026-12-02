@@ -52,6 +52,7 @@ export const ACTIONS: KeyAction[] = [
   { id: 'save', group: 'Projekt', label: 'Speichern', keys: ['mod+s'], run: () => { saveNow().then(() => toast('Gespeichert', 'ok')); } },
   { id: 'export', group: 'Projekt', label: 'Exportieren', keys: ['mod+e'], run: () => useUI.getState().setModal('export') },
   { id: 'record', group: 'Projekt', label: 'Voiceover aufnehmen', keys: ['r'], run: () => useUI.getState().setModal('record') },
+  { id: 'mixer', group: 'Projekt', label: 'Mischpult öffnen', keys: ['alt+m'], run: () => useUI.getState().setPanel('mixer') },
   { id: 'keys', group: 'Projekt', label: 'Tastenkürzel anzeigen', keys: ['?'], run: () => useUI.getState().setModal('keys') },
   { id: 'proToggle', group: 'Ansicht', label: 'Einfach / Profi umschalten', keys: ['alt+p'], run: () => usePro.getState().setPro(!usePro.getState().pro) },
   ...WORKSPACES.map((w, i) => ({ id: `ws-${w.id}`, group: 'Ansicht', label: `Arbeitsbereich ${w.label}`, keys: [`alt+${i + 1}`], run: () => { usePro.getState().setPro(true); usePro.getState().setWorkspace(w.id); } })),

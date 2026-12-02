@@ -22,7 +22,7 @@ const load = () => { try { return { ...DEF, ...JSON.parse(localStorage.getItem(K
 /** Arbeitsbereiche: welche Medien links liegen und wie groß die Bereiche sind */
 export const WORKSPACES: { id: Workspace; label: string; leftTab: PanelId; sizes: { left: number; right: number; timeline: number } }[] = [
   { id: 'schnitt', label: 'Schnitt', leftTab: 'library', sizes: { left: 340, right: 340, timeline: 300 } },
-  { id: 'audio', label: 'Audio', leftTab: 'audio', sizes: { left: 360, right: 380, timeline: 380 } },
+  { id: 'audio', label: 'Audio', leftTab: 'mixer', sizes: { left: 360, right: 380, timeline: 380 } },
   { id: 'effekte', label: 'Effekte', leftTab: 'effects', sizes: { left: 320, right: 400, timeline: 260 } },
   { id: 'farbe', label: 'Farbe', leftTab: 'scopes', sizes: { left: 360, right: 420, timeline: 240 } },
   { id: 'text', label: 'Text', leftTab: 'text', sizes: { left: 360, right: 380, timeline: 280 } },

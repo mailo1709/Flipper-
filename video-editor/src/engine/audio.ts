@@ -7,7 +7,7 @@ import { decodeAudio } from './audioContext';
 import { readFile } from '../storage/files';
 import { sourceTime, rateAt } from './motion';
 import { buildFxChain, volumeKeyAt } from './audioFx';
-import { clipTrackState } from '../timeline/tracks';
+import { clipTrackState, laneOf, trackKey } from '../timeline/tracks';
 
 const reversed = new WeakMap<AudioBuffer, AudioBuffer>();
 /** Umgedrehte Kopie eines Puffers (gecacht) */
@@ -78,7 +78,26 @@ export function clipGainAt(c: Clip, t: number): number {
   return g;
 }
 
-export interface AudioGraph { stop(): void }
+/** Spur-Schlüssel fürs Mischpult (Originalton eines Videos liegt auf seiner Spur) */
+export const busKey = (c: Clip) => trackKey(c.track, laneOf(c));
+
+/** Ist irgendeine Spur auf Solo? Dann klingen nur Solo-Spuren. */
+export const anySolo = (d: ProjectData) => Object.values(d.tracks ?? {}).some((t) => t.solo);
+
+/** Klingt dieser Clip im Mix? (Spur stumm / Solo einer anderen Spur) */
+export function clipAudibleInMix(d: ProjectData, c: Clip): boolean {
+  const st = clipTrackState(d, c);
+  if (st.muted) return false;
+  return !anySolo(d) || !!st.solo;
+}
+
+export interface AudioMeters { buses: Map<string, AnalyserNode>; master: AnalyserNode; limiter: DynamicsCompressorNode }
+export interface AudioGraph {
+  stop(): void;
+  /** Mischpult-Regler ohne Neustart übernehmen (Lautstärke, Balance, Gesamtlautstärke) */
+  update(d: ProjectData): void;
+  meters?: AudioMeters;
+}
 
 /**
  * Plant alle Audio-Clips ab Timeline-Zeit `from` ein. `when` = Kontextzeit, zu der `from` erklingt.
@@ -90,10 +109,10 @@ export function scheduleAudio(
   from: number,
   when: number,
   dest: AudioNode,
-  opts: { skipTrack?: Clip['track'] } = {},
+  opts: { skipTrack?: Clip['track']; noMix?: boolean; meters?: boolean } = {},
 ): AudioGraph {
   const master = ctx.createGain();
-  master.gain.value = d.masterVolume;
+  master.gain.value = opts.noMix ? 1 : d.masterVolume;
   // Sanfter Limiter gegen Übersteuerung
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -3;
@@ -102,13 +121,35 @@ export function scheduleAudio(
   comp.attack.value = 0.003;
   comp.release.value = 0.15;
   master.connect(comp).connect(dest);
+  // Spur-Busse: Lautstärke → Balance → (Pegelanzeige) → Master
+  const buses = new Map<string, { g: GainNode; p: StereoPannerNode | null; a?: AnalyserNode }>();
+  const bus = (key: string) => {
+    let b = buses.get(key);
+    if (!b) {
+      const st = d.tracks?.[key] ?? {};
+      const g = ctx.createGain();
+      g.gain.value = opts.noMix ? 1 : st.gain ?? 1;
+      let p: StereoPannerNode | null = null;
+      try { p = ctx.createStereoPanner(); p.pan.value = opts.noMix ? 0 : st.pan ?? 0; } catch { p = null; }
+      if (p) g.connect(p);
+      const out: AudioNode = p ?? g;
+      let a: AnalyserNode | undefined;
+      if (opts.meters) { a = ctx.createAnalyser(); a.fftSize = 1024; out.connect(a); }
+      out.connect(master);
+      b = { g, p, a };
+      buses.set(key, b);
+    }
+    return b;
+  };
+  let masterA: AnalyserNode | undefined;
+  if (opts.meters) { masterA = ctx.createAnalyser(); masterA.fftSize = 2048; comp.connect(masterA); }
   const ranges = voiceRanges(d);
   const sources: AudioBufferSourceNode[] = [];
   const fxNodes: AudioNode[] = [];
   const RATE = 30; // Kurvenpunkte pro Sekunde
 
   for (const c of d.clips) {
-    if (!isAudible(c) || c.track === opts.skipTrack || clipTrackState(d, c).muted) continue;
+    if (!isAudible(c) || c.track === opts.skipTrack || (opts.noMix ? clipTrackState(d, c).muted : !clipAudibleInMix(d, c))) continue;
     const buf = c.assetId ? buffers.get(c.assetId) : undefined;
     if (!buf) continue;
     const end = c.start + c.duration;
@@ -154,7 +195,7 @@ export function scheduleAudio(
     const fxc = buildFxChain(ctx, c.audioFx);
     if (fxc) { src.connect(fxc.input); fxc.output.connect(g); fxNodes.push(...fxc.nodes); }
     else src.connect(g);
-    g.connect(master);
+    g.connect(bus(busKey(c)).g);
     if (hasCurve) { src.start(startAt, srcOffset); src.stop(startAt + tlDur); }
     else src.start(startAt, srcOffset, playDur);
     sources.push(src);
@@ -163,8 +204,20 @@ export function scheduleAudio(
     stop() {
       for (const s of sources) { try { s.stop(); } catch {} try { s.disconnect(); } catch {} }
       for (const n of fxNodes) { try { n.disconnect(); } catch {} }
-      try { master.disconnect(); comp.disconnect(); } catch {}
+      for (const b of buses.values()) { try { b.g.disconnect(); b.p?.disconnect(); b.a?.disconnect(); } catch {} }
+      try { master.disconnect(); comp.disconnect(); masterA?.disconnect(); } catch {}
     },
+    update(nd: ProjectData) {
+      if (opts.noMix) return;
+      const now = ctx.currentTime;
+      master.gain.setTargetAtTime(nd.masterVolume, now, 0.02);
+      for (const [key, b] of buses) {
+        const st = nd.tracks?.[key] ?? {};
+        b.g.gain.setTargetAtTime(st.gain ?? 1, now, 0.02);
+        b.p?.pan.setTargetAtTime(st.pan ?? 0, now, 0.02);
+      }
+    },
+    meters: masterA ? { buses: new Map([...buses].filter(([, b]) => b.a).map(([k, b]) => [k, b.a!])), master: masterA, limiter: comp } : undefined,
   };
 }
 

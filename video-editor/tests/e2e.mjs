@@ -2,7 +2,7 @@
 // Aufruf: node tests/e2e.mjs [phone|tablet] [all|noexport]
 // Startet `vite preview`, testet Offline-Start, Import, Touch-Timeline, Aufnahme und Export.
 import { createRequire } from 'node:module';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -162,7 +162,6 @@ try {
 
   step('Projekt anlegen');
   await page.click('[data-testid=new-project]');
-  await page.click('[data-testid=np-aspect-9\\:16]');
   await page.click('[data-testid=np-create]');
   await page.waitForSelector('[data-testid=preview-canvas]');
   const layout = await page.locator('[data-layout]').getAttribute('data-layout');
@@ -785,6 +784,87 @@ try {
     pageErrors.length === colErr0 ? ok('Farbseite ohne Fehler') : fail('Fehler auf der Farbseite: ' + pageErrors.slice(colErr0).join(' | '));
   }
 
+  step('Format jederzeit ändern (oben im Editor)');
+  {
+    const box = () => page.locator('[data-testid=preview-canvas]').boundingBox();
+    await page.click('[data-testid=format-btn]');
+    await page.click('[data-testid=fmt-16\\:9]');
+    await sleep(500);
+    pd = await saved();
+    const b1 = await box();
+    pd.width === 1920 && pd.height === 1080 && b1.width > b1.height ? ok(`Format während der Bearbeitung auf 16:9 geändert (Vorschau ${Math.round(b1.width)}×${Math.round(b1.height)})`) : fail(`Format 16:9: ${pd.width}×${pd.height}, Vorschau ${b1.width}×${b1.height}`);
+    await page.click('[data-testid=format-btn]');
+    await page.click('[data-testid=fmt-auto]');
+    await sleep(500);
+    pd = await saved();
+    Math.min(pd.width, pd.height) === 1080 && pd.width % 2 === 0 && pd.height % 2 === 0 ? ok(`„Wie mein Video“: ${pd.width}×${pd.height}`) : fail(`Wie mein Video: ${pd.width}×${pd.height}`);
+    await page.click('[data-testid=format-btn]');
+    await page.click('[data-testid=fmt-9\\:16]');
+    await sleep(300);
+    pd = await saved();
+    const b2 = await box();
+    pd.width === 1080 && pd.height === 1920 && b2.height > b2.width ? ok('Zurück auf 9:16') : fail('Zurück auf 9:16');
+  }
+
+  step('Mischpult: Fader, Balance, Solo/Stumm, Pegel, Lautheit angleichen');
+  {
+    const mixErr0 = pageErrors.length;
+    await page.locator('[data-testid=tool-back]').isVisible().then((v) => v && page.locator('[data-testid=tool-back]').click());
+    await openPanel('audio');
+    await page.click('[data-testid=open-mixer]');
+    await page.waitForSelector('[data-testid=mixer]');
+    const keys = (await page.locator('[data-testid^=strip-]').evaluateAll((els) => els.map((e) => e.dataset.testid.slice(6)))).filter((k) => k !== 'master');
+    keys.length >= 2 ? ok(`Kanalzüge: ${keys.join(', ')} + Gesamt`) : fail('Kanalzüge ' + keys);
+    const k = keys.find((x) => x.startsWith('music')) ?? keys[0];
+    const fader = page.locator(`[data-testid="mix-fader-${k}"]`);
+    await fader.scrollIntoViewIfNeeded();
+    const fb = await fader.boundingBox();
+    const y0 = fb.y + fb.height * 0.25; // Griff bei 0 dB
+    await page.mouse.move(fb.x + fb.width / 2, y0); await page.mouse.down();
+    await page.mouse.move(fb.x + fb.width / 2, y0 + fb.height * 0.3, { steps: 8 }); await page.mouse.up();
+    pd = await saved();
+    const g = pd.tracks?.[k]?.gain;
+    const dbTxt = await page.locator(`[data-testid="mix-db-${k}"]`).innerText();
+    g > 0 && g < 0.6 ? ok(`Fader ${k} runtergezogen: ${dbTxt}`) : fail(`Fader ${k}: gain ${g}`);
+    await page.locator(`[data-testid="mix-pan-${k}"]`).fill('-0.5');
+    await page.click(`[data-testid="mix-solo-${k}"]`);
+    pd = await saved();
+    pd.tracks?.[k]?.pan === -0.5 && pd.tracks?.[k]?.solo ? ok('Balance links 50 und Solo gesetzt') : fail('Balance/Solo ' + JSON.stringify(pd.tracks?.[k]));
+    await page.click(`[data-testid="mix-solo-${k}"]`);
+    await page.click(`[data-testid="mix-mute-${keys[0]}"]`); pd = await saved();
+    const muted = !!pd.tracks?.[keys[0]]?.muted;
+    await page.click(`[data-testid="mix-mute-${keys[0]}"]`);
+    muted ? ok('Stumm-Knopf schaltet die Spur') : fail('Stumm');
+    // Pegel während der Wiedergabe; Fader ändern, ohne dass die Wiedergabe neu startet
+    await page.keyboard.press('Home');
+    await page.click('[data-testid=mix-play]');
+    let lvl = -Infinity;
+    for (let i = 0; i < 20 && !(lvl > -60); i++) { await sleep(150); lvl = parseFloat(await page.locator('[data-meter=master]').getAttribute('data-level')); }
+    const t1 = await page.locator('[data-testid=timeline]').evaluate((el) => +el.dataset.time);
+    await page.mouse.move(fb.x + fb.width / 2, y0 + fb.height * 0.3); await page.mouse.down();
+    await page.mouse.move(fb.x + fb.width / 2, y0 + fb.height * 0.1, { steps: 4 }); await page.mouse.up();
+    await sleep(600);
+    const t2 = await page.locator('[data-testid=timeline]').evaluate((el) => +el.dataset.time);
+    const stillPlaying = (await page.locator('[data-testid=mix-play]').innerText()).includes('Pause');
+    await page.click('[data-testid=mix-play]');
+    pd = await saved();
+    const g2 = pd.tracks?.[k]?.gain ?? 1;
+    lvl > -60 ? ok(`Pegelanzeige beim Abspielen: Gesamt ${lvl.toFixed(1)} dBFS`) : fail('Pegel bleibt stumm ' + lvl);
+    stillPlaying && t2 > t1 && g2 > g ? ok(`Fader während der Wiedergabe bewegt – läuft weiter (${t1.toFixed(2)} → ${t2.toFixed(2)} s), Lautstärke ${g.toFixed(2)} → ${g2.toFixed(2)}`) : fail(`Fader beim Abspielen: ${t1} → ${t2} ${stillPlaying}, gain ${g} → ${g2}`);
+    await page.click('[data-testid=mix-reset]');
+    pd = await saved();
+    !pd.tracks?.[k]?.gain && pd.masterVolume === 1 ? ok('Alles auf 0 dB zurückgesetzt') : fail('Mischpult zurücksetzen');
+    await page.click('[data-testid=lufs-social]');
+    await page.click('[data-testid=mix-normalize]');
+    await page.waitForFunction(() => /Zuletzt/.test(document.querySelector('[data-testid=mix-lufs]')?.textContent || ''), null, { timeout: 180000 }).catch(() => {});
+    pd = await saved();
+    const L = pd.loudness?.measured;
+    typeof L === 'number' && Math.abs(L + 14) <= 1.5 ? ok(`Lautheit angeglichen: ${L} LUFS (Ziel −14), Gesamt ×${pd.masterVolume}`) : fail('Lautheit ' + JSON.stringify(pd.loudness) + ' ' + pd.masterVolume);
+    await page.screenshot({ path: out + `${DEVICE}-mixer.png` });
+    await closePanel();
+    pageErrors.length === mixErr0 ? ok('Mischpult ohne Fehler') : fail('Fehler im Mischpult: ' + pageErrors.slice(mixErr0).join(' | '));
+  }
+
   if (DEVICE === 'tablet') {
     step('Profi-Modus (Desktop-Layout)');
     await page.click('[data-testid=mode-pro]');
@@ -801,7 +881,8 @@ try {
     await page.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2); await page.mouse.down(); await page.mouse.move(sb.x + 80, sb.y + sb.height / 2, { steps: 6 }); await page.mouse.up();
     const w1 = (await page.locator('[data-testid=pro-left]').boundingBox()).width;
     await page.click('[data-testid=ws-audio]');
-    const wsAudio = await page.locator('[data-testid=left-audio]').getAttribute('class');
+    const wsAudio = await page.locator('[data-testid=left-mixer]').getAttribute('class');
+    await page.waitForSelector('[data-testid=pro-left] [data-testid=mixer]');
     await page.click('[data-testid=ws-farbe]');
     await page.waitForSelector('[data-testid=pro-left] [data-testid=scopes-panel]');
     await page.waitForSelector('[data-testid=pro-right] [data-testid=color-panel]');
@@ -811,7 +892,7 @@ try {
     proLit > 20 ? ok('Arbeitsbereich Farbe: Messanzeige links, Farbseite rechts') : fail('Arbeitsbereich Farbe ' + proLit);
     await page.click('[data-testid=ws-audio]');
     await page.screenshot({ path: out + 'tablet-pro.png' });
-    w1 > w0 + 60 && /bg-accent/.test(wsAudio || '') ? ok(`Profi-Layout: Medien links, Inspektor rechts, Trennlinie verschiebbar (${Math.round(w0)} → ${Math.round(w1)} px), Arbeitsbereich Audio`) : fail(`Profi-Layout ${w0}→${w1} ${wsAudio}`);
+    w1 > w0 + 60 && /bg-accent/.test(wsAudio || '') ? ok(`Profi-Layout: Medien links, Inspektor rechts, Trennlinie verschiebbar (${Math.round(w0)} → ${Math.round(w1)} px), Arbeitsbereich Audio mit Mischpult`) : fail(`Profi-Layout ${w0}→${w1} ${wsAudio}`);
     await page.keyboard.press('Escape');
     await page.click('[data-testid=ws-schnitt]');
     await page.click('[data-testid=mode-simple]');
@@ -853,6 +934,15 @@ try {
     const wantH = fast ? 1280 : 1920, wantR = fast ? '60/1' : '30/1';
     vs?.codec_name === 'h264' && vs.height === wantH && vs.r_frame_rate === wantR ? ok(`Video h264 ${vs.width}x${vs.height} ${vs.r_frame_rate}`) : fail('Video-Stream ' + JSON.stringify(vs && { c: vs.codec_name, w: vs.width, h: vs.height, r: vs.r_frame_rate }));
     as?.codec_name === 'aac' ? ok(`Audio aac ${as.sample_rate} Hz`) : fail('Audio-Stream ' + as?.codec_name);
+    // Lautheit im fertigen Video (ffmpeg ebur128) – muss zur Angleichung im Mischpult passen
+    const pdx = await saved();
+    if (pdx.loudness) {
+      let er = '';
+      er = String(spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', out + `${DEVICE}-export.mp4`, '-af', 'ebur128', '-f', 'null', '-']).stderr || '');
+      const m = [...er.matchAll(/I:\s+(-?[\d.]+) LUFS/g)].pop();
+      const Ix = m ? parseFloat(m[1]) : NaN;
+      Math.abs(Ix - pdx.loudness.measured) <= 1.5 ? ok(`Lautheit im Export: ${Ix} LUFS (Mischpult: ${pdx.loudness.measured})`) : fail(`Lautheit im Export ${Ix} statt ${pdx.loudness.measured}`);
+    }
   }
 
   step('Projektverwaltung');

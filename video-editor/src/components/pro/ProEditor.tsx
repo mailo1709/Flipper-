@@ -13,7 +13,7 @@ import Inspector from './Inspector';
 import Splitter from './Splitter';
 
 const LEFT_TABS: { id: PanelId; label: string }[] = [
-  { id: 'library', label: '▦ Medien' }, { id: 'audio', label: '♪ Audio' }, { id: 'text', label: 'T Text' },
+  { id: 'library', label: '▦ Medien' }, { id: 'audio', label: '♪ Audio' }, { id: 'mixer', label: '🎚 Mischpult' }, { id: 'text', label: 'T Text' },
   { id: 'effects', label: '✦ Effekte' }, { id: 'scopes', label: '📊 Messung' }, { id: 'transitions', label: '⧉ Übergänge' }, { id: 'templates', label: '📝 Vorlagen' }, { id: 'edit', label: '✂︎ Mehr' },
 ];
 

@@ -5,7 +5,7 @@ import { loadBuffers, scheduleAudio, type AudioGraph } from './audio';
 import { loadAssets } from './assets';
 import { onMediaReady, gcVideos, pauseAllVideos } from './media';
 import type { Renderer } from './renderer';
-import type { Clip } from '../types';
+import type { Clip, ProjectData } from '../types';
 
 let renderer: Renderer | null = null;
 let graph: AudioGraph | null = null;
@@ -39,13 +39,27 @@ export function requestStill() {
 onMediaReady(() => requestStill());
 
 // Auf Änderungen reagieren
+/** Projekt ohne Mischpult-Regler – ändert sich nur das Mischpult, wird der Ton nicht neu gestartet */
+function withoutMix(d: ProjectData): string {
+  const tracks = Object.fromEntries(Object.entries(d.tracks ?? {}).map(([k, v]) => { const { gain: _g, pan: _p, ...rest } = v; return [k, rest]; }));
+  return JSON.stringify({ ...d, tracks, masterVolume: 0 });
+}
+let lastMixFree = '';
+
+/** Pegel des laufenden Tons (nur während der Wiedergabe) */
+export function audioMeters() { return graph?.meters ?? null; }
+
 useProject.subscribe((s, prev) => {
   if (!s.project) return;
   if (s.project.data !== prev.project?.data) {
     loadAssets(s.project.data.clips.flatMap((c) => [c.assetId, c.transitionIn?.mask])).then(() => requestStill());
     gcVideos(new Set(s.project.data.clips.map((c) => c.id)));
     renderer?.gc(s.project.data);
-    if (s.playing && lastData !== s.project.data) restartAudio();
+    if (s.playing && lastData !== s.project.data) {
+      const key = withoutMix(s.project.data);
+      if (graph && key === lastMixFree) { lastData = s.project.data; graph.update(s.project.data); }
+      else restartAudio();
+    }
   }
   if (!s.playing && (s.time !== prev.time || s.project.data !== prev.project?.data)) requestStill();
 });
@@ -61,7 +75,8 @@ async function restartAudio() {
   if (!useProject.getState().playing) return;
   t0 = now;
   ctxStart = ctx.currentTime + 0.03;
-  graph = scheduleAudio(ctx, project.data, buffers, t0, ctxStart, ctx.destination, { skipTrack });
+  lastMixFree = withoutMix(project.data);
+  graph = scheduleAudio(ctx, project.data, buffers, t0, ctxStart, ctx.destination, { skipTrack, meters: true });
 }
 
 export function currentTime() {
@@ -85,7 +100,8 @@ export async function play(opts: { skipTrack?: Clip['track']; from?: number } = 
   lastData = st.project.data;
   t0 = from;
   ctxStart = ctx.currentTime + 0.06;
-  graph = scheduleAudio(ctx, st.project.data, buffers, t0, ctxStart, ctx.destination, { skipTrack });
+  lastMixFree = withoutMix(st.project.data);
+  graph = scheduleAudio(ctx, st.project.data, buffers, t0, ctxStart, ctx.destination, { skipTrack, meters: true });
   useProject.setState({ playing: true, time: from });
   const loop = () => {
     const s = useProject.getState();
