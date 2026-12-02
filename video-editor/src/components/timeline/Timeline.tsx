@@ -285,9 +285,19 @@ export default function Timeline() {
         className="absolute inset-0 overflow-x-auto overflow-y-auto scroll-thin overscroll-contain"
         style={{ touchAction: 'pan-x pan-y' }}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
+        onContextMenu={(e) => {
+          // Rechtsklick (Trackpad/Maus) auf einen Clip → Kontextmenü wie beim langen Drücken
+          const el = (e.target as HTMLElement).closest('[data-clip]') as HTMLElement | null;
+          if (!el) return;
+          e.preventDefault();
+          const id = el.dataset.clip!;
+          const st = useProject.getState();
+          if (!st.selectedIds.includes(id)) st.select(id);
+          useUI.getState().setMenuClip({ id, x: e.clientX, y: e.clientY, at: Date.now() - 1000 });
+        }}
         onClick={onBackgroundTap} data-testid="timeline" data-zoom={zoom} data-time={time.toFixed(3)}>
         <div style={{ width: contentW + pad * 2, paddingLeft: pad, paddingRight: pad, position: 'relative' }}>
-          <div data-ruler className="sticky top-0 z-20 bg-ink-950/95" style={{ height: RULER_H }}>
+          <div data-ruler className="sticky top-0 z-[28] bg-ink-950/95" style={{ height: RULER_H }}>
             {ticks.map((t) => (
               <div key={t} className="absolute top-0 h-full border-l border-ink-600 text-[10px] text-slate-500 pl-1 leading-[22px]" style={{ left: t * zoom }} data-tick={t}>
                 {fmtTime(t)}{t % 1 ? '.5' : ''}

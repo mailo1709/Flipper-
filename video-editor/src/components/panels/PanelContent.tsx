@@ -43,6 +43,7 @@ function EditPanel() {
       <Tile icon="📤" label="Exportieren" onClick={() => ui.setModal('export')} />
       <Tile icon="📝" label="Vorlage" onClick={() => ui.setPanel('templates')} testid="tile-templates" />
       <Tile icon="📋" label="Einfügen" onClick={pasteAtPlayhead} testid="tile-paste" />
+      <Tile icon="⌨️" label="Tastenkürzel" onClick={() => ui.setModal('keys')} testid="tile-keys" />
       <Tile icon="🖼" label="Bild speichern" onClick={async () => { try { toast('Bild wird erstellt …'); await shareOrDownload(await exportFrame()); } catch (e: any) { toast(String(e?.message || e), 'error'); } }} testid="tile-frame" />
     </div>
   );

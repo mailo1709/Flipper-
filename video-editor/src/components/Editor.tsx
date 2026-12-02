@@ -13,6 +13,9 @@ import BottomBar from './editor/BottomBar';
 import Sheet from './Sheet';
 import PanelContent, { panelTitle } from './panels/PanelContent';
 import RecorderModal from './RecorderModal';
+import ProEditor from './pro/ProEditor';
+import KeyboardModal from './KeyboardModal';
+import { usePro } from '../ui/proStore';
 import ExportModal from './ExportModal';
 import SubtitlesModal from './SubtitlesModal';
 import './inspector/AdvancedSections'; // registriert Effekte/Keyframes/Chroma/Maske/Tempo
@@ -29,6 +32,20 @@ export default function Editor() {
   const setModal = useUI((s) => s.setModal);
   const setPanel = useUI((s) => s.setPanel);
   const tablet = layout === 'tablet';
+  const pro = usePro((s) => s.pro);
+
+  if (tablet && pro) {
+    return (
+      <>
+        <ProEditor />
+        <ClipMenu />
+        {modal === 'record' && <RecorderModal onClose={() => setModal(null)} />}
+        {modal === 'export' && <ExportModal onClose={() => setModal(null)} />}
+        {modal === 'subtitles' && <SubtitlesModal onClose={() => setModal(null)} />}
+        {modal === 'keys' && <KeyboardModal onClose={() => setModal(null)} />}
+      </>
+    );
+  }
 
   return (
     <div className="flex h-full min-h-0 bg-ink-950" data-layout={layout}>
@@ -64,6 +81,7 @@ export default function Editor() {
       {modal === 'record' && <RecorderModal onClose={() => setModal(null)} />}
       {modal === 'export' && <ExportModal onClose={() => setModal(null)} />}
       {modal === 'subtitles' && <SubtitlesModal onClose={() => setModal(null)} />}
+      {modal === 'keys' && <KeyboardModal onClose={() => setModal(null)} />}
     </div>
   );
 }
