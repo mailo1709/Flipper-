@@ -2,6 +2,38 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ═══ Farbschema – alle Oberflächenfarben zentral (RGB-Werte ohne Komma, für Tailwind-Transparenz) ═══
+   Neutral wie in Profi-Schnittprogrammen: Schwarz → Grau → Weiß. Farbe nur als gezielter Akzent. */
+:root {
+  /* Flächen (Hintergrund, Panels, Leisten, Knöpfe) */
+  --ui-950: 10 10 10;     /* #0a0a0a  tiefster Hintergrund, Eingabefelder */
+  --ui-900: 18 18 18;     /* #121212  App-Hintergrund, Leisten */
+  --ui-800: 28 28 28;     /* #1c1c1c  Panels, Seitenleisten */
+  --ui-700: 42 42 42;     /* #2a2a2a  Knöpfe, Chips */
+  --ui-600: 60 60 60;     /* #3c3c3c  Rahmen, Hover */
+  --ui-500: 88 88 88;     /* #585858  gedrückt, Regler-Spur */
+  /* Text und Linien */
+  --tx-50: 250 250 250;
+  --tx-100: 242 242 242;
+  --tx-200: 229 229 229;  /* Haupttext */
+  --tx-300: 212 212 212;
+  --tx-400: 176 176 176;  /* Nebentext (≥ 7:1 auf #1c1c1c) */
+  --tx-500: 145 145 145;  /* Hinweise (≥ 5:1 auf #1c1c1c) */
+  --tx-600: 98 98 98;
+  --tx-700: 70 70 70;
+  --tx-800: 46 46 46;
+  --tx-900: 24 24 24;
+  /* Hervorhebung „ausgewählt/aktiv“ – neutral hell mit dunkler Schrift */
+  --accent: 236 236 236;
+  --accent-600: 196 196 196;
+  --accent-fg: 10 10 10;
+  /* Gezielte Akzente */
+  --danger: 239 68 68;    /* Löschen, Fehler (rot) */
+  --cut: 251 146 60;      /* Schneiden, Zuschneiden (orange) */
+  --warn: 250 204 21;     /* Hinweise, Solo (gelb) */
+  --ok: 74 222 128;       /* Erfolg, bereit (grün) */
+}
+
 html, body, #root { height: 100%; overscroll-behavior: none; }
 #root { height: 100dvh; }
 body {
@@ -12,7 +44,8 @@ body {
   -webkit-touch-callout: none;
   touch-action: manipulation;
   font-family: Inter, system-ui, -apple-system, sans-serif;
-  background: #0b0f17;
+  background: rgb(var(--ui-900));
+  color: rgb(var(--tx-200));
   padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 input, textarea, select { -webkit-user-select: text; user-select: text; }
@@ -20,7 +53,7 @@ textarea, input[type="text"], input[type="search"] { font-size: 16px; } /* verhi
 
 @layer components {
   .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium bg-ink-700 hover:bg-ink-600 active:bg-ink-500 disabled:opacity-40 transition-colors; }
-  .btn-primary { @apply btn bg-accent text-ink-950 hover:bg-cyan-300 active:bg-cyan-200; }
+  .btn-primary { @apply btn bg-accent text-ink-950 hover:bg-accent-600 active:bg-accent-600; }
   .btn-danger { @apply btn bg-hot/80 hover:bg-hot text-white; }
   .btn-ghost { @apply btn bg-transparent hover:bg-ink-700; }
   .icon-btn { @apply inline-flex items-center justify-center rounded-lg w-10 h-10 text-lg bg-ink-700 hover:bg-ink-600 active:bg-ink-500 disabled:opacity-30; }
@@ -31,14 +64,19 @@ textarea, input[type="text"], input[type="search"] { font-size: 16px; } /* verhi
   .label { @apply text-[11px] uppercase tracking-wider text-slate-400 font-semibold; }
   /* Touch-Optionen: mindestens 44 px hoch */
   .opt { @apply inline-flex shrink-0 items-center justify-center gap-1 min-h-[44px] min-w-[44px] rounded-xl px-3 text-sm font-medium bg-ink-700 text-slate-200 active:bg-ink-500 disabled:opacity-35 whitespace-nowrap; }
-  .opt-on { @apply opt bg-accent text-ink-950 font-semibold active:bg-cyan-200; }
+  .opt-on { @apply opt bg-accent text-ink-950 font-semibold active:bg-accent-600; }
   .tool { @apply flex flex-col items-center justify-center gap-0.5 min-w-[64px] h-[56px] px-1 rounded-xl text-[11px] text-slate-300 active:bg-ink-700 disabled:opacity-35 shrink-0; }
   .tool-on { @apply tool text-accent; }
   .tool .ico, .tool-on .ico { @apply text-xl leading-none; }
+  /* Bunte Emoji-Symbole neutral (grau) darstellen – Farbe bleibt den gezielten Akzenten vorbehalten */
+  .emoji-mono { filter: grayscale(1) contrast(1.05); }
+  .tool .ico, .tool-on .ico { filter: grayscale(1) contrast(1.05); }
+  .tool.\!text-hot .ico, .tool.\!text-cut .ico { filter: none; }
 }
 
 input[type="range"] { -webkit-appearance: none; appearance: none; height: 44px; background: transparent; width: 100%; }
-input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #3a4766; }
-input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -12px; border-radius: 50%; background: #22d3ee; border: 3px solid #0b0f17; }
+input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgb(var(--ui-500)); }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -12px; border-radius: 50%; background: rgb(var(--accent)); border: 3px solid rgb(var(--ui-900)); box-shadow: 0 0 0 1px rgb(var(--ui-500)); }
+input[type="checkbox"] { accent-color: rgb(var(--accent)); }
 .scroll-thin::-webkit-scrollbar { height: 6px; width: 6px; }
-.scroll-thin::-webkit-scrollbar-thumb { background: #3a4766; border-radius: 3px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: rgb(var(--ui-500)); border-radius: 3px; }

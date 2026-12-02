@@ -122,6 +122,7 @@ function QualTab({ c }: { c: Clip }) {
   const setQ = (p: Partial<typeof Q>, live = false) => setGrade(c.id, { qual: { ...Q, ...p } }, live);
   const pick = () => {
     useColor.getState().set({
+      pickRaw: true,
       picking: ([r, g, b]) => {
         const [h, s, l] = rgbHsl(r, g, b);
         const cur = useColor.getState();

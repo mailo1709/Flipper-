@@ -3,7 +3,9 @@
 // Startet `vite preview`, testet Offline-Start, Import, Touch-Timeline, Aufnahme und Export.
 import { createRequire } from 'node:module';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
@@ -24,18 +26,39 @@ const ok = (s) => console.log('  ✓', s);
 let failed = false;
 const fail = (s) => { console.log('  ✗', s); failed = true; };
 
-const browser = await chromium.launch({
-  args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader'],
-});
+const LAUNCH_ARGS = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader'];
 const ctxOpts = DEVICE === 'phone'
   ? { ...devices['iPhone 14'], deviceScaleFactor: 1, permissions: ['microphone'] }
   : { viewport: { width: 1366, height: 1024 }, deviceScaleFactor: 1, hasTouch: true, permissions: ['microphone'] };
-const ctx = await browser.newContext(ctxOpts);
-const page = await ctx.newPage();
+// Echtes Browser-Profil auf der Festplatte (wie auf dem Gerät): In einem flüchtigen Kontext hält Chromium
+// den Dateispeicher (OPFS) nur im Arbeitsspeicher und verliert ihn bei langen Exporten.
+const profileDir = mkdtempSync(join(tmpdir(), 'seacut-e2e-'));
+const ctx = await chromium.launchPersistentContext(profileDir, { ...ctxOpts, args: LAUNCH_ARGS });
+const page = ctx.pages()[0] ?? (await ctx.newPage());
 const cdp = await ctx.newCDPSession(page);
 const external = [];
 page.on('request', (r) => { const u = r.url(); if (!u.startsWith(BASE) && !u.startsWith('blob:') && !u.startsWith('data:')) external.push(u); });
-page.on('console', (m) => { if (m.type() === 'error') console.log('   [console]', m.text().slice(0, 300)); });
+page.on('console', (m) => { if (m.type() === 'error' || /\[media\]/.test(m.text())) console.log('   [console]', m.text().slice(0, 300)); });
+let rqFails = 0;
+page.on('requestfailed', async (r) => {
+  if (++rqFails > 3) return;
+  const u = r.url();
+  const info = await page.evaluate(async (u) => {
+    const vids = [...document.querySelectorAll('video')].filter((v) => v.src === u).map((v) => ({ asset: v.dataset.asset, clip: v.dataset.clip, rs: v.readyState, err: v.error?.code }));
+    const names = await new Promise((res) => { const q = indexedDB.open('seacut'); q.onsuccess = () => { try { const g = q.result.transaction('assets').objectStore('assets').getAll(); g.onsuccess = () => res(g.result.filter((a) => vids.some((v) => v.asset === a.id)).map((a) => (a.title ?? a.name) + ' ' + a.path)); } catch (e) { res(String(e)); } }; });
+    // Was liegt gerade noch im Speicher? (Dateien je Ordner + Belegung)
+    const counts = {};
+    try {
+      const root = await navigator.storage.getDirectory();
+      async function walk(d, p) { for await (const [n, h] of d.entries()) { if (h.kind === 'directory') await walk(h, p + n + '/'); else counts[p] = (counts[p] || 0) + 1; } }
+      await walk(root, '');
+    } catch (e) { counts.err = String(e); }
+    const est = await navigator.storage.estimate().catch(() => ({}));
+    const persisted = await navigator.storage.persisted?.().catch(() => null);
+    return { vids, names, counts, usageMB: Math.round((est.usage || 0) / 1e6), quotaMB: Math.round((est.quota || 0) / 1e6), persisted };
+  }, u).catch((e) => String(e));
+  console.log('   [requestfailed]', u.slice(-12), r.failure()?.errorText, r.resourceType(), JSON.stringify(info));
+});
 const pageErrors = [];
 page.on('pageerror', (e) => { pageErrors.push(e.message); console.log('   [pageerror]', e.message); });
 
@@ -87,6 +110,7 @@ async function syncCheck(label) {
   const under = (vis.center - vis.tickX) / r.z;
   Math.abs(r.sl - want) < 3 && Math.abs(under - Math.min(r.t, r.max / r.z)) < 0.05 ? ok(`Abspielkopf synchron (${label})`) : fail(`Abspielkopf asynchron (${label}): scroll ${r.sl.toFixed(0)}/${want.toFixed(0)}, sichtbar ${under.toFixed(2)} s statt ${r.t} s`);
 }
+
 const clipStart = (loc) => loc.evaluate((el) => parseFloat(el.style.left));
 
 try {
@@ -371,6 +395,7 @@ try {
   await closePanel();
   // Gruppe: eingefügtes Overlay mit überlappenden Clips verbinden
   await page.locator('[data-testid=tool-group]').click();
+  await page.waitForFunction(() => /gruppiert|Keine überlappenden/.test(document.body.innerText), null, { timeout: 5000 }).catch(() => {});
   pd = await saved();
   const grp = pd.clips.filter((c) => c.group);
   grp.length >= 2 && new Set(grp.map((c) => c.group)).size === 1 ? ok(`Gruppe aus ${grp.length} Clips`) : fail('Gruppieren: ' + grp.length);
@@ -784,6 +809,83 @@ try {
     pageErrors.length === colErr0 ? ok('Farbseite ohne Fehler') : fail('Fehler auf der Farbseite: ' + pageErrors.slice(colErr0).join(' | '));
   }
 
+  step('Farbwähler: Farbring, Feld, Deckkraft, HEX, alt/neu, Pipette, zuletzt benutzt');
+  {
+    const cpErr0 = pageErrors.length;
+    await page.locator('[data-testid=tool-back]').isVisible().then((v) => v && page.locator('[data-testid=tool-back]').click());
+    const tc = page.locator('[data-testid=clip-text]').first();
+    const tStart = await tc.evaluate((el) => el.dataset.clip);
+    pd = await saved();
+    const tClip = pd.clips.find((c) => c.id === tStart) ?? pd.clips.find((c) => c.text);
+    const textColor = async () => { const d = await saved(); return d.clips.find((c) => c.id === tClip.id)?.text; };
+    await page.keyboard.press('Home'); for (let i = 0; i < Math.round((tClip.start + 0.6) * 30); i++) await page.keyboard.press('ArrowRight');
+    await selectClip(tc);
+    await tool('clip-textstyle');
+    const before = (await textColor()).color;
+    await page.click('[data-testid=color-text]');
+    await page.waitForSelector('[data-testid=cp-panel]');
+    const histBefore = await page.evaluate(() => 0);
+    // Ring: Farbton Blau (unten links ≈ 240° → im Bildschirm-Winkel 240° = unten links? hier: rechts=0°, unten=90°, links=180°, oben=270°)
+    const area = await page.locator('[data-testid=cp-area]').boundingBox();
+    const cx = area.x + area.width / 2, cy = area.y + area.height / 2, R = area.width / 2 - 12;
+    const at = (deg) => ({ x: cx + Math.cos((deg * Math.PI) / 180) * R, y: cy + Math.sin((deg * Math.PI) / 180) * R });
+    await page.mouse.move(at(0).x, at(0).y); await page.mouse.down();
+    await page.mouse.move(at(120).x, at(120).y, { steps: 6 });
+    await page.mouse.move(at(240).x, at(240).y, { steps: 6 });
+    const liveMid = (await textColor()).color; // schon während des Ziehens gespeichert (live)
+    await page.mouse.up();
+    // Feld: oben rechts = volle Sättigung, volle Helligkeit
+    const sv = await page.locator('[data-testid=cp-sv]').boundingBox();
+    await page.mouse.click(sv.x + sv.width - 2, sv.y + 2);
+    let c1 = (await textColor()).color;
+    const hue = await page.evaluate((h) => { const r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let x = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return Math.round((x * 60 + 360) % 360); }, c1);
+    liveMid !== before && Math.abs(hue - 240) < 8 && /^#[0-9a-f]{6}$/.test(c1) ? ok(`Farbring + Feld: Farbe live geändert (${before} → ${c1}, Farbton ${hue}°)`) : fail(`Farbring: ${before} → live ${liveMid} → ${c1} (Farbton ${hue})`);
+    // HEX eintippen
+    await page.fill('[data-testid=cp-hex]', '#FF8000');
+    c1 = (await textColor()).color;
+    const rIn = await page.locator('[data-testid=cp-r]').inputValue();
+    c1 === '#ff8000' && rIn === '255' ? ok('HEX eingetippt → #ff8000, RGB-Felder folgen (R 255)') : fail(`HEX: ${c1}, R ${rIn}`);
+    await page.fill('[data-testid=cp-g]', '64');
+    c1 = (await textColor()).color;
+    c1 === '#ff4000' ? ok('RGB eingetippt (G 64) → #ff4000') : fail('RGB: ' + c1);
+    // Deckkraft auf ~50 %
+    const al = await page.locator('[data-testid=cp-alpha]').boundingBox();
+    await page.mouse.click(al.x + al.width / 2, al.y + al.height / 2);
+    c1 = (await textColor()).color;
+    const a = parseInt(c1.slice(7, 9), 16) / 255;
+    c1.length === 9 && Math.abs(a - 0.5) < 0.06 ? ok(`Deckkraft 50 % → ${c1}`) : fail('Deckkraft ' + c1);
+    // Alt/Neu: „Alt“ stellt die Ausgangsfarbe wieder her
+    await page.click('[data-testid=cp-old]');
+    c1 = (await textColor()).color;
+    c1 === before ? ok('„Alt“ stellt die vorherige Farbe wieder her') : fail(`Alt: ${c1} statt ${before}`);
+    await page.fill('[data-testid=cp-hex]', '#22AA55');
+    // Pipette: ins Vorschaubild tippen
+    await page.click('[data-testid=cp-eyedrop]');
+    await page.waitForSelector('[data-testid=cp-picking]');
+    const pv = await page.locator('[data-testid=preview-canvas]').boundingBox();
+    await page.mouse.click(pv.x + pv.width * 0.3, pv.y + pv.height * 0.3);
+    await page.waitForSelector('[data-testid=cp-panel]', { timeout: 5000 }).catch(() => {});
+    const picked = (await textColor()).color;
+    picked !== '#22aa55' && /^#[0-9a-f]{6}$/.test(picked) ? ok(`Pipette nimmt Farbe aus der Vorschau: ${picked}`) : fail('Pipette ' + picked);
+    await page.click('[data-testid=cp-done]');
+    // Zuletzt benutzt + Rückgängig
+    await page.click('[data-testid=color-text]');
+    const recentN = await page.locator('[data-testid=cp-recent-color]').count();
+    recentN >= 2 ? ok(`Zuletzt benutzte Farben: ${recentN}`) : fail('Zuletzt benutzt ' + recentN);
+    await page.locator('[data-testid=cp-recent-color]').nth(1).click();
+    const fromRecent = (await textColor()).color;
+    await page.click('[data-testid=cp-done]');
+    await page.evaluate(() => document.activeElement?.blur?.());
+    await page.keyboard.press('Control+z');
+    const undone = (await textColor()).color;
+    fromRecent !== picked && undone === picked ? ok(`Farbe aus „Zuletzt“ übernommen (${fromRecent}), Rückgängig → ${undone}`) : fail(`Zuletzt/Undo: ${fromRecent} → ${undone} (vorher ${picked})`);
+    await page.click('[data-testid=color-text]');
+    await page.screenshot({ path: out + `${DEVICE}-colorpicker.png` });
+    await page.click('[data-testid=cp-done]');
+    await closePanel();
+    pageErrors.length === cpErr0 ? ok('Farbwähler ohne Fehler') : fail('Fehler im Farbwähler: ' + pageErrors.slice(cpErr0).join(' | '));
+  }
+
   step('Format jederzeit ändern (oben im Editor)');
   {
     const box = () => page.locator('[data-testid=preview-canvas]').boundingBox();
@@ -983,7 +1085,8 @@ try {
   failed = true;
   await page.screenshot({ path: out + 'error.png' }).catch(() => {});
 } finally {
-  await browser.close();
+  await ctx.close();
+  rmSync(profileDir, { recursive: true, force: true });
   server?.kill();
 }
 console.log(failed ? '\nFEHLGESCHLAGEN' : '\nALLE TESTS OK');

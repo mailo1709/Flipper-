@@ -3,7 +3,7 @@ import { getAsset } from '../../engine/assets';
 import type { Clip } from '../../types';
 import { updateClip } from '../../store/actions';
 import { registerPanel } from '../panels/registry';
-import { registerClipTools } from '../editor/clipTools';
+import { registerClipTools, type ClipTool } from '../editor/clipTools';
 import { Row, Slider, pct } from './controls';
 import { copySelected, freezeFrame, toggleGroup, moveLayer, rotate90 } from '../../store/editActions';
 
@@ -56,8 +56,8 @@ registerPanel('clip-crop', 'Zuschneiden & Drehen', (c) => { const a = getAsset(c
 
 registerClipTools((c, kind) => {
   const visual = (c.track === 'video' || c.track === 'overlay') && kind !== 'audio';
-  const t: { id: string; icon: string; label: string; action?: (c: Clip) => void }[] = [];
-  if (visual) t.push({ id: 'clip-crop', icon: '⛶', label: 'Zuschneiden' });
+  const t: ClipTool[] = [];
+  if (visual) t.push({ id: 'clip-crop', icon: '⛶', label: 'Zuschneiden', tone: 'cut' });
   if (visual && kind === 'video') t.push({ id: 'freeze', icon: '❄︎', label: 'Standbild', action: (x) => freezeFrame(x) });
   t.push({ id: 'copy', icon: '⎘', label: 'Kopieren', action: () => copySelected() });
   if (c.track !== 'video') t.push({ id: 'group', icon: '🔗', label: c.group ? 'Trennen' : 'Gruppieren', action: (x) => toggleGroup(x) });

@@ -57,14 +57,14 @@ export default function Home() {
       <div className="max-w-6xl mx-auto p-4 sm:p-6 flex flex-col gap-5">
         <header className="flex items-center gap-3 justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-400 to-fuchsia-500 grid place-items-center text-2xl font-black text-ink-950">S</div>
+            <div className="w-11 h-11 rounded-2xl bg-accent text-accent-fg grid place-items-center text-2xl font-black text-ink-950">S</div>
             <div><h1 className="text-2xl font-extrabold tracking-tight leading-none">SeaCut</h1><p className="text-slate-400 text-xs" data-testid="version">v{APP_VERSION} · offline</p></div>
           </div>
           <StorageBadge compact />
         </header>
 
         {crashed && (
-          <div className="panel p-3 flex items-center gap-3 !border-amber-500/60 bg-amber-500/10" data-testid="crash-banner">
+          <div className="panel p-3 flex items-center gap-3 !border-warn/60 bg-warn/10" data-testid="crash-banner">
             <div className="flex-1 text-sm">Weiter, wo du aufgehört hast: <b>„{crashed.name}“</b> (alles ist gespeichert).</div>
             <button className="btn-primary" onClick={() => useProject.getState().open(crashed)}>Weiter bearbeiten</button>
             <button className="opt" onClick={() => { markOpen(null); setCrashId(null); }}>✕</button>
@@ -77,7 +77,7 @@ export default function Home() {
           {tiles.map((t) => (
             <button key={t.label} className="panel p-2 py-3 flex flex-col items-center gap-1 hover:bg-ink-700 active:scale-95 transition" data-testid={t.testid}
               onClick={() => t.id === 'downloads' ? useUI.getState().setModal('downloads') : t.id === 'import' ? importRef.current?.click() : setSheet(t.id)}>
-              <span className="text-2xl font-black leading-none h-7 grid place-items-center">{t.icon}</span>
+              <span className="text-2xl font-black leading-none h-7 grid place-items-center emoji-mono">{t.icon}</span>
               <span className="text-[11px] text-center leading-tight">{t.label}</span>
               {t.sub && <span className="text-[10px] text-slate-500">{t.sub}</span>}
             </button>

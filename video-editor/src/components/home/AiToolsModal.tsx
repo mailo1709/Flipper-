@@ -25,9 +25,9 @@ export default function AiToolsModal({ onClose }: { onClose: () => void }) {
   const [model, setModel] = useState<boolean | null>(null);
   useEffect(() => { modelStatus().then((s) => setModel(s.ready)).catch(() => setModel(false)); }, []);
   const badge = (s: typeof TOOLS[number]['status']) =>
-    s === 'ok' ? <span className="chip !bg-emerald-600/30 !text-emerald-300">bereit</span>
-      : s === 'model' ? (model ? <span className="chip !bg-emerald-600/30 !text-emerald-300">bereit</span> : <span className="chip !bg-amber-600/30 !text-amber-300">Modell laden</span>)
-      : s === 'soon' ? <span className="chip">bald</span> : <span className="chip !bg-rose-700/30 !text-rose-300">nicht möglich</span>;
+    s === 'ok' ? <span className="chip !bg-ok/30 !text-ok">bereit</span>
+      : s === 'model' ? (model ? <span className="chip !bg-ok/30 !text-ok">bereit</span> : <span className="chip !bg-warn/30 !text-warn">Modell laden</span>)
+      : s === 'soon' ? <span className="chip">bald</span> : <span className="chip !bg-hot/30 !text-hot">nicht möglich</span>;
   return (
     <Modal title="✨ KI-Werkzeuge (alles auf dem Gerät)" onClose={onClose}>
       <div className="flex flex-col gap-2" data-testid="ai-tools">

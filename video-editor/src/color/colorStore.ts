@@ -12,10 +12,12 @@ interface ColorUI {
   tab: ColorTab;
   /** Pipette aktiv: nächstes Tippen in die Vorschau misst die Farbe */
   picking: null | ((rgb: [number, number, number]) => void);
+  /** Pipette misst die Farbe ohne Farbkorrektur (Farbseite) oder so, wie man sie sieht (Farbwähler) */
+  pickRaw: boolean;
   set(p: Partial<Omit<ColorUI, 'set'>>): void;
 }
 export const useColor = create<ColorUI>((set) => ({
-  compare: false, split: 0.5, scope: 'wave', tab: 'basis', picking: null,
+  compare: false, split: 0.5, scope: 'wave', tab: 'basis', picking: null, pickRaw: true,
   set: (p) => set(p),
 }));
 

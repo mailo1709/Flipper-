@@ -64,15 +64,23 @@ async function getHandle(path: string): Promise<FileSystemFileHandle> {
 }
 
 export async function readFile(path: string): Promise<File | Blob> {
+  let why = '';
   if (await hasOpfs()) {
     try {
       return await (await getHandle(path)).getFile();
-    } catch {
-      /* evtl. im Fallback gespeichert */
+    } catch (e: any) {
+      why = ` (${e?.name || e})`;
+    }
+    // Zwischengespeicherte Ordner-Handles können veralten → einmal frisch von der Wurzel aus suchen
+    try {
+      dirs.clear();
+      return await (await getHandle(path)).getFile();
+    } catch (e: any) {
+      why = ` (${e?.name || e})`; /* evtl. im Fallback gespeichert */
     }
   }
   const row = await db.blobs.get(path);
-  if (!row) throw new Error('Datei nicht gefunden: ' + path);
+  if (!row) throw new Error('Datei nicht gefunden: ' + path + why);
   return row.blob;
 }
 
@@ -108,6 +116,11 @@ export async function openFileWriter(path: string): Promise<FileWriter> {
 }
 
 const urlCache = new Map<string, Promise<string>>();
+/** Neuen Object-URL erzwingen (der alte kann ungültig werden, wenn der Speicher die Datei neu öffnet) */
+export function freshFileUrl(path: string): Promise<string> {
+  urlCache.delete(path);
+  return fileUrl(path);
+}
 /** Object-URL für eine gespeicherte Datei (gecacht) */
 export function fileUrl(path: string): Promise<string> {
   let p = urlCache.get(path);

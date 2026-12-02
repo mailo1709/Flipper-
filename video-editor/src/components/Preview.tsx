@@ -85,7 +85,7 @@ export default function Preview() {
     const pk = useColor.getState().picking;
     if (pk) {
       const r = rendRef.current, st = useProject.getState(), box = (e.target as HTMLElement).getBoundingClientRect();
-      if (r && st.project) pk(r.pick(st.project.data, st.time, (e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height));
+      if (r && st.project) pk(r.pick(st.project.data, st.time, (e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height, useColor.getState().pickRaw));
       drag.current = null;
       return;
     }

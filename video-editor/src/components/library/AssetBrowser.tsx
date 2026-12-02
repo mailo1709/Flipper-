@@ -124,7 +124,7 @@ const AudioRow = memo(function AudioRow({ a }: { a: Asset }) {
         </div>
       </div>
       <button className="w-9 h-11 shrink-0 text-slate-400" onClick={() => assetActions(a)} aria-label="Ausschnitt speichern" data-testid="trim-asset">✂︎</button>
-      <button className={`w-11 h-11 text-xl shrink-0 ${a.favorite ? 'text-amber-400' : 'text-slate-600'}`} onClick={() => db.assets.update(a.id, { favorite: a.favorite ? 0 : 1 })} aria-label="Favorit">★</button>
+      <button className={`w-11 h-11 text-xl shrink-0 ${a.favorite ? 'text-warn' : 'text-slate-600'}`} onClick={() => db.assets.update(a.id, { favorite: a.favorite ? 0 : 1 })} aria-label="Favorit">★</button>
       <button className="w-11 h-11 shrink-0 rounded-xl bg-accent text-ink-950 font-bold text-xl mr-1" onClick={() => { stopPreview(); addAsset(a); toast(useProject.getState().project ? 'Hinzugefügt' : 'Öffne zuerst ein Projekt, dann kannst du es einfügen', useProject.getState().project ? 'ok' : 'info'); }} aria-label="Hinzufügen" data-testid="add-asset">＋</button>
     </div>
   );
@@ -187,7 +187,7 @@ const Thumb = memo(function Thumb({ a }: { a: Asset }) {
       </button>
       {a.kind === 'video' && a.duration && <span className="absolute bottom-1 left-1 text-[10px] bg-black/70 px-1 rounded pointer-events-none">{fmtTime(a.duration)}</span>}
       {a.kind === 'video' && <button className="absolute bottom-0 right-0 w-11 h-11 grid place-items-end justify-items-end p-1 text-sm drop-shadow" onClick={() => assetActions(a)} aria-label="Ton aus Video extrahieren" data-testid="extract-audio">🔊</button>}
-      <button className={`absolute top-0 right-0 w-11 h-11 grid place-items-start justify-items-end p-1 text-base drop-shadow ${a.favorite ? 'text-amber-400' : 'text-white/50'}`} onClick={() => db.assets.update(a.id, { favorite: a.favorite ? 0 : 1 })} aria-label="Favorit">★</button>
+      <button className={`absolute top-0 right-0 w-11 h-11 grid place-items-start justify-items-end p-1 text-base drop-shadow ${a.favorite ? 'text-warn' : 'text-white/50'}`} onClick={() => db.assets.update(a.id, { favorite: a.favorite ? 0 : 1 })} aria-label="Favorit">★</button>
     </div>
   );
 });

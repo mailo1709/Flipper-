@@ -25,13 +25,13 @@ export default function StorageBadge({ compact = false }: { compact?: boolean })
         <div className="h-1.5 rounded bg-ink-600 overflow-hidden"><div className="h-full bg-accent" style={{ width: pct + '%' }} /></div>
       </div>
       <button
-        className={`chip ${info.persisted ? '!bg-emerald-500/20 !text-emerald-300' : '!bg-amber-500/20 !text-amber-300'}`}
+        className={`chip ${info.persisted ? '!bg-ok/20 !text-ok' : '!bg-warn/20 !text-warn'}`}
         title="Dauerhafter Speicher verhindert, dass Safari Daten automatisch löscht"
         onClick={async () => { await requestPersist(); refresh(); }}
       >
         {info.persisted ? '🔒 dauerhaft' : '⚠️ nicht dauerhaft'}
       </button>
-      <span className={`chip ${sw.offlineReady ? '!bg-emerald-500/20 !text-emerald-300' : ''}`}>{sw.offlineReady ? '✈️ offline bereit' : '⏳ Offline-Cache …'}</span>
+      <span className={`chip ${sw.offlineReady ? '!bg-ok/20 !text-ok' : ''}`}>{sw.offlineReady ? '✈️ offline bereit' : '⏳ Offline-Cache …'}</span>
     </div>
   );
 }

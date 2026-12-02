@@ -1,7 +1,9 @@
 // Werkzeuge je nach Clip-Art (wird in späteren Etappen erweitert)
 import type { Clip } from '../../types';
 
-export interface ClipTool { id: string; icon: string; label: string; action?: (c: Clip) => void }
+/** tone: gezielte Akzentfarbe (cut = Schneiden/Zuschneiden, danger = Löschen) */
+export interface ClipTool { id: string; icon: string; label: string; action?: (c: Clip) => void; tone?: 'cut' | 'danger' }
+export const toneClass = (t?: ClipTool['tone']) => (t === 'cut' ? '!text-cut' : t === 'danger' ? '!text-hot' : '')
 const extra: ((c: Clip, kind?: string) => ClipTool[])[] = [];
 export function registerClipTools(fn: (c: Clip, kind?: string) => ClipTool[]) { extra.push(fn); }
 

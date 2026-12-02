@@ -135,7 +135,7 @@ export default function Mixer() {
       <div className="flex gap-1.5 flex-wrap items-center shrink-0">
         <button className="opt !min-h-[36px] !text-xs" onClick={() => togglePlay()} data-testid="mix-play">{playing ? '⏸ Pause' : '▶ Abspielen'}</button>
         <button className="opt !min-h-[36px] !text-xs" onClick={resetMixer} data-testid="mix-reset">⟲ Alles auf 0 dB</button>
-        {solo && <span className="text-[11px] text-amber-300">Solo aktiv – nur gelbe Spuren klingen</span>}
+        {solo && <span className="text-[11px] text-warn">Solo aktiv – nur gelbe Spuren klingen</span>}
       </div>
       {!ch.length && <p className="text-sm text-slate-400 shrink-0">Noch kein Ton im Projekt. Füge Musik, Sounds, ein Voiceover oder ein Video mit Ton hinzu.</p>}
       <div className="flex gap-2 overflow-x-auto scroll-thin pb-2 shrink-0">
@@ -147,7 +147,7 @@ export default function Mixer() {
             <div className="text-[10px] text-slate-400 -mt-1">{!c.state.pan ? 'Mitte' : c.state.pan < 0 ? `L ${Math.round(-c.state.pan * 100)}` : `R ${Math.round(c.state.pan * 100)}`}</div>
             <div className="flex gap-1">
               <button className={`w-8 h-8 rounded-md text-xs font-bold ${c.state.muted ? 'bg-hot text-white' : 'bg-ink-600'}`} onClick={() => setChannel(c.key, { muted: !c.state.muted })} data-testid={`mix-mute-${c.key}`} title="Stumm">M</button>
-              <button className={`w-8 h-8 rounded-md text-xs font-bold ${c.state.solo ? 'bg-amber-400 text-ink-950' : 'bg-ink-600'}`} onClick={() => setChannel(c.key, { solo: !c.state.solo })} data-testid={`mix-solo-${c.key}`} title="Solo">S</button>
+              <button className={`w-8 h-8 rounded-md text-xs font-bold ${c.state.solo ? 'bg-warn text-ink-950' : 'bg-ink-600'}`} onClick={() => setChannel(c.key, { solo: !c.state.solo })} data-testid={`mix-solo-${c.key}`} title="Solo">S</button>
             </div>
           </Strip>
         ))}

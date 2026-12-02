@@ -83,6 +83,7 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 - **Zuschneiden/Spiegeln/Drehen:** Clip → *Zuschneiden*. **Standbild:** Video-Clip → *Standbild* (friert das Bild am Abspielkopf 3 s ein).
 - **Klang:** Ton-Clip → *Klang* (Equalizer, Hall, Echo …). **Lautstärke-Verlauf:** *Lautstärke* → „◆ Punkt am Abspielkopf“.
 - **Looks:** Clip → *Filter* → *Looks* – oder „＋ .cube laden“ für eigene LUTs.
+- **Farbwähler** (Textfarbe, Kontur, Box, Highlight, Green-Screen-Farbe, Hintergrund): auf das Farbfeld tippen → **Farbring** (Farbton) mit **Feld** in der Mitte (Sättigung/Helligkeit), **Deckkraft**-Regler, **HEX** und **R/G/B/A** zum Eintippen, **Alt/Neu**-Vergleich (auf „Alt“ tippen = zurück), **💧 Pipette** (ins Vorschaubild tippen) und **zuletzt benutzte Farben**. Die Farbe ändert sich schon beim Ziehen; ein Rückgängig nimmt die ganze Geste zurück.
 - **Farbseite:** Clip → *🎨 Farbe* (im Profi-Modus: Arbeitsbereich *Farbe* mit großer Messanzeige links):
   - *Grundlagen:* Helligkeit, Kontrast, Sättigung, Wärme, Schatten, Lichter, Dynamik, Grün↔Magenta, Looks.
   - *Farbräder:* Tiefen, Mitten, Lichter, Gesamt – Punkt in eine Farbe ziehen färbt diesen Helligkeitsbereich, der Regler darunter macht ihn heller/dunkler. Doppelt tippen = Mitte.
@@ -239,6 +240,8 @@ Neue Versionen lädt die App im Hintergrund, sobald sie mit Internet geöffnet i
 ---
 
 ## 9. Für Entwickler
+
+**Farbschema:** Alle Oberflächenfarben stehen zentral als Variablen in `src/index.css` (`:root`): Flächen `--ui-950 … --ui-500`, Text `--tx-50 … --tx-900`, Hervorhebung `--accent`, Akzente `--danger` (Löschen, rot), `--cut` (Schneiden/Zuschneiden, orange), `--warn`, `--ok`. Tailwind liest sie über `tailwind.config.js` (`ink-*`, `slate-*`, `accent`, `hot`, `cut`, `warn`, `ok`). Zum Umfärben reicht es, die Werte dort zu ändern.
 
 ```bash
 cd video-editor

@@ -1,4 +1,5 @@
 import type { TextStyle } from '../../types';
+import ColorField from '../color/ColorPicker';
 import { updateText } from '../../store/actions';
 import { useProject } from '../../store/projectStore';
 import { useAllFonts } from '../../library/fonts';
@@ -39,12 +40,12 @@ export function TextStyleSection({ id, t }: { id: string; t: TextStyle }) {
       </div>
       <Row label="Größe"><Slider value={t.size} min={20} max={260} step={1} onChange={(v, l) => set({ size: v }, l)} /></Row>
       <div className="grid grid-cols-3 gap-2">
-        <Row label="Farbe"><input type="color" value={t.color} onChange={(e) => set({ color: e.target.value })} className="w-full h-11 rounded bg-transparent" /></Row>
-        <Row label="Kontur"><input type="color" value={t.outlineColor} onChange={(e) => set({ outlineColor: e.target.value })} className="w-full h-11 rounded bg-transparent" /></Row>
-        <Row label="Box"><input type="color" value={t.boxColor.startsWith('#') ? t.boxColor.slice(0, 7) : '#000000'} onChange={(e) => set({ boxColor: e.target.value + 'cc' })} className="w-full h-11 rounded bg-transparent" /></Row>
+        <Row label="Farbe"><ColorField label="Textfarbe" value={t.color} onChange={(v, l) => set({ color: v }, l)} testid="color-text" /></Row>
+        <Row label="Kontur"><ColorField label="Konturfarbe" value={t.outlineColor} onChange={(v, l) => set({ outlineColor: v }, l)} testid="color-outline" /></Row>
+        <Row label="Box"><ColorField label="Boxfarbe" value={t.boxColor} onChange={(v, l) => set({ boxColor: v }, l)} testid="color-box" /></Row>
       </div>
       {t.highlightColor !== undefined && (
-        <Row label="Highlight-Farbe (Wort-für-Wort)"><input type="color" value={t.highlightColor} onChange={(e) => set({ highlightColor: e.target.value })} className="w-full h-11 rounded bg-transparent" /></Row>
+        <Row label="Highlight-Farbe (Wort-für-Wort)"><ColorField label="Highlight-Farbe" value={t.highlightColor} onChange={(v, l) => set({ highlightColor: v }, l)} testid="color-highlight" /></Row>
       )}
       <Row label="Konturstärke"><Slider value={t.outlineWidth} min={0} max={20} step={0.5} onChange={(v, l) => set({ outlineWidth: v }, l)} /></Row>
       <Row label="Schatten"><Slider value={t.shadowBlur} min={0} max={60} step={1} onChange={(v, l) => set({ shadowBlur: v, shadowOffset: v > 0 ? Math.max(2, t.shadowOffset) : 0 }, l)} /></Row>

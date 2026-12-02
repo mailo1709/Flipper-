@@ -25,10 +25,10 @@ export const PANEL_TITLES: Partial<Record<PanelId, string>> = {
 };
 export const panelTitle = (p: PanelId) => PANEL_TITLES[p] ?? extraPanelTitle(p) ?? '';
 
-function Tile({ icon, label, onClick, testid }: { icon: string; label: string; onClick: () => void; testid?: string }) {
+function Tile({ icon, label, onClick, testid, tone }: { icon: string; label: string; onClick: () => void; testid?: string; tone?: 'cut' | 'danger' }) {
   return (
     <button className="flex flex-col items-center justify-center gap-1 min-h-[76px] rounded-2xl bg-ink-700 active:bg-ink-500 text-xs" onClick={onClick} data-testid={testid}>
-      <span className="text-2xl">{icon}</span>{label}
+      <span className={`text-2xl ${tone === 'cut' ? 'text-cut' : tone === 'danger' ? 'text-hot' : 'emoji-mono'}`}>{icon}</span>{label}
     </button>
   );
 }
@@ -37,7 +37,7 @@ function EditPanel() {
   const ui = useUI.getState();
   return (
     <div className="p-3 grid grid-cols-3 sm:grid-cols-4 gap-2 overflow-y-auto h-full content-start">
-      <Tile icon="✂︎" label="Teilen" onClick={splitAtPlayhead} />
+      <Tile icon="✂︎" label="Teilen" onClick={splitAtPlayhead} tone="cut" />
       <Tile icon="🎙️" label="Voiceover" onClick={() => ui.setModal('record')} />
       <Tile icon="⚙️" label="Projekt" onClick={() => ui.setPanel('project')} testid="tile-project" />
       <Tile icon="📱" label="Medien" onClick={() => ui.setPanel('library')} />
@@ -55,8 +55,8 @@ function AudioPanel() {
   return (
     <div className="flex flex-col h-full min-h-0">
       <div className="px-2 pb-2 shrink-0 grid grid-cols-2 gap-2">
-        <button className="opt !bg-amber-500/20 !text-amber-300" onClick={() => useUI.getState().setModal('record')} data-testid="record">🎙️ Voiceover</button>
-        <button className="opt !bg-emerald-500/20 !text-emerald-300" onClick={() => useUI.getState().setPanel('mixer')} data-testid="open-mixer">🎚 Mischpult</button>
+        <button className="opt" onClick={() => useUI.getState().setModal('record')} data-testid="record">🎙️ Voiceover</button>
+        <button className="opt" onClick={() => useUI.getState().setPanel('mixer')} data-testid="open-mixer">🎚 Mischpult</button>
       </div>
       <div className="flex-1 min-h-0"><LibraryPanel tabs={['music', 'sfx', 'voice']} /></div>
     </div>
@@ -102,7 +102,7 @@ export default function PanelContent({ panel }: { panel: PanelId }) {
     case 'audio': return <AudioPanel />;
     case 'text': return (
       <div className="flex flex-col h-full min-h-0">
-        <div className="px-2 pb-1 shrink-0"><button className="opt w-full !bg-violet-500/20 !text-violet-200" onClick={() => useUI.getState().setModal('subtitles')} data-testid="auto-subs">🗣 Auto-Untertitel aus Voiceover</button></div>
+        <div className="px-2 pb-1 shrink-0"><button className="opt w-full" onClick={() => useUI.getState().setModal('subtitles')} data-testid="auto-subs">🗣 Auto-Untertitel aus Voiceover</button></div>
         <div className="flex-1 min-h-0"><TextTab /></div>
       </div>
     );
