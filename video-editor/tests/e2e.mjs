@@ -1791,10 +1791,12 @@ try {
   const stTxt = await page.locator('[data-testid=all-projects] [data-testid=project-status]').first().innerText().catch(() => '');
   /Fertig/.test(stTxt) ? ok('Projekt-Status „Fertig“ gesetzt und angezeigt') : fail('Projekt-Status: ' + stTxt);
   let chkMsg = '';
-  page.once('dialog', (dlg) => { chkMsg = dlg.message(); dlg.dismiss(); });
+  const onChk = (dlg) => { chkMsg = dlg.message(); dlg.dismiss(); };
+  page.once('dialog', onChk);
   await menu(); await page.click('[data-testid=pa-check]');
   await page.waitForFunction(() => document.body.innerText.includes('Alle Medien vorhanden'), null, { timeout: 8000 }).catch(() => {});
   const allThere = await page.evaluate(() => document.body.innerText.includes('Alle Medien vorhanden'));
+  page.off('dialog', onChk);
   allThere || /fehlen/.test(chkMsg) ? ok('Fehlende-Medien-Prüfung: ' + (allThere ? 'alle vorhanden' : chkMsg.split('\n')[0])) : fail('Medien-Prüfung ohne Ergebnis');
   if (await page.locator('[data-testid=project-actions]').count()) await page.keyboard.press('Escape');
   await menu(); await page.click('[data-testid=pa-duplicate]');
