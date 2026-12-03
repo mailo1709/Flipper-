@@ -200,6 +200,8 @@ export interface Clip {
   autoSub?: boolean;
   /** Von der KI-Regie erzeugt (wird beim erneuten Erstellen ersetzt) */
   ai?: boolean;
+  /** Aufnahme aus dem Teleprompter (Abschnitts-ID) */
+  take?: string;
   /** Person freistellen (Hintergrund entfernen, MediaPipe) */
   cutout?: boolean;
   /** Farbkorrektur (manuell oder Auto-Farbe), wirkt zusätzlich zum Filter */
@@ -259,6 +261,10 @@ export interface ProjectData {
   range?: { in?: number; out?: number };
   /** Zuletzt benutzte Einstellungen der KI-Regie (für Anweisungen wie „kürzer“) */
   aiDirector?: Record<string, unknown>;
+  /** Teleprompter: Skript, Abschnitte und Aufnahmen */
+  prompter?: import('./prompter/sections').PrompterState;
+  /** Story Factory: Produktionsplan */
+  story?: import('./story/plan').StoryPlan;
 }
 
 export interface Project {
@@ -269,6 +275,8 @@ export interface Project {
   data: ProjectData;
   thumb?: string; // data-URL
   archived?: boolean;
+  /** Arbeitsstand: Idee, In Arbeit, Fertig, Gepostet */
+  status?: import('./library/projectCheck').ProjectStatus;
 }
 
 export interface ProjectVersion { id?: number; projectId: string; at: number; name: string; data: ProjectData }

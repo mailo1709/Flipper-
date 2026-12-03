@@ -169,7 +169,9 @@ export async function deleteProject(id: string) {
 export async function saveNow() {
   const { project } = useProject.getState();
   if (!project) return;
-  const p = { ...project, updatedAt: Date.now() };
+  // Status/Archiv werden auf der Startseite bzw. im Planer geändert → nicht mit altem Stand überschreiben
+  const cur = await db.projects.get(project.id);
+  const p = { ...project, updatedAt: Date.now(), status: cur ? cur.status : project.status, archived: cur ? cur.archived : project.archived };
   await db.projects.put(p);
   useProject.setState({ dirty: false });
 }

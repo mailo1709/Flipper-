@@ -31,9 +31,11 @@
     "@tanstack/react-virtual": "^3.14.28",
     "dexie": "^4.4.7",
     "fflate": "^0.8.3",
+    "jsqr": "1.4.0",
     "lucide-react": "1.74.0",
     "mp4-muxer": "^5.2.2",
     "onnxruntime-web": "1.22.0-dev.20250409-89f8206ba4",
+    "qrcode-generator": "2.0.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "zustand": "^5.1.0"

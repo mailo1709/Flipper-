@@ -7,6 +7,7 @@ import { toast } from '../../store/uiStore';
 import Modal from '../Modal';
 import type { Project, ProjectVersion } from '../../types';
 import { shareOrDownload } from '../../ui/share';
+import { missingMedia, PROJECT_STATUS } from '../../library/projectCheck';
 
 function Versions({ p, onClose }: { p: Project; onClose: () => void }) {
   const [list, setList] = useState<ProjectVersion[] | null>(null);
@@ -36,6 +37,7 @@ export default function ProjectCard({ p, small }: { p: Project; small?: boolean 
   const [menu, setMenu] = useState(false);
   const [versions, setVersions] = useState(false);
   const ratio = `${p.data.width}/${p.data.height}`;
+  const st = PROJECT_STATUS.find((x) => x.id === p.status);
   const act = (fn: () => any) => async () => { setMenu(false); try { await fn(); } catch (e: any) { toast(String(e?.message || e), 'error'); } };
   return (
     <div className={`panel overflow-hidden flex flex-col relative ${small ? 'w-28 shrink-0' : ''}`} data-testid="project-card">
@@ -43,6 +45,7 @@ export default function ProjectCard({ p, small }: { p: Project; small?: boolean 
         {p.thumb ? <img src={p.thumb} className="w-full h-full object-cover" /> : <div className="absolute inset-0 grid place-items-center text-4xl text-ink-500">🎬</div>}
         <span className="absolute bottom-1.5 right-1.5 chip !bg-black/70">{fmtTime(projectDuration(p.data))}</span>
         {p.archived && <span className="absolute top-1.5 left-1.5 chip !bg-black/70">Archiv</span>}
+        {st && !small && <span className="absolute top-1.5 right-1.5 chip !bg-black/70" style={{ color: st.color }} data-testid="project-status">● {st.label}</span>}
       </button>
       <div className="p-2 flex items-start gap-1">
         <div className="min-w-0 flex-1">
@@ -55,6 +58,15 @@ export default function ProjectCard({ p, small }: { p: Project; small?: boolean 
         <Modal title={p.name} onClose={() => setMenu(false)}>
           <div className="flex flex-col gap-1.5" data-testid="project-actions">
             <button className="opt !justify-start" onClick={act(() => open(p))}>▶ Öffnen</button>
+            <div className="flex flex-wrap gap-1.5 items-center pb-1" data-testid="pa-status">
+              <span className="text-xs text-slate-400 mr-1">Status:</span>
+              {PROJECT_STATUS.map((x) => <button key={x.id} className={p.status === x.id ? 'opt-on !min-h-[34px] !text-xs' : 'opt !min-h-[34px] !text-xs'} data-testid={`pa-status-${x.id}`} onClick={act(() => db.projects.update(p.id, { status: p.status === x.id ? undefined : x.id }))}>{x.label}</button>)}
+            </div>
+            <button className="opt !justify-start" data-testid="pa-check" onClick={act(async () => {
+              const m = await missingMedia(p.data);
+              if (!m.length) toast(`Alle Medien vorhanden (${new Set(p.data.clips.map((c) => c.assetId).filter(Boolean)).size})`, 'ok');
+              else alert(`${m.length} Medium/Medien fehlen:\n\n${m.map((x) => `• ${x.title} – in ${x.clips} Clip(s)${x.reason === 'datei' ? ' (Datei fehlt)' : ''}`).join('\n')}\n\nTipp: Paket oder Sicherung erneut importieren bzw. die Clips im Editor über „Ersetzen“ neu verknüpfen.`);
+            })}>🔍 Fehlende Medien prüfen</button>
             <button className="opt !justify-start" data-testid="pa-rename" onClick={act(async () => { const n = prompt('Neuer Name', p.name)?.trim(); if (n) await db.projects.update(p.id, { name: n }); })}>✎ Umbenennen</button>
             <button className="opt !justify-start" data-testid="pa-duplicate" onClick={act(async () => { await duplicateProject(p.id); toast('Projekt dupliziert', 'ok'); })}>⧉ Duplizieren</button>
             <button className="opt !justify-start" data-testid="pa-archive" onClick={act(async () => { await db.projects.update(p.id, { archived: !p.archived }); toast(p.archived ? 'Zurückgeholt' : 'Archiviert', 'ok'); })}>{p.archived ? '↩ Aus dem Archiv holen' : '🗄 Archivieren'}</button>

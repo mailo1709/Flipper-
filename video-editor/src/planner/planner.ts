@@ -64,6 +64,8 @@ export async function deletePost(id: string) {
 
 export async function markPosted(id: string, posted = true) {
   await db.posts.update(id, posted ? { status: 'posted', postedAt: Date.now() } : { status: 'planned', postedAt: undefined });
+  const post = await db.posts.get(id);
+  if (posted && post?.projectId) await db.projects.update(post.projectId, { status: 'gepostet' }).catch(() => {});
 }
 
 async function copyText(text: string) {

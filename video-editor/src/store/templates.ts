@@ -54,6 +54,25 @@ export const TEMPLATES: Template[] = [
       { at: i * 6, dur: 2, preset: 'Kapitel', content: `Kapitel ${n}`, patch: { animIn: 'rise' as const } },
       { at: i * 6 + 2, dur: 4, preset: 'Untertitel', content: ['Der Anfang', 'Die Wendung', 'Das Ende'][i] },
     ]) },
+  { id: 'truestory', category: 'Storytelling', label: 'Wahre Geschichte (Doku)', icon: '🎞', desc: 'Hook, Ort & Jahr, 3 Untertitel, Quellen am Ende', music: 'spannend', filter: 'cinematic', sfx: [{ sub: 'riser', at: 1 }, { sub: 'impact', at: 2.6 }, { sub: 'whoosh', at: 13 }],
+    texts: [
+      { at: 0, dur: 2.6, preset: 'Hook oben', content: 'Diese Geschichte ist wirklich passiert', patch: { animIn: 'words' as const } },
+      { at: 2.6, dur: 2.4, preset: 'Schreibmaschine', content: 'Ort · Jahr' },
+      { at: 5, dur: 3, preset: 'Untertitel', content: 'Was geschah?' },
+      { at: 8, dur: 3, preset: 'Untertitel', content: 'Die Wendung' },
+      { at: 11, dur: 3, preset: 'Untertitel', content: 'Wie es ausging' },
+      { at: 14, dur: 3, preset: 'Minimal', content: 'Quellen: …' },
+    ] },
+  { id: 'zeitstrahl', category: 'Wissen & Fakten', label: 'Zeitstrahl', icon: '🗓', desc: '3 Jahreszahlen mit Ereignis – für Geschichte & Doku', music: 'episch', filter: 'cinematic', sfx: [0, 4, 8].map((at) => ({ sub: 'impact', at })),
+    texts: [0, 1, 2].flatMap((i) => [
+      { at: i * 4, dur: 1.6, preset: 'Große Zahl', content: ['Jahr 1', 'Jahr 2', 'Jahr 3'][i], patch: { animIn: 'pop' as const } },
+      { at: i * 4 + 1.4, dur: 2.6, preset: 'Untertitel', content: ['Was passierte zuerst', 'Was sich änderte', 'Was daraus wurde'][i] },
+    ]) },
+  { id: 'ueberleben', category: 'Storytelling', label: 'Überlebens-Tage', icon: '🧭', desc: 'Tag 1 · Tag 7 · Tag 30 mit Untertiteln', music: 'episch', filter: 'drama', sfx: [0, 5, 10].map((at) => ({ sub: 'hit', at })),
+    texts: [0, 1, 2].flatMap((i) => [
+      { at: i * 5, dur: 1.8, preset: 'Kapitel', content: ['Tag 1', 'Tag 7', 'Tag 30'][i], patch: { animIn: 'rise' as const } },
+      { at: i * 5 + 1.8, dur: 3.2, preset: 'Untertitel', content: ['Die Lage', 'Die größte Gefahr', 'Die Rettung'][i] },
+    ]) },
   { id: 'pov', category: 'Storytelling', label: 'POV', icon: '👁', desc: 'POV-Titel + Untertitel', music: 'chill',
     texts: [
       { at: 0, dur: 4, preset: 'Gelb TikTok', content: 'POV: Du wachst auf einem Schiff auf', patch: { animIn: 'drop' } },
@@ -92,7 +111,7 @@ export const TEMPLATES: Template[] = [
   { id: 'didyouknow', category: 'Wissen & Fakten', label: 'Wusstest du …?', icon: '💡', desc: 'Frage, Antwort, Quelle', music: 'episch', sfx: [{ sub: 'riser', at: 2 }, { sub: 'impact', at: 3 }],
     texts: [
       { at: 0, dur: 3, preset: 'Gelb TikTok', content: 'Wusstest du …?', patch: { loop: 'pulse' } },
-      { at: 3, dur: 5, preset: 'Untertitel', content: 'Ein Kreuzfahrtschiff verbraucht so viel Wasser wie eine Kleinstadt', patch: { animIn: 'words' } },
+      { at: 3, dur: 5, preset: 'Untertitel', content: 'Hier steht deine Antwort – mit Quelle belegen!', patch: { animIn: 'words' } },
     ] },
   { id: 'mythfact', category: 'Wissen & Fakten', label: 'Mythos oder Fakt', icon: '❓', desc: 'Mythos → Auflösung', music: 'spannend', sfx: [{ sub: 'hit', at: 4 }],
     texts: [

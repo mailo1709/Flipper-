@@ -130,7 +130,7 @@ export function ItemSheet() {
             {a.duration ? <span>Länge {fmtTime(a.duration)}</span> : null}
             {a.bpm ? <span>Tempo {Math.round(a.bpm)} BPM</span> : null}
             {a.width ? <span>{a.width} × {a.height}</span> : null}
-            {a.size ? <span>{fmtBytes(a.size)}</span> : null}
+            <span>Format {(a.path.split('.').pop() ?? '?').toUpperCase()}{a.size ? ' · ' + fmtBytes(a.size) : ''}</span>
             {a.license && <span className="truncate">Lizenz: {a.license}</span>}
             {a.author && <span className="truncate">Von: {a.author}</span>}
             <span>Hinzugefügt {new Date(a.createdAt).toLocaleDateString('de-DE')}</span>

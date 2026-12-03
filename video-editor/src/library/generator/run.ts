@@ -23,7 +23,7 @@ export const GEN_PACKS: { id: GenPackId; label: string; icon: string; desc: stri
   { id: 'gen-sfx', label: 'Soundeffekte', icon: '🔊', desc: 'Whoosh, Hits, Riser, Bass-Drops, Klicks, Pops, Benachrichtigungen, Gaming, Comedy, Glitch, Horror, Meer, Wind, Regen, Schiffsmotor …', total: () => sfxSpecs().length, avgMB: 0.12 },
   { id: 'gen-music', label: 'Hintergrundmusik', icon: '🎵', desc: '35 Songs in 7 Stimmungen: Lo-Fi, Fröhlich, Episch, Spannend, Traurig, Horror, Elektronisch', total: () => musicSpecs().length, avgMB: 1.2 },
   { id: 'gen-stickers', label: 'Sticker & Grafiken', icon: '⭐', desc: 'Pfeile, Sprechblasen, Schilder (NEU, LIVE, TEIL 1 …), Markierungen, Formen, Gesichter, Reise-Symbole, Abonnieren/Folgen', total: () => stickerSpecs().length, avgMB: 0.05 },
-  { id: 'gen-loops', label: 'Bewegte Overlays & Video-Hintergründe', icon: '✨', desc: 'Schnee, Regen, Funkeln, Bokeh, Lichtschein, Alter Film, Konfetti, Herzen, Glut, Glitch, VHS · Verläufe, Weltraum, Lichttunnel, Meer …', total: () => loopSpecs().length, avgMB: 2.2 },
+  { id: 'gen-loops', label: 'Bewegte Overlays & Video-Hintergründe', icon: '✨', desc: 'Schnee, Regen, Funkeln, Bokeh, Lichtschein, Lichtstrahlen, Nebel, Staub, Glühwürmchen, Filmbrand, Asche, Alter Film, Konfetti, Herzen, Glut, Glitch, VHS · Verläufe, Weltraum, Lichttunnel, Meer …', total: () => loopSpecs().length, avgMB: 2.2 },
   { id: 'gen-looks', label: 'Looks (LUT-Paket)', icon: '🎞', desc: '12 Looks × Wärme × Kontrast × Sättigung als .cube-Dateien', total: () => lookSpecs().length, avgMB: 0.86 },
 ];
 

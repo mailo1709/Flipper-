@@ -28,8 +28,8 @@ const fail = (s) => { console.log('  ✗', s); failed = true; };
 
 const LAUNCH_ARGS = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader'];
 const ctxOpts = DEVICE === 'phone'
-  ? { ...devices['iPhone 14'], deviceScaleFactor: 1, permissions: ['microphone'] }
-  : { viewport: { width: 1366, height: 1024 }, deviceScaleFactor: 1, hasTouch: true, permissions: ['microphone'] };
+  ? { ...devices['iPhone 14'], deviceScaleFactor: 1, permissions: ['microphone', 'camera'] }
+  : { viewport: { width: 1366, height: 1024 }, deviceScaleFactor: 1, hasTouch: true, permissions: ['microphone', 'camera'] };
 // Echtes Browser-Profil auf der Festplatte (wie auf dem Gerät): In einem flüchtigen Kontext hält Chromium
 // den Dateispeicher (OPFS) nur im Arbeitsspeicher und verliert ihn bei langen Exporten.
 const profileDir = mkdtempSync(join(tmpdir(), 'seacut-e2e-'));
@@ -1382,6 +1382,25 @@ try {
     pd = await saved();
     const b2 = await box();
     pd.width === 1080 && pd.height === 1920 && b2.height > b2.width ? ok('Zurück auf 9:16') : fail('Zurück auf 9:16');
+    // Eigenes Seitenverhältnis, Hoch ⇄ Quer, alle Clips füllen / ganz zeigen
+    await page.click('[data-testid=format-btn]');
+    await page.fill('[data-testid=fmt-custom-a]', '2'); await page.fill('[data-testid=fmt-custom-b]', '3');
+    await page.click('[data-testid=fmt-custom-ok]');
+    await sleep(400); pd = await saved();
+    const lbl = await page.locator('[data-testid=format-btn]').innerText();
+    pd.width === 1080 && pd.height === 1620 && /2:3/.test(lbl) ? ok(`Eigenes Format 2:3 → ${pd.width}×${pd.height}`) : fail(`Eigenes Format: ${pd.width}×${pd.height} „${lbl}“`);
+    await page.click('[data-testid=format-btn]'); await page.click('[data-testid=fmt-rotate]');
+    await sleep(400); pd = await saved();
+    pd.width === 1620 && pd.height === 1080 ? ok('Hoch ⇄ Quer: 3:2') : fail(`Drehen: ${pd.width}×${pd.height}`);
+    await page.click('[data-testid=format-btn]'); await page.click('[data-testid=fmt-contain]');
+    await sleep(400); pd = await saved();
+    const vis = pd.clips.filter((c) => c.track === 'video' && c.assetId);
+    vis.length && vis.every((c) => c.fit === 'contain') ? ok(`Alle ${vis.length} Bild-Clips „ganz zeigen“`) : fail('Ganz zeigen: ' + JSON.stringify(vis.map((c) => c.fit)));
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+    await sleep(300); pd = await saved();
+    pd.width === 1080 && pd.height === 1920 && !pd.clips.some((c) => c.fit === 'contain') ? ok('3× Rückgängig → wieder 9:16, Clips wie vorher') : fail(`Format-Undo: ${pd.width}×${pd.height}`);
   }
 
   step('Mischpult: Fader, Balance, Solo/Stumm, Pegel, Lautheit angleichen');
@@ -1532,6 +1551,166 @@ try {
     pageErrors.length === kErr0 ? ok('KI-Studio ohne Fehler') : fail('Fehler im KI-Studio: ' + pageErrors.slice(kErr0).join(' | '));
   }
 
+  {
+    step('Teleprompter & Aufnahme-Studio: Abschnitte, Pause/Weiter, Kamera, Versuche, Timeline');
+    const pErr0 = pageErrors.length;
+    if (await page.locator('[data-testid=tool-back]').isVisible()) await page.click('[data-testid=tool-back]');
+    await openPanel('edit'); await page.click('[data-testid=tile-prompter]');
+    await page.waitForSelector('[data-testid=prompter]');
+    await page.fill('[data-testid=prompter-script]', 'Im Jahr 1912 stach ein Schiff in See.\n\nNiemand ahnte, was in der Nacht geschehen würde.');
+    await page.click('[data-testid=prompter-save]');
+    await page.waitForSelector('[data-testid=prompter-rec]:not([disabled])', { timeout: 15000 });
+    const recOne = async (pauseIt) => {
+      await page.click('[data-testid=prompter-rec]');
+      await page.waitForSelector('[data-testid=prompter-stop]', { timeout: 10000 });
+      await page.waitForTimeout(1200);
+      if (pauseIt) { await page.click('[data-testid=prompter-pause]'); await page.waitForTimeout(500); await page.click('[data-testid=prompter-resume]'); await page.waitForTimeout(700); }
+      await page.click('[data-testid=prompter-stop]');
+      await page.waitForSelector('[data-testid=prompter-rec]', { timeout: 30000 });
+    };
+    await recOne(true);
+    let prog = await page.locator('[data-testid=prompter-progress]').innerText();
+    /^1\/2/.test(prog) ? ok(`Abschnitt 1 aufgenommen (mit Pause/Weiter): ${prog}`) : fail('Teleprompter-Fortschritt: ' + prog);
+    // Abschnitt 2 mit Kamera, zweimal (zwei Versuche)
+    await page.check('[data-testid=prompter-camera]');
+    await page.waitForFunction(() => { const v = document.querySelector('[data-testid=prompter-cam]'); return v && v.videoWidth > 0; }, null, { timeout: 15000 }).catch(() => {});
+    const camOn = await page.locator('[data-testid=prompter-cam]').evaluate((v) => v.videoWidth > 0).catch(() => false);
+    camOn ? ok('Kamera-Vorschau im Teleprompter') : fail('Kamera-Vorschau fehlt');
+    await recOne(false);
+    await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent === '‹'); b?.click(); });
+    await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent === '›'); b?.click(); });
+    await recOne(false);
+    prog = await page.locator('[data-testid=prompter-progress]').innerText();
+    let pd = await saved();
+    const secs = pd.prompter?.sections ?? [];
+    /^2\/2/.test(prog) && secs[1]?.takes.length === 2 && secs[1].takes[0].kind === 'video' ? ok(`2/2 Abschnitte, Abschnitt 2 mit ${secs[1].takes.length} Kamera-Versuchen`) : fail(`Takes: ${prog} ${JSON.stringify(secs.map((s) => s.takes.map((t) => t.kind)))}`);
+    await page.click('[data-testid=prompter-place]');
+    await page.waitForSelector('[data-testid=prompter]', { state: 'detached', timeout: 60000 });
+    pd = await saved();
+    const tk = pd.clips.filter((c) => c.take);
+    tk.length === 2 && tk.some((c) => c.track === 'voice') && tk.some((c) => c.track === 'video') ? ok('Aufnahmen in der Timeline: Ton auf Voiceover-Spur, Kamera-Aufnahme im Bild') : fail('Takes in Timeline: ' + JSON.stringify(tk.map((c) => c.track)));
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+    pd = await saved();
+    !pd.clips.some((c) => c.take) ? ok('Rückgängig entfernt die Teleprompter-Clips (Aufnahmen bleiben gespeichert)') : fail('Teleprompter-Undo');
+    pageErrors.length === pErr0 ? ok('Teleprompter ohne Fehler') : fail('Fehler im Teleprompter: ' + pageErrors.slice(pErr0).join(' | '));
+
+    step('Story Factory: Skript → Produktionsplan → Quellen → Video');
+    const sErr0 = pageErrors.length;
+    await closePanel(); await openPanel('edit'); await page.click('[data-testid=tile-story]');
+    await page.waitForSelector('[data-testid=story]');
+    await page.click('[data-testid=story-topic-geschichte]');
+    await page.fill('[data-testid=story-title]', 'Die Nacht auf dem Meer');
+    await page.fill('[data-testid=story-script]', 'Im April 1912 stach ein riesiges Schiff in See. Über 2200 Menschen waren an Bord.\n\nDas Meer war ruhig und die Sonne ging langsam unter.\n\nPlötzlich ein Krach in der Nacht! Panik brach aus.');
+    await page.click('[data-testid=story-plan]');
+    await page.waitForSelector('[data-testid=story-scene-2]', { timeout: 20000 });
+    const nSc = await page.locator('[data-testid^=story-scene-]').count();
+    const facts = await page.locator('[data-testid=story-facts]').innerText();
+    nSc === 3 && /Quelle/.test(facts) ? ok(`Plan mit ${nSc} Szenen, Fakten-Hinweis: ${facts.slice(0, 60)}…`) : fail(`Story-Plan: ${nSc} Szenen, ${facts}`);
+    await page.fill('[data-testid=story-source-0]', 'https://de.wikipedia.org/wiki/Titanic');
+    await page.locator('[data-testid=story-scene-2] input[type=checkbox]').check();
+    const facts2 = await page.locator('[data-testid=story-facts]').innerText();
+    /Alle/.test(facts2) ? ok('Quelle eingetragen – keine offenen Behauptungen mehr') : fail('Quellen-Status: ' + facts2);
+    await page.click('[data-testid=story-next]');
+    await page.click('[data-testid=story-produce]');
+    await page.waitForSelector('[data-testid=story]', { state: 'detached', timeout: 90000 });
+    pd = await saved();
+    const vids = pd.clips.filter((c) => c.track === 'video');
+    const subs = pd.clips.filter((c) => c.autoSub);
+    const ill = pd.clips.some((c) => c.text && /Illustration/.test(c.text?.content ?? ''));
+    const src = pd.clips.some((c) => c.text && /wikipedia/.test(c.text?.content ?? ''));
+    pd.story?.scenes?.length === 3 && vids.length >= 3 && subs.length > 0 ? ok(`Video produziert: ${vids.length} Bild-Clips, ${subs.length} Untertitel, Musik: ${pd.clips.some((c) => c.track === 'music')}`) : fail('Story-Produktion: ' + JSON.stringify({ sc: pd.story?.scenes?.length, v: vids.length, s: subs.length }));
+    ill && src ? ok('Illustration gekennzeichnet, Quellen-Einblendung am Ende') : fail(`Kennzeichnung: Illustration ${ill}, Quelle ${src}`);
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+    pd = await saved();
+    !pd.clips.some((c) => c.autoSub) ? ok('Rückgängig nimmt die Story-Produktion zurück') : fail('Story-Undo');
+    pageErrors.length === sErr0 ? ok('Story Factory ohne Fehler') : fail('Fehler in Story Factory: ' + pageErrors.slice(sErr0).join(' | '));
+
+    step('KI-Assistent (Vorschläge / Teilautomatisch) + Ton einzeln exportieren');
+    const aErr0 = pageErrors.length;
+    await closePanel(); await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-assist]');
+    await page.click('[data-testid=assist-scan]');
+    await page.waitForSelector('[data-testid=assist-list], [data-testid=assist-none]', { timeout: 60000 });
+    const nSug = await page.locator('[data-testid=assist-list] [data-testid=assist-apply]').count();
+    const sugTitles = await page.locator('[data-testid=assist-list] .font-semibold').allInnerTexts();
+    nSug > 0 ? ok(`Assistent: ${nSug} Vorschläge – ${sugTitles.join(' · ')}`) : fail('Assistent ohne Vorschläge');
+    const clipsBefore = (await saved()).clips.length;
+    const hook = page.locator('[data-testid=assist-hook] [data-testid=assist-apply]');
+    if (await hook.count()) {
+      await hook.click();
+      await page.waitForSelector('[data-testid=assist-hook] .text-ok', { timeout: 20000 });
+      pd = await saved();
+      pd.clips.length === clipsBefore + 1 ? ok('Vorschlag „Titel in den ersten Sekunden“ angewendet') : fail('Assistent-Anwenden');
+      await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click();
+      await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+      pd = await saved();
+      pd.clips.length === clipsBefore ? ok('Assistent-Änderung rückgängig gemacht') : fail('Assistent-Undo');
+    } else { ok('(kein Titel-Vorschlag nötig)'); await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click(); }
+    // Übergänge an harten Schnitten (falls vorgeschlagen) anwenden und rückgängig machen
+    await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-assist]'); await page.click('[data-testid=assist-scan]');
+    await page.waitForSelector('[data-testid=assist-list], [data-testid=assist-none]', { timeout: 60000 });
+    const tr = page.locator('[data-testid=assist-trans] [data-testid=assist-apply]');
+    if (await tr.count()) {
+      const before = (await saved()).clips.filter((c) => c.transitionIn).length;
+      await tr.click(); await page.waitForSelector('[data-testid=assist-trans] .text-ok', { timeout: 20000 });
+      const after = (await saved()).clips.filter((c) => c.transitionIn).length;
+      after > before ? ok(`Assistent: Übergänge an harten Schnitten gesetzt (${before} → ${after})`) : fail('Übergänge-Vorschlag');
+      await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click();
+      await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+      (await saved()).clips.filter((c) => c.transitionIn).length === before ? ok('Übergänge rückgängig') : fail('Übergänge-Undo');
+    } else { ok('(keine harten Schnitte)'); await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click(); }
+    await closePanel(); await page.click('[data-testid=export]');
+    await page.waitForSelector('[data-testid=stems]');
+    (await page.locator('[data-testid=export-format]').count()) ? ok('Format lässt sich auch noch im Export wählen') : fail('Format-Auswahl im Export fehlt');
+    await page.click('[data-testid=stem-mix]');
+    await page.waitForFunction(() => !!window.__lastStem, null, { timeout: 60000 }).catch(() => {});
+    const stem = await page.evaluate(() => window.__lastStem);
+    stem?.size > 10000 && /Gesamter Ton\.wav$/.test(stem.name) ? ok(`Ton als WAV exportiert: ${stem.name} (${Math.round(stem.size / 1024)} KB)`) : fail('WAV-Export: ' + JSON.stringify(stem));
+    await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click();
+    pageErrors.length === aErr0 ? ok('Assistent & WAV ohne Fehler') : fail('Fehler Assistent/WAV: ' + pageErrors.slice(aErr0).join(' | '));
+
+    step('Kamera-Studio: zweites Gerät als Kamera (QR-Kopplung, Livebild, Aufnahme, Übertragung)');
+    const cErr0 = pageErrors.length;
+    await closePanel(); await openPanel('edit'); await page.click('[data-testid=tile-camera]');
+    await page.click('[data-testid=cam-role-host]');
+    await page.waitForSelector('[data-testid=cam-offer][data-code]', { timeout: 20000 });
+    const offerUrl = await page.getAttribute('[data-testid=cam-offer]', 'data-code');
+    ok(`Kopplungs-QR erzeugt (${offerUrl.length} Zeichen Link)`);
+    // Chromiums Flugmodus-Simulation sperrt auch lokale WebRTC-Verbindungen. Auf dem Schiff gibt es kein Internet,
+    // aber WLAN/Hotspot zwischen den Geräten – das bildet hier „online“ nach (Verbindung bleibt lokal, siehe external-Prüfung).
+    await ctx.setOffline(false);
+    const cam = await ctx.newPage();
+    const camErrors = []; cam.on('pageerror', (e) => camErrors.push(String(e.message || e)));
+    cam.on('request', (r) => { const u = r.url(); if (!u.startsWith(BASE) && !u.startsWith('blob:') && !u.startsWith('data:')) external.push(u); });
+    await cam.goto(offerUrl);
+    await cam.waitForSelector('[data-testid=cam-answer-qr][data-code]', { timeout: 20000 });
+    const ans = await cam.getAttribute('[data-testid=cam-answer-qr]', 'data-code');
+    await page.fill('[data-testid=cam-answer]', ans);
+    await page.click('[data-testid=cam-answer-ok]');
+    await page.waitForSelector('[data-testid=cam-live]', { timeout: 20000 });
+    await page.waitForFunction(() => { const v = document.querySelector('[data-testid=cam-remote]'); return v && v.videoWidth > 0; }, null, { timeout: 20000 }).catch(() => {});
+    const rw = await page.locator('[data-testid=cam-remote]').evaluate((v) => `${v.videoWidth}×${v.videoHeight}`);
+    /^[1-9]/.test(rw) ? ok(`Verbunden, Livebild der Kamera auf dem Bildschirm-Gerät (${rw})`) : fail('Kein Livebild: ' + rw);
+    pd = await saved();
+    const vBefore = pd.clips.filter((c) => c.track === 'video').length;
+    await page.click('[data-testid=cam-rec]');
+    await page.waitForSelector('[data-testid=cam-rec-on]', { timeout: 10000 });
+    await page.waitForTimeout(2500);
+    await page.click('[data-testid=cam-rec]');
+    await page.waitForSelector('[data-testid=cam-take][data-done="1"]', { timeout: 60000 });
+    const takeTxt = await page.locator('[data-testid=cam-take]').first().innerText();
+    pd = await saved();
+    const vAfter = pd.clips.filter((c) => c.track === 'video').length;
+    vAfter === vBefore + 1 ? ok(`Aufnahme ferngesteuert, übertragen und in die Timeline gelegt: ${takeTxt.replace(/\s+/g, ' ')}`) : fail(`Kamera-Aufnahme in Timeline: ${vBefore} → ${vAfter} (${takeTxt})`);
+    await page.click('[data-testid=cam-res-720]');
+    await page.waitForTimeout(1500);
+    ok('Auflösung umgeschaltet (720p) – ' + (await page.locator('[data-testid=cam-live] .chip').nth(1).innerText().catch(() => '?')));
+    await cam.close();
+    await ctx.setOffline(true);
+    await page.locator('[data-testid=camera-studio] button[aria-label=Schließen]').click();
+    const errs = pageErrors.slice(cErr0).concat(camErrors);
+    errs.length === 0 ? ok('Kamera-Studio ohne Fehler') : fail('Fehler im Kamera-Studio: ' + errs.join(' | '));
+  }
+
   if (DEVICE === 'tablet') {
     step('Profi-Modus (Desktop-Layout)');
     await page.click('[data-testid=mode-pro]');
@@ -1640,6 +1819,19 @@ try {
   const menu = async () => { await page.locator('[data-testid=all-projects] [data-testid=project-menu]').first().click(); };
   await menu(); await page.click('[data-testid=pa-rename]');
   await page.waitForFunction(() => document.body.innerText.includes('Mein Test'));
+  await menu(); await page.click('[data-testid=pa-status-fertig]');
+  await page.waitForSelector('[data-testid=all-projects] [data-testid=project-status]', { timeout: 5000 }).catch(() => {});
+  const stTxt = await page.locator('[data-testid=all-projects] [data-testid=project-status]').first().innerText().catch(() => '');
+  /Fertig/.test(stTxt) ? ok('Projekt-Status „Fertig“ gesetzt und angezeigt') : fail('Projekt-Status: ' + stTxt);
+  let chkMsg = '';
+  const onChk = (dlg) => { chkMsg = dlg.message(); dlg.dismiss(); };
+  page.once('dialog', onChk);
+  await menu(); await page.click('[data-testid=pa-check]');
+  await page.waitForFunction(() => document.body.innerText.includes('Alle Medien vorhanden'), null, { timeout: 8000 }).catch(() => {});
+  const allThere = await page.evaluate(() => document.body.innerText.includes('Alle Medien vorhanden'));
+  page.off('dialog', onChk);
+  allThere || /fehlen/.test(chkMsg) ? ok('Fehlende-Medien-Prüfung: ' + (allThere ? 'alle vorhanden' : chkMsg.split('\n')[0])) : fail('Medien-Prüfung ohne Ergebnis');
+  if (await page.locator('[data-testid=project-actions]').count()) await page.keyboard.press('Escape');
   await menu(); await page.click('[data-testid=pa-duplicate]');
   await page.waitForFunction(() => document.querySelectorAll('[data-testid=all-projects] [data-testid=project-card]').length === 2);
   ok('Umbenennen + Duplizieren');

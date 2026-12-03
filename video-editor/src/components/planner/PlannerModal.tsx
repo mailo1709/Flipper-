@@ -6,6 +6,8 @@ import { db } from '../../db/db';
 import { toast } from '../../store/uiStore';
 import { useFileUrl } from '../../hooks/useFileUrl';
 import { PLATFORMS, TAG_SUGGESTIONS, buildPostText, checkPost, groupByDay, parseTags, toLocalInput, fromLocalInput, type Platform, type PlannedPost } from '../../planner/plannerCore';
+import { suggestPost, type PostSuggestion } from '../../planner/suggest';
+import { useProject } from '../../store/projectStore';
 import { usePlanner, savePost, deletePost, markPosted, sharePost, addToCalendar, askNotifications, newDraft, type Draft } from '../../planner/planner';
 
 const PL_IDS = Object.keys(PLATFORMS) as Platform[];
@@ -99,6 +101,19 @@ function PostEditor({ draft, onDone }: { draft: Draft; onDone: () => void }) {
   const up = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
   const tags = d.tags ?? [];
   const addTags = (list: string[]) => up({ tags: parseTags([...tags, ...list].join(' ')) });
+  const [sugg, setSugg] = useState<PostSuggestion | null>(null);
+  const suggest = async () => {
+    const open = useProject.getState().project;
+    const p = d.projectId && d.projectId !== open?.id ? await db.projects.get(d.projectId) : open ?? (await db.projects.orderBy('updatedAt').last());
+    if (!p) { toast('Kein Projekt gefunden – öffne zuerst ein Projekt', 'error'); return; }
+    const ids = [...new Set(p.data.clips.map((c) => c.assetId).filter(Boolean) as string[])];
+    const assets = (await db.assets.bulkGet(ids)).filter((a) => !!a) as any[];
+    const s = suggestPost(p.name, p.data, assets);
+    setSugg(s);
+    up({ caption: d.caption?.trim() ? d.caption : s.caption, title: d.title?.trim() ? d.title : s.titles[0], projectId: d.projectId ?? p.id });
+    if (!tags.length) addTags(s.tags);
+    toast('Vorschläge eingesetzt – alles frei änderbar', 'ok');
+  };
   const full = { caption: d.caption ?? '', tags, platforms: d.platforms ?? [], at: d.at ?? Date.now(), title: d.title };
   const warnings = checkPost(full);
   const videoUrl = blobUrl ?? savedUrl;
@@ -154,8 +169,14 @@ function PostEditor({ draft, onDone }: { draft: Draft; onDone: () => void }) {
 
       {/* 4. Text */}
       <section className="flex flex-col gap-1.5">
-        <div className="text-sm font-semibold">4. Text</div>
-        {d.platforms?.includes('youtube') && (
+        <div className="flex items-center gap-2"><div className="text-sm font-semibold flex-1">4. Text</div><button className="opt !min-h-[34px] !text-xs" onClick={suggest} data-testid="post-suggest">✨ Vorschläge aus dem Projekt</button></div>
+        {sugg && sugg.titles.length > 0 && (
+          <div className="flex flex-wrap gap-1.5" data-testid="post-titles">
+            <span className="text-[11px] text-slate-400 self-center">Titel:</span>
+            {sugg.titles.map((t) => <button key={t} className={d.title === t ? 'opt-on !min-h-[30px] !text-[11px]' : 'opt !min-h-[30px] !text-[11px]'} onClick={() => up({ title: t })}>{t}</button>)}
+          </div>
+        )}
+        {(d.platforms?.includes('youtube') || !!sugg) && (
           <input className="field" placeholder="Titel (für YouTube)" value={d.title ?? ''} onChange={(e) => up({ title: e.target.value })} data-testid="post-title" />
         )}
         <textarea className="field min-h-[90px]" placeholder="Was passiert im Video? z. B. „Sonnenuntergang auf Deck 12 🌅“" value={d.caption ?? ''} onChange={(e) => up({ caption: e.target.value })} data-testid="post-caption" />

@@ -42,13 +42,14 @@ export default function Home() {
     return l;
   }, [projects, tab, q, sort]);
 
-  const tiles: { id: Sheet | 'downloads' | 'import' | 'planner'; icon: string; label: string; sub?: string; testid?: string }[] = [
+  const tiles: { id: Sheet | 'downloads' | 'import' | 'planner' | 'camera'; icon: string; label: string; sub?: string; testid?: string }[] = [
     { id: 'templates', icon: '📝', label: 'Vorlagen', testid: 'from-template' },
     { id: 'library', icon: '🗂', label: 'Data Center', sub: counts.assets.toLocaleString('de-DE'), testid: 'manage-library' },
     { id: 'sounds', icon: '🎵', label: 'Sounds & Musik', testid: 'home-sounds' },
     { id: 'effects', icon: '✦', label: 'Effekte', testid: 'home-effects' },
     { id: 'fonts', icon: 'T', label: 'Text & Schriften', testid: 'home-fonts' },
     { id: 'ai', icon: '✨', label: 'KI-Werkzeuge', testid: 'home-ai' },
+    { id: 'camera', icon: '📷', label: 'iPhone-Kamera', testid: 'home-camera' },
     { id: 'planner', icon: '📅', label: 'Posting-Planer', sub: counts.planned ? `${counts.planned} geplant` : undefined, testid: 'home-planner' },
     { id: 'downloads', icon: '⬇️', label: 'Download-Center', testid: 'open-downloads-home' },
     { id: 'import', icon: '📥', label: 'Projekt importieren', testid: 'home-import' },
@@ -79,7 +80,7 @@ export default function Home() {
         <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
           {tiles.map((t) => (
             <button key={t.label} className="panel p-2 py-3 flex flex-col items-center gap-1 hover:bg-ink-700 active:scale-95 transition" data-testid={t.testid}
-              onClick={() => t.id === 'planner' ? usePlanner.getState().show() : t.id === 'downloads' ? useUI.getState().setModal('downloads') : t.id === 'import' ? importRef.current?.click() : setSheet(t.id)}>
+              onClick={() => t.id === 'camera' ? useUI.getState().setModal('camera') : t.id === 'planner' ? usePlanner.getState().show() : t.id === 'downloads' ? useUI.getState().setModal('downloads') : t.id === 'import' ? importRef.current?.click() : setSheet(t.id)}>
               <span className="h-7 grid place-items-center text-slate-200"><Icon id={'home-' + t.id} size={26} fallback={t.icon} /></span>
               <span className="text-[11px] text-center leading-tight">{t.label}</span>
               {t.sub && <span className="text-[10px] text-slate-500">{t.sub}</span>}
