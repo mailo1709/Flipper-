@@ -1,12 +1,13 @@
 // Werkzeuge ordnen: wichtigste direkt in der Leiste, alles andere gruppiert unter „Alle“ (höchstens 2 Tipper)
 import type { Clip } from '../../types';
 import type { ClipTool } from './clipTools';
+import { activeFx } from '../../engine/activeFx';
 
 /** Gruppen im „Alle“-Fenster (Reihenfolge = Anzeige) */
 export const TOOL_GROUPS: { id: string; label: string; ids: string[] }[] = [
   { id: 'text', label: 'Text', ids: ['clip-text', 'clip-textstyle', 'clip-anim'] },
   { id: 'cut', label: 'Schneiden & Länge', ids: ['clip-basic', 'clip-speed', 'clip-crop', 'freeze', 'copy', 'group'] },
-  { id: 'look', label: 'Look & Farbe', ids: ['clip-filter', 'clip-color', 'clip-effect', 'clip-transition', 'clip-overlay', 'clip-adjust', 'clip-mask', 'clip-chroma'] },
+  { id: 'look', label: 'Look & Farbe', ids: ['clip-fx', 'clip-filter', 'clip-color', 'clip-effect', 'clip-transition', 'clip-overlay', 'clip-adjust', 'clip-mask', 'clip-chroma'] },
   { id: 'motion', label: 'Bewegung & Animation', ids: ['clip-presets', 'clip-motion', 'clip-transform', 'layer-front', 'layer-back'] },
   { id: 'sound', label: 'Ton', ids: ['clip-volume', 'clip-audiofx', 'clip-audio', 'clip-voice'] },
   { id: 'ai', label: 'KI', ids: ['clip-ai'] },
@@ -14,6 +15,11 @@ export const TOOL_GROUPS: { id: string; label: string; ids: string[] }[] = [
 
 /** Die wichtigsten Werkzeuge je Clip-Art (in dieser Reihenfolge direkt in der Leiste) */
 export function priorityFor(c: Clip, kind?: string): string[] {
+  // Liegen Effekte auf dem Clip, steht „Effekte“ (alle aktiven Effekte, ein/aus) ganz vorne
+  const fx = activeFx(c).length ? ['clip-fx'] : [];
+  return [...fx, ...basePriority(c, kind)];
+}
+function basePriority(c: Clip, kind?: string): string[] {
   if (c.text) return ['clip-text', 'clip-textstyle', 'clip-anim', 'clip-presets', 'clip-basic'];
   if (c.track === 'adjust') return ['clip-filter', 'clip-color', 'clip-effect', 'clip-adjust', 'clip-basic'];
   if (c.track === 'voice' || c.track === 'music' || c.track === 'sfx') return ['clip-volume', 'clip-audiofx', 'clip-speed', 'clip-voice', 'clip-basic'];

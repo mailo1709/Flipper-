@@ -4,7 +4,7 @@ export type PanelId =
   | 'edit' | 'audio' | 'text' | 'effects' | 'transitions' | 'library'
   | 'clip-basic' | 'clip-speed' | 'clip-volume' | 'clip-filter' | 'clip-effect' | 'clip-motion' | 'clip-transform'
   | 'clip-transition' | 'clip-text' | 'clip-textstyle' | 'clip-anim' | 'clip-overlay' | 'clip-chroma' | 'clip-mask'
-  | 'clip-audio' | 'clip-voice' | 'clip-crop' | 'clip-audiofx' | 'clip-ai' | 'clip-color' | 'scopes' | 'mixer' | 'clip-adjust' | 'clip-presets' | 'my-library' | 'clip-all' | 'project' | 'templates';
+  | 'clip-audio' | 'clip-voice' | 'clip-crop' | 'clip-audiofx' | 'clip-ai' | 'clip-color' | 'scopes' | 'mixer' | 'clip-adjust' | 'clip-presets' | 'clip-fx' | 'my-library' | 'clip-all' | 'project' | 'templates';
 
 interface Toast { id: number; text: string; kind: 'info' | 'error' | 'ok' }
 interface UI {

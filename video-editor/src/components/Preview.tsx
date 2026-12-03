@@ -115,7 +115,8 @@ export default function Preview() {
 
   return (
     <div className={fullscreen ? 'fixed inset-0 z-[60] bg-black flex flex-col' : 'flex-1 min-h-0 flex flex-col'}>
-      <div ref={wrapRef} className="flex-1 min-h-0 w-full grid place-items-center">
+      <div ref={wrapRef} className="flex-1 min-h-0 w-full grid place-items-center" data-testid="preview-wrap"
+        onClick={(e) => { if (e.target === e.currentTarget) useProject.getState().select(null); /* Tippen neben das Bild hebt die Auswahl auf */ }}>
         <div className="relative rounded-md overflow-hidden bg-black ring-1 ring-ink-700" style={{ width: size.w, height: size.h }}>
           <canvas ref={canvasRef} className={`w-full h-full block touch-none ${picking ? 'cursor-crosshair' : ''}`} data-testid="preview-canvas"
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => (drag.current = null)} />

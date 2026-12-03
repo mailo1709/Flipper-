@@ -3,6 +3,9 @@ import type { Clip } from '../../types';
 import { getAsset } from '../../engine/assets';
 import { useFileUrl } from '../../hooks/useFileUrl';
 import { TRANSITIONS } from '../../engine/effects';
+import { activeFx } from '../../engine/activeFx';
+import { useProject } from '../../store/projectStore';
+import { useUI } from '../../store/uiStore';
 
 interface Props { c: Clip; zoom: number; left: number; lane: number; h: number; color: string; selected: boolean; lifted: boolean }
 
@@ -13,6 +16,8 @@ function ClipView({ c, zoom, left, lane, h, color, selected, lifted }: Props) {
   const tr = c.transitionIn ? TRANSITIONS.find((t) => t.type === c.transitionIn!.type) : null;
   const isAudio = c.track === 'voice' || c.track === 'music' || c.track === 'sfx';
   const badges = [c.speed !== 1 && `${c.speed}×`, c.reverse && '⟲', c.keyframes?.length && '◆', c.effect && c.effect !== 'none' && '✦', c.filter && c.filter !== 'none' && '◐', c.voiceFx && c.voiceFx !== 'none' && '🎚'].filter(Boolean);
+  const fx = activeFx(c);
+  const fxOn = fx.filter((x) => x.on).length;
   return (
     <div data-clip={c.id} data-testid={`clip-${c.track}`}
       className={`absolute transition-[box-shadow,transform] duration-100 ${lifted ? 'z-30 scale-[1.04] shadow-[0_8px_24px_rgba(0,0,0,0.7)]' : selected ? 'z-20' : 'z-10'}`}
@@ -29,6 +34,14 @@ function ClipView({ c, zoom, left, lane, h, color, selected, lifted }: Props) {
         {c.fadeIn > 0 && <div className="absolute left-0 top-0 bottom-0 pointer-events-none" style={{ width: c.fadeIn * zoom, background: 'linear-gradient(to right, rgba(0,0,0,0.6), transparent)' }} />}
         {c.fadeOut > 0 && <div className="absolute right-0 top-0 bottom-0 pointer-events-none" style={{ width: c.fadeOut * zoom, background: 'linear-gradient(to left, rgba(0,0,0,0.6), transparent)' }} />}
       </div>
+      {fx.length > 0 && w > 34 && (
+        <button className={`absolute left-1 bottom-0.5 z-[15] px-1.5 h-[18px] rounded text-[10px] font-bold italic leading-none ${fxOn ? 'bg-warn text-ink-950' : 'bg-ink-600 text-slate-300 line-through'}`}
+          title={`${fxOn} von ${fx.length} Effekten aktiv – antippen zum Ein-/Ausschalten`} data-testid="clip-fx-badge"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => { e.stopPropagation(); useProject.getState().select(c.id); useUI.getState().setPanel('clip-fx'); }}>
+          fx{fx.length > 1 ? ` ${fxOn}/${fx.length}` : ''}
+        </button>
+      )}
       {tr && <div className="absolute -left-2.5 top-1/2 -translate-y-1/2 w-5 h-5 grid place-items-center text-[11px] bg-white text-ink-950 rounded pointer-events-none z-10" title={tr.label}>{tr.icon}</div>}
       {selected && (
         <>
