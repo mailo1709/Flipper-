@@ -76,9 +76,9 @@ Viel Spaß in der NOVA ARCADE. 🔵🔴🟡
 
 ---
 
-## 🎬 Neu im Repo: SeaCut – Offline-Video-Editor
+## 🎬 Neu im Repo: easyCut – Offline-Video-Editor
 
-Im Ordner [`video-editor/`](video-editor/README.md) liegt **SeaCut**, ein Video-Editor im CapCut-Stil fürs iPad,
+Im Ordner [`video-editor/`](video-editor/README.md) liegt **easyCut**, ein Video-Editor im CapCut-Stil fürs iPad,
 der komplett offline läuft (PWA) – für TikTok-Storytelling mit Voiceover ohne Internet.
 Passend dazu lädt der [`downloader/`](downloader/README.md) vorab CC0-/Pixabay-Medien als ZIP-Pakete.
 

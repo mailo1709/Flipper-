@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "L\u00e4dt CC0-/Pixabay-lizenzierte Medien \u00fcber offizielle APIs und packt sie als ZIP f\u00fcr SeaCut",
+  "description": "L\u00e4dt CC0-/Pixabay-lizenzierte Medien \u00fcber offizielle APIs und packt sie als ZIP f\u00fcr easyCut",
   "engines": {
     "node": ">=20"
   },

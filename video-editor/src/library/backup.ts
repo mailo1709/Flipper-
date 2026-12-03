@@ -70,7 +70,7 @@ export async function restoreBackup(file: File, onProgress?: (s: string) => void
     await Promise.all(pending);
   }
   const j = JSON.parse(jsonText || '{}');
-  if (j.format !== 'seacut-backup') throw new Error('Keine SeaCut-Sicherung');
+  if (j.format !== 'seacut-backup') throw new Error('Keine easyCut-Sicherung');
   const peaks = new Map<string, number[]>((j.peaks || []).map((p: any) => [p.id, p.peaks]));
   const assets: Asset[] = (j.assets || []).map((a: Asset) => ({ ...a, peaks: peaks.get(a.id) }));
   await saveAssets(assets);

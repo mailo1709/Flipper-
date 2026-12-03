@@ -1,6 +1,6 @@
-# 🎬 SeaCut – Offline-Video-Editor fürs Handy
+# 🎬 easyCut – Offline-Video-Editor fürs Handy
 
-SeaCut ist ein Video-Editor im Stil von CapCut, der **komplett ohne Internet** funktioniert.
+easyCut ist ein Video-Editor im Stil von CapCut, der **komplett ohne Internet** funktioniert.
 Gemacht für TikTok-Storytelling mit Voiceover – zum Beispiel wochenlang auf einem Kreuzfahrtschiff.
 
 - 📱 **Handy zuerst** (iPhone, Safari): Hochformat, Daumenbedienung, große Knöpfe. Aufs iPad passt dasselbe Layout, nur breiter mit Seitenleiste.
@@ -16,7 +16,7 @@ Gemacht für TikTok-Storytelling mit Voiceover – zum Beispiel wochenlang auf e
 ## Inhalt
 
 1. [Auf dem Handy installieren](#1-auf-dem-handy-installieren)
-2. [Was kann SeaCut?](#2-was-kann-seacut)
+2. [Was kann easyCut?](#2-was-kann-seacut)
 3. [Bedienung](#3-bedienung)
 4. [Mediathek füllen (zu Hause im WLAN)](#4-mediathek-füllen-zu-hause-im-wlan)
 5. [Speicher, Backup & Wiederherstellung](#5-speicher-backup--wiederherstellung)
@@ -31,7 +31,7 @@ Gemacht für TikTok-Storytelling mit Voiceover – zum Beispiel wochenlang auf e
 
 1. Den Link **https://mailo1709.github.io/easycut.com/seacut/** in **Safari** öffnen (nicht Chrome – nur Safari kann Web-Apps installieren).
 2. Unten auf **Teilen** (Quadrat mit Pfeil) → **„Zum Home-Bildschirm“** → **„Hinzufügen“**.
-3. SeaCut **vom Home-Bildschirm** öffnen. Warten, bis auf der Startseite **„✈️ offline bereit“** steht (einmalig ca. 70 MB).
+3. easyCut **vom Home-Bildschirm** öffnen. Warten, bis auf der Startseite **„✈️ offline bereit“** steht (einmalig ca. 70 MB).
 4. Auf **„⚠️ nicht dauerhaft“** tippen, falls angezeigt – dann darf iOS die Daten nicht automatisch löschen.
 
 > ⚠️ **Immer über das Icon auf dem Home-Bildschirm öffnen.** Safari-Tab und Home-Bildschirm-App haben getrennte Speicher.
@@ -40,7 +40,7 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 
 ---
 
-## 2. Was kann SeaCut?
+## 2. Was kann easyCut?
 
 | Bereich | Funktionen |
 | --- | --- |
@@ -93,7 +93,7 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
   - *Presets:* Einstellungen eines Clips speichern (Farbe & Look, Effekt, Bewegung, Übergang, Klang, Tempo, Maske & Green Screen, Text-Stil – auswählbar) und per Tippen auf einen oder **mehrere markierte** Clips übertragen.
   - *Vorlagen:* markierte Clips (Sequenz) oder das ganze Projekt speichern; am Abspielkopf einfügen oder auf der Startseite unter *Vorlagen → ⭐ Meine* ein neues Projekt daraus machen.
   - *✎ Verwalten:* umbenennen und löschen.
-- **Mehr Medien speichern:** Beim Import bittet SeaCut um dauerhaften Speicher. Ein Tippen auf „nicht dauerhaft“/„dauerhaft“ auf der Startseite erklärt, wie du mehr Platz bekommst (als App auf den Home-Bildschirm, Platz am iPad schaffen, Aufräumen, ZIP-Sicherung). Neu importierbar: HEIC/HEIF, BMP, AIFF, CAF, 3GP – und unter *Eigene* ganze **Ordner** (am Computer). Große Videos bekommen am iPad bis 2 GB ihren Ton (iPhone bis 600 MB).
+- **Mehr Medien speichern:** Beim Import bittet easyCut um dauerhaften Speicher. Ein Tippen auf „nicht dauerhaft“/„dauerhaft“ auf der Startseite erklärt, wie du mehr Platz bekommst (als App auf den Home-Bildschirm, Platz am iPad schaffen, Aufräumen, ZIP-Sicherung). Neu importierbar: HEIC/HEIF, BMP, AIFF, CAF, 3GP – und unter *Eigene* ganze **Ordner** (am Computer). Große Videos bekommen am iPad bis 2 GB ihren Ton (iPhone bis 600 MB).
 - **Mischpult:** *Audio* → *🎚 Mischpult* (Profi-Modus: Arbeitsbereich *Audio*, oder ⌥M). Je Tonspur ein Fader (doppelt tippen = 0 dB), Balance, **M** = stumm, **S** = nur diese Spur. Die Balken zeigen beim Abspielen den Pegel. *Gesamt* hat einen Begrenzer (LIMIT leuchtet, wenn er eingreift). **„Lautstärke automatisch angleichen“** misst das ganze Video wie beim Export und stellt es auf die Lautheit von TikTok/Reels/YouTube (−14 LUFS).
 - **Zuschneiden/Spiegeln/Drehen:** Clip → *Zuschneiden*. **Standbild:** Video-Clip → *Standbild* (friert das Bild am Abspielkopf 3 s ein).
 - **Klang:** Ton-Clip → *Klang* (Equalizer, Hall, Echo …). **Lautstärke-Verlauf:** *Lautstärke* → „◆ Punkt am Abspielkopf“.
@@ -146,7 +146,7 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 4. **Untertitel-Modell** (45 MB) im selben Fenster laden.
 5. **Starten.** Handy ans Ladegerät, App offen lassen. *Pause* jederzeit; wird die App geschlossen, fragt sie beim nächsten Öffnen „Downloads fortsetzen?“.
 
-**Selbst erzeugen (ohne Internet):** Im selben Fenster unter „🛠 Selbst erzeugen“ berechnet SeaCut drei Pakete direkt auf dem Gerät – das geht auch an Bord:
+**Selbst erzeugen (ohne Internet):** Im selben Fenster unter „🛠 Selbst erzeugen“ berechnet easyCut drei Pakete direkt auf dem Gerät – das geht auch an Bord:
 
 | Paket | Menge | ca. Größe |
 | --- | --- | --- |
@@ -176,7 +176,7 @@ Geladen wird **nur CC0** (Freesound, Openverse) bzw. **Pixabay Content License**
 
 ### Variante B – PC-Downloader (schneller, für große Mengen)
 
-Ein Node-Skript auf dem PC/Mac lädt dieselben Pakete und packt sie als ZIP (je max. 2 GB) mit `library.json`. Die ZIPs kommen per AirDrop, USB-Stick oder Dateien-App aufs Handy. In SeaCut dann: **📦 Mediathek → ZIP-Paket importieren** – die App entpackt streamend direkt in den Speicher, ohne alles in den RAM zu laden. → Anleitung: [`../downloader/README.md`](../downloader/README.md)
+Ein Node-Skript auf dem PC/Mac lädt dieselben Pakete und packt sie als ZIP (je max. 2 GB) mit `library.json`. Die ZIPs kommen per AirDrop, USB-Stick oder Dateien-App aufs Handy. In easyCut dann: **📦 Mediathek → ZIP-Paket importieren** – die App entpackt streamend direkt in den Speicher, ohne alles in den RAM zu laden. → Anleitung: [`../downloader/README.md`](../downloader/README.md)
 
 Dort gibt es auch `npm run model`. Das erzeugt das Untertitel-Modell als ZIP, das du im Download-Center unter „Aus ZIP“ übernimmst.
 
@@ -191,7 +191,7 @@ Dort gibt es auch `npm run model`. Das erzeugt das Untertitel-Modell als ZIP, da
 - **♻️ Wiederherstellen:** Sicherung auswählen – Projekte und Einträge kommen zurück.
 - **🔍 Dateien prüfen:** findet Einträge, deren Datei fehlt (z. B. wenn iOS Speicher freigegeben hat) und räumt sie auf. Pakete danach einfach erneut importieren/laden.
 
-> Tipp: Vor der Reise einmal sichern. Wenn du SeaCut vom Home-Bildschirm löschst, sind alle Daten weg.
+> Tipp: Vor der Reise einmal sichern. Wenn du easyCut vom Home-Bildschirm löschst, sind alle Daten weg.
 
 ---
 
@@ -199,10 +199,10 @@ Dort gibt es auch `npm run model`. Das erzeugt das Untertitel-Modell als ZIP, da
 
 Zu Hause durchspielen, bevor es losgeht:
 
-1. [ ] SeaCut mit Internet öffnen, warten bis **„✈️ offline bereit“**. Im Download-Center: einige Pakete + **Untertitel-Modell** geladen.
+1. [ ] easyCut mit Internet öffnen, warten bis **„✈️ offline bereit“**. Im Download-Center: einige Pakete + **Untertitel-Modell** geladen.
 2. [ ] App komplett schließen (in der App-Übersicht nach oben wischen).
 3. [ ] **Flugmodus an** – auch WLAN aus.
-4. [ ] SeaCut vom Home-Bildschirm öffnen → Startseite erscheint.
+4. [ ] easyCut vom Home-Bildschirm öffnen → Startseite erscheint.
 5. [ ] **„📝 Aus Vorlage“ → „Mystery-Story“** (oder „＋ Neues Projekt“).
 6. [ ] **Mediathek** → Bilder/Videos antippen, bis die Timeline ca. **60 Sekunden** lang ist.
 7. [ ] **Audio** → **Musik** (z. B. Stimmung „spannend“) hinzufügen.
@@ -273,7 +273,7 @@ WHISPER_DIR=… node tests/subtitles-e2e.mjs         # Untertitel offline (brauc
 
 **Deployment (GitHub Pages):** `.github/workflows/pages.yml` baut bei jedem Push auf den Standard-Branch (oder `main`) und veröffentlicht
 - `https://<nutzer>.github.io/<repo>/` → NOVA ARCADE
-- `https://<nutzer>.github.io/<repo>/seacut/` → SeaCut (Vite `BASE_PATH`, Service Worker gilt nur für diesen Pfad)
+- `https://<nutzer>.github.io/<repo>/seacut/` → easyCut (Vite `BASE_PATH`, Service Worker gilt nur für diesen Pfad)
 
 Einmalig im Repo: *Settings → Pages → Source: GitHub Actions*. `.github/workflows/tests.yml` prüft jeden PR (Typecheck, Vitest, Build, Downloader-Test). Vercel geht weiterhin (`vercel.json`, Root Directory `video-editor`).
 

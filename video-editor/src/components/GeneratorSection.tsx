@@ -1,4 +1,4 @@
-// Download-Center: Pakete, die SeaCut selbst erzeugt (ohne Internet, ohne Lizenzfragen)
+// Download-Center: Pakete, die easyCut selbst erzeugt (ohne Internet, ohne Lizenzfragen)
 import { db } from '../db/db';
 import { useLive } from '../hooks/useLive';
 import { GEN_PACKS, runGenerator, stopGenerator, useGen, type GenPackId } from '../library/generator/run';
@@ -22,7 +22,7 @@ export default function GeneratorSection() {
   return (
     <div className="panel p-3 flex flex-col gap-2" data-testid="generator">
       <div className="text-sm font-semibold">🛠 Selbst erzeugen – ohne Internet</div>
-      <p className="text-xs text-slate-400">Diese Pakete berechnet SeaCut direkt auf dem Gerät. Kein Download, keine Lizenzfragen – das geht auch an Bord.</p>
+      <p className="text-xs text-slate-400">Diese Pakete berechnet easyCut direkt auf dem Gerät. Kein Download, keine Lizenzfragen – das geht auch an Bord.</p>
       {GEN_PACKS.map((p) => {
         const total = p.total(), done = have(p.id), active = gen.running === p.id;
         return (

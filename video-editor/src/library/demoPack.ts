@@ -203,7 +203,7 @@ export async function installDemoPack(onProgress?: (done: number, total: number)
   const total = MUSIC.length + SFX.length + IMAGES.length + 2;
   let done = 0;
   const tick = () => onProgress?.(++done, total);
-  const base = { source: 'SeaCut Demo (lokal erzeugt)', license: 'CC0', author: 'SeaCut', pack: 'demo' };
+  const base = { source: 'easyCut Demo (lokal erzeugt)', license: 'CC0', author: 'easyCut', pack: 'demo' };
   for (const m of MUSIC) {
     const buf = await render(m.secs, m.build);
     await saveAsset(encodeWav(buf), { ...base, id: `demo:music:${m.title}`, kind: 'audio', category: 'music', sub: m.sub, title: m.title, tags: m.tags, duration: buf.duration, peaks: computePeaks(buf), ext: '.wav' });

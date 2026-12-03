@@ -1,9 +1,9 @@
-# 📥 SeaCut Asset-Downloader
+# 📥 easyCut Asset-Downloader
 
 Dieses Skript läuft **vor der Reise auf deinem PC/Mac** (mit Internet). Es lädt Musik, Soundeffekte,
 Bilder und Overlays über die **offiziellen APIs** von Pixabay, Freesound und Openverse – und zwar
 **nur** Medien mit **CC0-Lizenz** bzw. **Pixabay Content License**. Am Ende bekommst du ZIP-Pakete
-(je max. 2 GB), die du in SeaCut auf dem iPad importierst.
+(je max. 2 GB), die du in easyCut auf dem iPad importierst.
 
 ## Was macht es genau?
 
@@ -98,7 +98,7 @@ seacut-overlays-1.zip
 seacut-videos-1.zip … seacut-videos-42.zip
 ```
 
-**Untertitel-Modell:** `npm run model` lädt Whisper tiny (~45 MB) und legt `seacut-untertitel-modell.zip` in `output/packs/`. In SeaCut: Download-Center → Untertitel-Modell → „Aus ZIP“.
+**Untertitel-Modell:** `npm run model` lädt Whisper tiny (~45 MB) und legt `seacut-untertitel-modell.zip` in `output/packs/`. In easyCut: Download-Center → Untertitel-Modell → „Aus ZIP“.
 
 Außerdem `output/CREDITS.csv` mit Titel, Urheber, Quelle und Lizenz jeder Datei (öffnet sich in Excel/Numbers).
 Speicherbedarf mit den Standardmengen: ca. **100 GB** (die Mengen in `config.json` kannst du beliebig verkleinern).

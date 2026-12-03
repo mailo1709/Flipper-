@@ -61,7 +61,7 @@ export default function Home() {
         <header className="flex items-center gap-3 justify-between">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-accent text-accent-fg grid place-items-center text-2xl font-black text-ink-950">S</div>
-            <div><h1 className="text-2xl font-extrabold tracking-tight leading-none">SeaCut</h1><p className="text-slate-400 text-xs" data-testid="version">v{APP_VERSION} · offline</p></div>
+            <div><h1 className="text-2xl font-extrabold tracking-tight leading-none">easyCut</h1><p className="text-slate-400 text-xs" data-testid="version">v{APP_VERSION} · offline</p></div>
           </div>
           <StorageBadge compact />
         </header>

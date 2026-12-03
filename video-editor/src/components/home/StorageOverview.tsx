@@ -19,7 +19,7 @@ export default function StorageOverview({ onClose }: { onClose: () => void }) {
       <div className="flex flex-col gap-3" data-testid="storage-overview">
         {!r ? <div className="text-sm text-slate-400">Wird berechnet …</div> : (
           <>
-            <div className="text-sm">SeaCut belegt <b>{fmtBytes(r.usage || r.total)}</b>{r.quota ? <> · frei: <b>{fmtBytes(free)}</b></> : null}</div>
+            <div className="text-sm">easyCut belegt <b>{fmtBytes(r.usage || r.total)}</b>{r.quota ? <> · frei: <b>{fmtBytes(free)}</b></> : null}</div>
             <div className="h-4 rounded-full overflow-hidden flex bg-ink-950" aria-hidden>
               {shown.map((a, i) => <div key={a.id} style={{ width: `${(a.bytes / Math.max(1, r.total)) * 100}%`, background: COLORS[i % COLORS.length] }} />)}
             </div>

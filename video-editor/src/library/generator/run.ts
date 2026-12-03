@@ -105,7 +105,7 @@ export async function runGenerator(id: GenPackId, limit = Infinity): Promise<num
       const path = `media/${id}/${s.id}${ext}`, thumbPath = `thumbs/${id}/${s.id}.jpg`;
       await writeFile(path, blob);
       await writeFile(thumbPath, thumb);
-      rows.push({ id: s.id, kind: 'image', category, sub, title: s.name, tags: ['generiert', s.family], search: '', path, thumbPath, width: w, height: h, favorite: 0, pack: id, size: blob.size, source: 'SeaCut-Generator', license: 'Eigene Erzeugung (frei nutzbar)', createdAt: Date.now() });
+      rows.push({ id: s.id, kind: 'image', category, sub, title: s.name, tags: ['generiert', s.family], search: '', path, thumbPath, width: w, height: h, favorite: 0, pack: id, size: blob.size, source: 'easyCut-Generator', license: 'Eigene Erzeugung (frei nutzbar)', createdAt: Date.now() });
       made++;
       if (rows.length >= 25) { await saveAssets(rows); rows = []; }
       useGen.setState((st) => ({ done: st.done + 1 }));

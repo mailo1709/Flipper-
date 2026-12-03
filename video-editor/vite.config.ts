@@ -30,8 +30,8 @@ export default defineConfig({
       injectRegister: false, // wir registrieren selbst (src/pwa.ts)
       includeAssets: ['icons/*.png', 'favicon.svg'],
       manifest: {
-        name: 'SeaCut – Offline Video Editor',
-        short_name: 'SeaCut',
+        name: 'easyCut – Offline Video Editor',
+        short_name: 'easyCut',
         description: 'Offline-Video-Editor für TikTok-Storytelling mit Voiceover',
         lang: 'de',
         theme_color: '#121212',

@@ -1,4 +1,4 @@
-// Lädt das Spracherkennungs-Modell (Whisper tiny, ~45 MB) und packt es als ZIP für den Offline-Import in SeaCut
+// Lädt das Spracherkennungs-Modell (Whisper tiny, ~45 MB) und packt es als ZIP für den Offline-Import in easyCut
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fetchRetry } from './util.mjs';
@@ -23,5 +23,5 @@ export async function runModel(outDir) {
     console.log(`${(buf.length / 1e6).toFixed(1)} MB`);
   }
   await zip.close();
-  console.log(`\n✓ ${path}\n  In SeaCut: Download-Center → Untertitel-Modell → „Aus ZIP“.`);
+  console.log(`\n✓ ${path}\n  In easyCut: Download-Center → Untertitel-Modell → „Aus ZIP“.`);
 }

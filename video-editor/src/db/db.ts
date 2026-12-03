@@ -24,7 +24,7 @@ export interface DlItemRow {
   addedAt: number;
 }
 
-class SeaCutDB extends Dexie {
+class easyCutDB extends Dexie {
   assets!: Table<Asset, string>;
   projects!: Table<Project, string>;
   /** Nur genutzt, wenn OPFS nicht verfügbar ist (z. B. privater Modus) */
@@ -71,7 +71,7 @@ class SeaCutDB extends Dexie {
   }
 }
 
-export const db = new SeaCutDB();
+export const db = new easyCutDB();
 
 export async function getSetting<T>(key: string, fallback: T): Promise<T> {
   const r = await db.settings.get(key);
