@@ -40,6 +40,7 @@ export default function BottomBar() {
             <button className="tool" onClick={() => copySelected()} data-testid="multi-copy"><I id="copy" />Kopieren</button>
             <button className="tool" onClick={() => groupSelection(multiIds)} data-testid="multi-group"><I id="group" />Gruppe</button>
             <button className="tool" onClick={() => open('my-library')} data-testid="multi-mine"><I id="clip-presets" />Meine</button>
+            <button className="tool" onClick={() => useUI.getState().setModal('multicam')} data-testid="multi-multicam"><I id="multicam" />Multicam</button>
             <button className="tool !text-hot" onClick={() => { haptic('heavy'); deleteSelected(false); }} data-testid="multi-delete"><I id="delete" />Löschen</button>
             <button className="tool !text-hot" onClick={() => { haptic('heavy'); deleteSelected(true); }} data-testid="multi-ripple"><I id="delete" />Löschen + Lücke zu</button>
           </>

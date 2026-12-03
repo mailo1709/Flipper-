@@ -126,7 +126,7 @@ export class Renderer {
   private matteSource(c: Clip): { src: CanvasImageSource; w: number; h: number } | null {
     const a = getAsset(c.assetId);
     if (a?.kind === 'image') { const img = getImage(a.id); return img ? { src: img as CanvasImageSource, w: img.width, h: img.height } : null; }
-    if (a?.kind === 'video') { const v = getVideo(c); return v && v.el.readyState >= 2 && v.el.videoWidth ? { src: v.el, w: v.el.videoWidth, h: v.el.videoHeight } : null; }
+    if (a?.kind === 'video') { const v = getVideo(c, this.originals); return v && v.el.readyState >= 2 && v.el.videoWidth ? { src: v.el, w: v.el.videoWidth, h: v.el.videoHeight } : null; }
     return null;
   }
   private uploadMatte(c: Clip, cv: HTMLCanvasElement, t: number) {
@@ -224,6 +224,8 @@ export class Renderer {
   }
 
   // ── Farbseite ──
+  /** Originaldateien statt Proxys (Export, Einzelbild) */
+  originals = false;
   /** Vorher/Nachher-Trennlinie (0..1, links = ohne Farbkorrektur); < 0 = aus. Nur Vorschau. */
   split = -1;
   /** Farbkorrektur kurz abschalten (Pipette misst die Ausgangsfarbe) */
@@ -366,7 +368,7 @@ export class Renderer {
       return e;
     }
     if (a.kind === 'video') {
-      const v = getVideo(clip);
+      const v = getVideo(clip, this.originals);
       if (!v || v.el.readyState < 2 || !v.el.videoWidth) return null;
       let tex = this.vidTex.get(clip.id);
       if (!tex) { tex = this.newTex(); this.vidTex.set(clip.id, tex); }
@@ -535,7 +537,7 @@ export class Renderer {
     const add = (r?: VisualRef) => { if (r && getAsset(r.clip.assetId)?.kind === 'video') active.set(r.clip.id, r); };
     add(fr.main?.a); add(fr.main?.b); fr.overlays.forEach(add);
     for (const r of active.values()) {
-      const v = getVideo(r.clip);
+      const v = getVideo(r.clip, this.originals);
       if (!v) continue;
       const el = v.el;
       if (mode === 'play' && (r.clip.reverse || r.clip.freeze)) {
@@ -556,7 +558,7 @@ export class Renderer {
       const soon = resolveFrame(d, t + 0.6);
       for (const r of [soon.main?.a, soon.main?.b, ...soon.overlays]) {
         if (!r || active.has(r.clip.id) || getAsset(r.clip.assetId)?.kind !== 'video') continue;
-        const v = getVideo(r.clip);
+        const v = getVideo(r.clip, this.originals);
         if (v && v.el.paused && Math.abs(v.el.currentTime - r.srcTime) > 0.3) v.el.currentTime = r.srcTime;
       }
     }
@@ -572,7 +574,7 @@ export class Renderer {
         const a = getAsset(r.clip.assetId);
         if (!a) return;
         if (a.kind === 'image') await imageReady(a.id);
-        else if (a.kind === 'video') { const v = getVideo(r.clip); if (v) await seekExact(v, r.srcTime); }
+        else if (a.kind === 'video') { const v = getVideo(r.clip, this.originals); if (v) await seekExact(v, r.srcTime); }
       }),
     );
     const mask = fr.main?.type === 'luma' ? fr.main.b?.clip.transitionIn?.mask : undefined;

@@ -23,6 +23,8 @@ export interface Asset {
   /** Pfad im OPFS (oder Schlüssel im IndexedDB-Fallback) */
   path: string;
   thumbPath?: string;
+  /** Kleine Arbeitskopie (Proxy) für flüssige Vorschau – Export nutzt immer das Original */
+  proxyPath?: string;
   /** Nur im Speicher; in der DB in der Tabelle „peaks“ */
   peaks?: number[];
   /** Such-Index (Wörter aus Titel, Tags, Stimmung …) */

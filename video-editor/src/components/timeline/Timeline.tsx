@@ -10,7 +10,7 @@ import { useUI, toast } from '../../store/uiStore';
 import { TRACKS, type Clip, type TrackKind } from '../../types';
 import { loadAssets } from '../../engine/assets';
 import { sourceInfo, addAsset } from '../../store/actions';
-import { pause } from '../../engine/player';
+import { pause, skimAt } from '../../engine/player';
 import * as L from '../../timeline/logic';
 import { haptic } from '../../ui/haptics';
 import { fmtTime } from '../format';
@@ -41,6 +41,7 @@ export default function Timeline() {
   /** Erwartete Scroll-Position nach programmatischem Setzen (Scroll-Events dazu ignorieren) */
   const expected = useRef<number | null>(null);
   const [lifted, setLifted] = useState<string | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
   const [trackMenu, setTrackMenu] = useState<{ kind: TrackKind; lane: number; x: number; y: number } | null>(null);
   const selectedIds = useProject((s) => s.selectedIds);
   const tool = useUI((s) => s.tool);
@@ -122,7 +123,8 @@ export default function Timeline() {
         return;
       }
       const m = g.current?.mode;
-      if (m === 'move' || m === 'trimL' || m === 'trimR') e.preventDefault();
+      // Pencil (erzeugt auch Touch-Ereignisse): schon beim Ansetzen auf einem Clip nicht scrollen
+      if (m === 'move' || m === 'trimL' || m === 'trimR' || (m === 'pending' && g.current?.mouse) || m === 'scrub') e.preventDefault();
     };
     const te = (e: TouchEvent) => { if (e.touches.length < 2) pinch = null; };
     const gs = (e: Event) => e.preventDefault(); // Safari: Seiten-Zoom verhindern
@@ -163,7 +165,8 @@ export default function Timeline() {
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button > 0 || g.current) return;
     const target = e.target as HTMLElement;
-    const mouse = e.pointerType === 'mouse';
+    // Apple Pencil verhält sich wie eine Maus: sofort ziehen/trimmen, kein langes Drücken nötig
+    const mouse = e.pointerType === 'mouse' || e.pointerType === 'pen';
     if (mouse && target.closest('[data-ruler]')) {
       g.current = { mode: 'scrub', pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, grab: 0, moved: false, snapped: false, mouse };
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -202,6 +205,12 @@ export default function Timeline() {
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
+    // Pencil schwebt (ohne Berührung): Vorschau an dieser Stelle + Linie
+    if (e.pointerType === 'pen' && e.buttons === 0 && !g.current) {
+      const t = Math.max(0, Math.min(dur, timeAt(e.clientX)));
+      setHover(t); skimAt(t);
+      return;
+    }
     const cur = g.current;
     if (!cur || e.pointerId !== cur.pointerId) return;
     if (cur.mode === 'scrub') { useProject.getState().setTime(Math.max(0, timeAt(e.clientX))); return; }
@@ -308,7 +317,8 @@ export default function Timeline() {
       <div ref={scrollRef} onScroll={onScroll}
         className="absolute inset-0 overflow-x-auto overflow-y-auto scroll-thin overscroll-contain"
         style={{ touchAction: 'pan-x pan-y' }}
-        onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
+        onPointerDown={(e) => { if (hover !== null) { setHover(null); skimAt(null); } onPointerDown(e); }} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
+        onPointerLeave={() => { if (hover !== null) { setHover(null); skimAt(null); } }}
         onContextMenu={(e) => {
           // Rechtsklick (Trackpad/Maus) auf einen Clip → Kontextmenü wie beim langen Drücken
           const el = (e.target as HTMLElement).closest('[data-clip]') as HTMLElement | null;
@@ -356,6 +366,11 @@ export default function Timeline() {
           })}
           {dur > 0 && (
             <div className="absolute top-0 bottom-0 z-[5] pointer-events-none border-l-2 border-dashed border-hot/70" style={{ left: pad + dur * zoom }} />
+          )}
+          {hover !== null && (
+            <div className="absolute top-0 bottom-0 z-[29] pointer-events-none w-px bg-cut" style={{ left: pad + hover * zoom }} data-testid="skim-line">
+              <span className="absolute top-0.5 left-1 text-[10px] px-1 rounded bg-cut text-ink-950 font-semibold whitespace-nowrap">{fmtTime(hover)}</span>
+            </div>
           )}
         </div>
       </div>
