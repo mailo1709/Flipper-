@@ -99,7 +99,7 @@ export async function runGenerator(id: GenPackId, limit = Infinity): Promise<num
           row = { ...base, id: sp.id, kind: 'audio', category: id === 'gen-sfx' ? 'sfx' : 'music', sub: id === 'gen-sfx' ? x.sub : x.mood, title: sp.name, tags: x.tags, path, duration: audio.L.length / SR, peaks: peaksOf(audio), bpm: x.bpm, size: blob.size, createdAt: Date.now() } as Asset;
         } else if (id === 'gen-stickers') {
           const g2 = stk!.getContext('2d')!;
-          await drawSticker(g2, sp as any);
+          try { await drawSticker(g2, sp as any); } catch (e) { console.warn('Sticker übersprungen', sp.id, e); useGen.setState((st) => ({ done: st.done + 1 })); continue; }
           const blob = await toBlob(stk!, 'image/png');
           const thumb = await (async () => { const t = canvas(160, 160); const tg = t.getContext('2d')!; tg.fillStyle = '#1b1b1f'; tg.fillRect(0, 0, 160, 160); tg.drawImage(stk!, 0, 0, 160, 160); return toBlob(t, 'image/jpeg', 0.8); })();
           const path = `media/${id}/${sp.id}.png`, thumbPath = `thumbs/${id}/${sp.id}.jpg`;
