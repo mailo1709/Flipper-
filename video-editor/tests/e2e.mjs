@@ -1642,8 +1642,12 @@ try {
     await page.waitForSelector('[data-testid=cam-offer][data-code]', { timeout: 20000 });
     const offerUrl = await page.getAttribute('[data-testid=cam-offer]', 'data-code');
     ok(`Kopplungs-QR erzeugt (${offerUrl.length} Zeichen Link)`);
+    // Chromiums Flugmodus-Simulation sperrt auch lokale WebRTC-Verbindungen. Auf dem Schiff gibt es kein Internet,
+    // aber WLAN/Hotspot zwischen den Geräten – das bildet hier „online“ nach (Verbindung bleibt lokal, siehe external-Prüfung).
+    await ctx.setOffline(false);
     const cam = await ctx.newPage();
     const camErrors = []; cam.on('pageerror', (e) => camErrors.push(String(e.message || e)));
+    cam.on('request', (r) => { const u = r.url(); if (!u.startsWith(BASE) && !u.startsWith('blob:') && !u.startsWith('data:')) external.push(u); });
     await cam.goto(offerUrl);
     await cam.waitForSelector('[data-testid=cam-answer-qr][data-code]', { timeout: 20000 });
     const ans = await cam.getAttribute('[data-testid=cam-answer-qr]', 'data-code');
@@ -1668,6 +1672,7 @@ try {
     await page.waitForTimeout(1500);
     ok('Auflösung umgeschaltet (720p) – ' + (await page.locator('[data-testid=cam-live] .chip').nth(1).innerText().catch(() => '?')));
     await cam.close();
+    await ctx.setOffline(true);
     await page.locator('[data-testid=camera-studio] button[aria-label=Schließen]').click();
     const errs = pageErrors.slice(cErr0).concat(camErrors);
     errs.length === 0 ? ok('Kamera-Studio ohne Fehler') : fail('Fehler im Kamera-Studio: ' + errs.join(' | '));
