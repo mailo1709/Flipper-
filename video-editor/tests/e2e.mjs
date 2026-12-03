@@ -690,7 +690,7 @@ try {
   for (let i = 0; i < Math.round((sc0.start + 0.05) * 30); i++) await page.keyboard.press('ArrowRight');
   const ovBefore2 = pd.clips.filter((c) => c.track === 'overlay').map((c) => c.id);
   await openPanel('library'); await page.click('[data-testid=tab-overlay]');
-  await page.locator('[data-testid=thumb] [data-testid=add-asset]').first().click();
+  await page.locator('[data-testid=thumb][data-kind=image] [data-testid=add-asset]').first().click();
   await closePanel();
   pd = await saved();
   const ov = pd.clips.find((c) => c.track === 'overlay' && !ovBefore2.includes(c.id));
@@ -1389,8 +1389,12 @@ try {
     let lvl = -Infinity;
     for (let i = 0; i < 20 && !(lvl > -60); i++) { await sleep(150); lvl = parseFloat(await page.locator('[data-meter=master]').getAttribute('data-level')); }
     const t1 = await page.locator('[data-testid=timeline]').evaluate((el) => +el.dataset.time);
-    await page.mouse.move(fb.x + fb.width / 2, y0 + fb.height * 0.3); await page.mouse.down();
-    await page.mouse.move(fb.x + fb.width / 2, y0 + fb.height * 0.1, { steps: 4 }); await page.mouse.up();
+    // Bei vielen Kanalzügen kann die Leiste durch die Stumm-Klicks verrutscht sein → Fader neu suchen
+    await fader.scrollIntoViewIfNeeded();
+    const fb2 = await fader.boundingBox();
+    const y2 = fb2.y + fb2.height * 0.25;
+    await page.mouse.move(fb2.x + fb2.width / 2, y2 + fb2.height * 0.3); await page.mouse.down();
+    await page.mouse.move(fb2.x + fb2.width / 2, y2 + fb2.height * 0.1, { steps: 4 }); await page.mouse.up();
     await sleep(600);
     const t2 = await page.locator('[data-testid=timeline]').evaluate((el) => +el.dataset.time);
     const stillPlaying = (await page.locator('[data-testid=mix-play]').innerText()).includes('Pause');

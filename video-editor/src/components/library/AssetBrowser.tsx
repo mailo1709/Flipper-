@@ -214,7 +214,7 @@ const Thumb = memo(function Thumb({ a }: { a: Asset }) {
   const selOn = useSelection((s) => s.on);
   const picked = useSelection((s) => s.ids.has(a.id));
   return (
-    <div className={`relative rounded-lg overflow-hidden bg-ink-950 ${picked ? 'ring-2 ring-white' : ''}`} data-testid="thumb" data-picked={picked ? '1' : undefined}>
+    <div className={`relative rounded-lg overflow-hidden bg-ink-950 ${picked ? 'ring-2 ring-white' : ''}`} data-testid="thumb" data-kind={a.kind} data-picked={picked ? '1' : undefined}>
       <button className="absolute inset-0" onPointerDown={(e) => { if (a.kind !== 'audio' && !selOn) dragged.current = startMediaDrag(e, a); }} onClick={() => { if (selOn) { useSelection.getState().toggle(a.id); return; } if (dragged.current()) return; if (a.kind === 'audio') togglePreview(a); else { addAsset(a); toast(useProject.getState().project ? 'Hinzugefügt' : 'Öffne zuerst ein Projekt, dann kannst du es einfügen', useProject.getState().project ? 'ok' : 'info'); } }}
         onContextMenu={(e) => { e.preventDefault(); useItemSheet.getState().open(a.id); }} title={a.title} data-testid="add-asset">
         {url ? <img src={url} loading="lazy" decoding="async" className="w-full h-full object-cover" draggable={false} /> :
