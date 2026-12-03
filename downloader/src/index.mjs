@@ -41,7 +41,7 @@ switch (cmd) {
     status();
     break;
   case 'model':
-    await runModel(outDir);
+    await runModel(outDir, rest.find((a) => !a.startsWith('-')) || 'whisper');
     break;
   case 'add-local':
     await runAddLocal(cfg, outDir, args);
@@ -53,5 +53,8 @@ switch (cmd) {
   npm run pack                  ZIP-Pakete (≤ ${cfg.packSizeGB} GB) bauen → ${outDir}/packs
   npm run status                Übersicht
   npm run model                 Untertitel-Modell (Whisper, ~45 MB) als ZIP für den Offline-Import
+  npm run model -- stimme       Vorlesestimme (Thorsten, ~63 MB; auch: kerstin, ramona, eva)
+  npm run model -- bildki       Bild-KI (CLIP, ~152 MB)
+  npm run model -- alle         alle KI-Modelle
   npm run add-local -- --dir <Ordner> --category music --sub episch --license "Pixabay Content License" --source Pixabay`);
 }

@@ -32,6 +32,8 @@ export interface Asset {
   /** Such-Index (Wörter aus Titel, Tags, Stimmung …) */
   words?: string[];
   bpm?: number;
+  /** Von der Bild-KI vergebene Stichwörter (stehen auch in tags) */
+  aiTags?: string[];
   genre?: string;
   source?: string;
   sourceUrl?: string;
@@ -196,6 +198,8 @@ export interface Clip {
   speedCurve?: SpeedCurve;
   /** Automatisch erzeugter Untertitel (wird beim erneuten Erkennen ersetzt) */
   autoSub?: boolean;
+  /** Von der KI-Regie erzeugt (wird beim erneuten Erstellen ersetzt) */
+  ai?: boolean;
   /** Person freistellen (Hintergrund entfernen, MediaPipe) */
   cutout?: boolean;
   /** Farbkorrektur (manuell oder Auto-Farbe), wirkt zusätzlich zum Filter */
@@ -253,6 +257,8 @@ export interface ProjectData {
   markers?: Marker[];
   /** In- und Out-Punkt (z. B. für Export eines Bereichs) */
   range?: { in?: number; out?: number };
+  /** Zuletzt benutzte Einstellungen der KI-Regie (für Anweisungen wie „kürzer“) */
+  aiDirector?: Record<string, unknown>;
 }
 
 export interface Project {

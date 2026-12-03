@@ -21,6 +21,7 @@ import KeyboardModal from './KeyboardModal';
 import { usePro } from '../ui/proStore';
 import ExportModal from './ExportModal';
 import SubtitlesModal from './SubtitlesModal';
+import KiStudioModal from './ai/KiStudioModal';
 import './inspector/AdvancedSections'; // registriert Effekte/Keyframes/Chroma/Maske/Tempo
 import './inspector/AudioSections'; // Ton trennen, Ausschnitt speichern, Stimm-Effekte
 import './inspector/EditSections';
@@ -50,6 +51,7 @@ export default function Editor() {
         {modal === 'search' && <CommandPalette onClose={() => setModal(null)} />}
         {modal === 'draw' && <DrawModal onClose={() => setModal(null)} />}
         {modal === 'multicam' && <MulticamModal onClose={() => setModal(null)} />}
+        {modal === 'ki' && <KiStudioModal onClose={() => setModal(null)} />}
       </>
     );
   }
@@ -92,6 +94,7 @@ export default function Editor() {
       {modal === 'search' && <CommandPalette onClose={() => setModal(null)} />}
       {modal === 'draw' && <DrawModal onClose={() => setModal(null)} />}
       {modal === 'multicam' && <MulticamModal onClose={() => setModal(null)} />}
+        {modal === 'ki' && <KiStudioModal onClose={() => setModal(null)} />}
     </div>
   );
 }

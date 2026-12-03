@@ -9,7 +9,8 @@ import { useFileUrl } from '../../hooks/useFileUrl';
 import { SORTS, type AssetSort } from '../../library/search';
 import { deleteAssets, renameAsset, replaceAssetFile, usageOf, MOVE_TARGETS, moveAssets } from '../../library/manage';
 import { fmtBytes } from '../../storage/persist';
-import { toast } from '../../store/uiStore';
+import { toast, useUI } from '../../store/uiStore';
+import { projectFromAssets } from '../../store/directorActions';
 import { fmtTime } from '../format';
 import { assetActions } from './assetActions';
 import { useItemSheet, useSelection } from './selection';
@@ -81,6 +82,10 @@ export function SelectionBar({ keys }: { keys: string[] }) {
         if (!f || !one) return;
         try { await replaceAssetFile(one, f); toast('Datei ersetzt', 'ok'); } catch (err: any) { toast(err.message, 'error'); }
       }} />
+      <button className="opt !min-h-[38px] !text-xs" disabled={!n} data-testid="sel-ki" title="Neues Projekt mit der Auswahl, dann automatisch schneiden" onClick={async () => {
+        try { const k = await projectFromAssets([...ids]); clear(); useUI.getState().setModal('ki'); toast(`${k} Medien im neuen Projekt – jetzt Stil wählen und schneiden lassen`, 'ok'); }
+        catch (err: any) { toast(err.message, 'error'); }
+      }}>✨ KI-Video</button>
       <button className="opt !min-h-[38px] !text-xs" disabled={!n} data-testid="sel-move" onClick={async () => {
         if (moveKind) { setMoveKind(null); return; }
         const a = await db.assets.get([...ids][0]);

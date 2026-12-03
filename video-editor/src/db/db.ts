@@ -1,3 +1,4 @@
+import type { MediaProfile } from '../ai/director';
 import Dexie, { type Table } from 'dexie';
 import type { Asset, Project, ProjectVersion } from '../types';
 import { tokenize } from '../library/tokenize';
@@ -39,6 +40,8 @@ class easyCutDB extends Dexie {
   userItems!: Table<UserItemRow, string>;
   /** Posting-Planer */
   posts!: Table<PlannedPost, string>;
+  /** KI-Regie: zwischengespeicherte Analysen je Medium */
+  aiProfiles!: Table<{ assetId: string; v: number; profile: MediaProfile; at: number }, string>;
   constructor() {
     super('seacut');
     this.version(1).stores({
@@ -68,6 +71,8 @@ class easyCutDB extends Dexie {
     this.version(5).stores({ assets: 'id, category, [category+sub], [category+title], [category+sub+title], *words, favorite, pack, createdAt, bpm, duration, *folders' });
     // v6: Posting-Planer
     this.version(6).stores({ posts: 'id, at, status' });
+    // v7: KI-Regie-Analysen (nur Messwerte, keine Mediendaten)
+    this.version(7).stores({ aiProfiles: 'assetId' });
   }
 }
 
