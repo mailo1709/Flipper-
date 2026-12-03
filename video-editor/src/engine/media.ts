@@ -56,14 +56,21 @@ function mediaHost() {
   }
   return host;
 }
-interface VidEntry { el: HTMLVideoElement; assetId: string; ready: Promise<void>; seekToken: number }
+interface VidEntry { el: HTMLVideoElement; assetId: string; clipId: string; path: string; ready: Promise<void>; seekToken: number }
+/** Schlüssel: Clip + Datei (Vorschau mit Proxy und Export mit Original haben eigene Elemente) */
 const videos = new Map<string, VidEntry>();
+let proxyOn: () => boolean = () => true;
+/** Vorschau-Einstellung „Proxys verwenden“ (gesetzt von library/proxy) */
+export const setProxyCheck = (fn: () => boolean) => { proxyOn = fn; };
 
-export function getVideo(clip: Clip): VidEntry | undefined {
+/** Video-Element für einen Clip. original = Originaldatei (Export), sonst Proxy, falls vorhanden (Vorschau) */
+export function getVideo(clip: Clip, original = false): VidEntry | undefined {
   const a = getAsset(clip.assetId);
   if (!a) return undefined;
-  let e = videos.get(clip.id);
-  if (e && e.assetId !== a.id) { disposeVideo(clip.id); e = undefined; }
+  const path = !original && a.proxyPath && proxyOn() ? a.proxyPath : a.path;
+  const key = `${clip.id}|${path}`;
+  let e = videos.get(key);
+  if (!e) for (const [k, x] of videos) if (x.clipId === clip.id && x.assetId !== a.id) { disposeKey(k); } // Clip zeigt jetzt anderes Medium
   if (!e) {
     const el = document.createElement('video');
     el.muted = true; // Ton läuft über Web Audio
@@ -74,9 +81,10 @@ export function getVideo(clip: Clip): VidEntry | undefined {
     el.crossOrigin = 'anonymous';
     el.style.cssText = 'width:2px;height:2px';
     el.dataset.asset = a.id;
+    el.dataset.proxy = path === a.path ? '0' : '1';
     el.dataset.clip = clip.id;
     mediaHost().appendChild(el);
-    const ready = fileUrl(a.path).then(
+    const ready = fileUrl(path).then(
       (url) =>
         new Promise<void>((res) => {
           el.onloadeddata = () => { res(); notify(); };
@@ -85,41 +93,45 @@ export function getVideo(clip: Clip): VidEntry | undefined {
             // Lesefehler: Datei-Link kann veraltet sein → bis zu 3× mit frischem Link an derselben Stelle neu laden
             if (tries++ < 3) {
               const t = el.currentTime;
-              freshFileUrl(a.path).then((u) => {
-                console.warn('[media] Video mit frischem Datei-Link neu geladen', a.path);
+              freshFileUrl(path).then((u) => {
+                console.warn('[media] Video mit frischem Datei-Link neu geladen', path);
                 el.addEventListener('loadedmetadata', () => { if (t) el.currentTime = t; }, { once: true });
                 el.src = u;
                 el.load();
-              }, (e) => { console.error('[media] Video-Datei nicht lesbar', a.path, String(e)); res(); });
+              }, (e) => { console.error('[media] Video-Datei nicht lesbar', path, String(e)); res(); });
             } else res();
           };
           el.src = url;
           el.load();
         }),
     );
-    e = { el, assetId: a.id, ready, seekToken: 0 };
-    videos.set(clip.id, e);
+    e = { el, assetId: a.id, clipId: clip.id, path, ready, seekToken: 0 };
+    videos.set(key, e);
   }
   return e;
 }
 
-export function disposeVideo(clipId: string) {
-  const e = videos.get(clipId);
+function disposeKey(key: string) {
+  const e = videos.get(key);
   if (!e) return;
   e.el.pause();
   e.el.removeAttribute('src');
   e.el.load();
   e.el.remove();
-  videos.delete(clipId);
+  videos.delete(key);
+}
+/** Alle Video-Elemente eines Clips freigeben */
+export function disposeVideo(clipId: string) {
+  for (const [k, e] of [...videos]) if (e.clipId === clipId) disposeKey(k);
 }
 
 /** Alle Video-Elemente entfernen, deren Clip nicht mehr existiert */
 export function gcVideos(clipIds: Set<string>) {
-  for (const id of videos.keys()) if (!clipIds.has(id)) disposeVideo(id);
+  for (const [k, e] of [...videos]) if (!clipIds.has(e.clipId)) disposeKey(k);
 }
 
 export function pauseAllVideos(except?: Set<string>) {
-  for (const [id, e] of videos) if (!except?.has(id) && !e.el.paused) e.el.pause();
+  for (const e of videos.values()) if (!except?.has(e.clipId) && !e.el.paused) e.el.pause();
 }
 
 /** Exakt suchen und warten, bis das Bild da ist (Export / Standbild) */

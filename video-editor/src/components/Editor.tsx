@@ -1,6 +1,8 @@
 // Editor im CapCut-Stil. Handy: Vorschau oben, Timeline, Werkzeugleiste unten, Bottom-Sheets.
 // Tablet (breit): gleiches Layout, die Sheets erscheinen als Seitenleiste links.
 import { useUI } from '../store/uiStore';
+import MulticamModal from './MulticamModal';
+import DrawModal from './DrawModal';
 import CommandPalette from './CommandPalette';
 import { useShortcuts } from '../hooks/useShortcuts';
 import { useLayout } from '../ui/useLayout';
@@ -45,6 +47,8 @@ export default function Editor() {
         {modal === 'subtitles' && <SubtitlesModal onClose={() => setModal(null)} />}
         {modal === 'keys' && <KeyboardModal onClose={() => setModal(null)} />}
         {modal === 'search' && <CommandPalette onClose={() => setModal(null)} />}
+        {modal === 'draw' && <DrawModal onClose={() => setModal(null)} />}
+        {modal === 'multicam' && <MulticamModal onClose={() => setModal(null)} />}
       </>
     );
   }
@@ -85,6 +89,8 @@ export default function Editor() {
       {modal === 'subtitles' && <SubtitlesModal onClose={() => setModal(null)} />}
       {modal === 'keys' && <KeyboardModal onClose={() => setModal(null)} />}
       {modal === 'search' && <CommandPalette onClose={() => setModal(null)} />}
+      {modal === 'draw' && <DrawModal onClose={() => setModal(null)} />}
+      {modal === 'multicam' && <MulticamModal onClose={() => setModal(null)} />}
     </div>
   );
 }

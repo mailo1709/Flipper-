@@ -149,6 +149,7 @@ export async function exportFrame(): Promise<File> {
   await Promise.all([...new Set(d.clips.filter((c) => c.text).map((c) => c.text!.font))].map(ensureFont));
   const canvas = document.createElement('canvas');
   const r = new Renderer(canvas, d.width, d.height, true);
+  r.originals = true;
   try {
     await r.prepareExact(d, st.time);
     r.render(d, st.time);

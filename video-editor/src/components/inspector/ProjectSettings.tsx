@@ -1,4 +1,5 @@
 import { useProject } from '../../store/projectStore';
+import ProxySection from './ProxySection';
 import ColorField from '../color/ColorPicker';
 import { Row, Slider, Section, pct } from './controls';
 import { ASPECTS } from '../../types';
@@ -35,6 +36,7 @@ export default function ProjectSettings() {
           ))}
         </div>
       </Row>
+      <ProxySection />
       <Row label="Bildrate des Projekts">
         <div className="flex flex-wrap gap-1.5">
           {[24, 25, 30, 50, 60].map((f) => <button key={f} className={d.fps === f ? 'opt-on' : 'opt'} onClick={() => commit((x) => { x.fps = f; })}>{f}</button>)}

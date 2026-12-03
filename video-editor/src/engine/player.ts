@@ -23,6 +23,15 @@ export function attachRenderer(r: Renderer | null) {
 
 export function currentRenderer() { return renderer; }
 
+/** Vorschau-Zeit beim Überfahren mit dem Pencil (Skimming), sonst null = Abspielkopf */
+let skimTime: number | null = null;
+/** Pencil schwebt über der Timeline: Bild an dieser Stelle zeigen, ohne den Abspielkopf zu bewegen */
+export function skimAt(t: number | null) {
+  if (skimTime === t) return;
+  skimTime = t;
+  requestStill();
+}
+
 /** Standbild neu zeichnen (beim Scrubben, nach Änderungen) */
 export function requestStill() {
   if (stillPending) return;
@@ -31,8 +40,9 @@ export function requestStill() {
     stillPending = false;
     const { project, time, playing } = useProject.getState();
     if (!renderer || !project || playing) return;
-    renderer.syncVideos(project.data, time, 'still');
-    renderer.render(project.data, time);
+    const t = skimTime ?? time;
+    renderer.syncVideos(project.data, t, 'still');
+    renderer.render(project.data, t);
   });
 }
 

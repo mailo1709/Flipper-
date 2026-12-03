@@ -1070,6 +1070,93 @@ try {
     pageErrors.length === nErr0 ? ok('Navigation ohne Fehler') : fail('Fehler bei der Navigation: ' + pageErrors.slice(nErr0).join(' | '));
   }
 
+  step('Etappe G: Pencil-Vorschau, Zeichnen, Multicam, Proxys');
+  {
+    const gErr0 = pageErrors.length;
+    const back = () => page.locator('[data-testid=tool-back]').isVisible().then((v) => v && page.locator('[data-testid=tool-back]').click());
+    await back();
+    const tlEl = page.locator('[data-testid=timeline]');
+    // 1) Pencil schwebt über der Timeline → Vorschau-Linie, Abspielkopf bleibt
+    const t0 = +(await tlEl.getAttribute('data-time'));
+    const tb = await tlEl.boundingBox();
+    await page.evaluate(({ x, y }) => {
+      const el = document.querySelector('[data-testid=timeline]');
+      el.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'pen', pointerId: 7, buttons: 0, clientX: x, clientY: y, bubbles: true }));
+    }, { x: tb.x + tb.width * 0.8, y: tb.y + 60 });
+    const skim = await page.waitForSelector('[data-testid=skim-line]', { timeout: 2000 }).then(() => true).catch(() => false);
+    const t1 = +(await tlEl.getAttribute('data-time'));
+    await page.evaluate(() => document.querySelector('[data-testid=timeline]').dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'pen', bubbles: false })));
+    skim && t1 === t0 ? ok('Pencil schwebt: Vorschau-Linie mit Zeit, Abspielkopf bleibt stehen') : fail(`Pencil-Hover: Linie ${skim}, Zeit ${t0} → ${t1}`);
+    // 2) Zeichnen → Sticker in voller Größe
+    pd = await saved();
+    const ovBefore = pd.clips.filter((c) => c.track === 'overlay').length;
+    const ovIds = new Set(pd.clips.map((c) => c.id));
+    await openPanel('edit'); await page.click('[data-testid=tile-draw]');
+    await page.waitForSelector('[data-testid=draw-modal]');
+    const dc = await page.locator('[data-testid=draw-canvas]').boundingBox();
+    const stroke = async (pts) => { await page.mouse.move(dc.x + dc.width * pts[0][0], dc.y + dc.height * pts[0][1]); await page.mouse.down(); for (const [x, y] of pts.slice(1)) await page.mouse.move(dc.x + dc.width * x, dc.y + dc.height * y, { steps: 6 }); await page.mouse.up(); };
+    await stroke([[0.2, 0.3], [0.5, 0.25], [0.8, 0.35]]);
+    await page.click('[data-testid=brush-neon]');
+    await stroke([[0.3, 0.6], [0.5, 0.7], [0.7, 0.6]]);
+    await page.click('[data-testid=draw-undo]');
+    await stroke([[0.25, 0.65], [0.75, 0.65]]);
+    const inked = await page.locator('[data-testid=draw-canvas]').evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; });
+    await page.click('[data-testid=draw-done]');
+    await page.waitForSelector('[data-testid=draw-modal]', { state: 'detached', timeout: 15000 });
+    pd = await saved();
+    const ovs = pd.clips.filter((c) => c.track === 'overlay');
+    const drawn = ovs.find((c) => !ovIds.has(c.id));
+    ovs.length === ovBefore + 1 && inked > 500 && drawn.transform?.scale === 1 && drawn.blend === 'normal' ? ok(`Zeichnen: ${inked} Pixel gezeichnet (Stift, Neon, Rückgängig) → Sticker in voller Bildgröße`) : fail(`Zeichnen: Overlays ${ovBefore} → ${ovs.length}, Pixel ${inked}, ${JSON.stringify(drawn && { t: drawn.transform, b: drawn.blend })}`);
+    await back();
+    // 3) Multicam: zwei Kameras mit gleichem Ton (B startet 0,8 s später)
+    await openPanel('library'); await page.click('[data-testid=tab-user]');
+    await page.setInputFiles('[data-testid=user-file-input]', [fx('mcA.webm'), fx('mcB.webm')]);
+    for (const n of ['mcA', 'mcB']) { const b = page.locator(`[data-testid=add-asset][title^=${n}]`); await b.first().waitFor({ timeout: 30000 }); await b.first().click(); }
+    await closePanel(); await back();
+    await openPanel('edit'); await page.click('[data-testid=tile-multicam]');
+    await page.waitForSelector('[data-testid=multicam]');
+    // nur die beiden Testkameras wählen
+    const picks = page.locator('[data-testid=mc-pick]');
+    for (let i = 0; i < await picks.count(); i++) {
+      const p = picks.nth(i), txt = await p.innerText(), on = /✓/.test(txt);
+      if (/mc[AB]/.test(txt) !== on) await p.click();
+    }
+    await page.click('[data-testid=mc-sync]');
+    await page.waitForSelector('[data-testid=mc-angle-1]', { timeout: 60000 });
+    const off = await page.locator('[data-testid=mc-angle-1]').innerText();
+    const offV = parseFloat((off.match(/([+-]?\d+\.\d+)\s*s/) || [])[1]);
+    Math.abs(offV - 0.8) <= 0.05 ? ok(`Multicam: Kamera 2 per Ton synchronisiert (${off.replace(/\s+/g, ' ').trim()})`) : fail('Multicam-Sync: ' + off);
+    // Schnitt: Kamera 2 ab ca. 2 s per Leiste, dann Antippen; Ton von Kamera 1
+    const bar = await page.locator('[data-testid=mc-bar]').boundingBox();
+    await page.mouse.click(bar.x + bar.width * (2 / 6), bar.y + bar.height / 2);
+    await page.click('[data-testid=mc-angle-1]');
+    await page.mouse.click(bar.x + bar.width * (4 / 6), bar.y + bar.height / 2);
+    await page.click('[data-testid=mc-angle-0]');
+    await page.screenshot({ path: out + `${DEVICE}-multicam.png` });
+    const vBefore = (await saved()).clips.filter((c) => c.track === 'video').length;
+    await page.click('[data-testid=mc-done]');
+    await page.waitForSelector('[data-testid=multicam]', { state: 'detached' });
+    pd = await saved();
+    const segs = pd.clips.filter((c) => c.track === 'video' && c.volume === 0).sort((a, b) => a.start - b.start);
+    const bSeg = segs.find((c) => Math.abs(c.duration - 2) < 0.1 && c.inPoint > 2.5);
+    const voice = pd.clips.filter((c) => c.track === 'voice').at(-1);
+    segs.length >= 3 && bSeg && Math.abs(bSeg.inPoint - 2.8) < 0.06 && voice && Math.abs(voice.duration - 6) < 0.1 ? ok(`Multicam-Schnitt übernommen: ${segs.length} Bild-Segmente (Kamera 2 ab Quelle ${bSeg.inPoint.toFixed(2)} s), durchgehender Ton`) : fail(`Multicam-Schnitt: ${JSON.stringify(segs.map((c) => [c.start.toFixed(2), c.duration.toFixed(2), c.inPoint.toFixed(2)]))} Ton ${voice?.duration}`);
+    // 4) Proxys erstellen; Vorschau nutzt sie
+    await openPanel('edit'); await page.click('[data-testid=tile-project]');
+    await page.locator('[data-testid=proxy-make]').scrollIntoViewIfNeeded();
+    await page.click('[data-testid=proxy-make]');
+    await page.waitForFunction(() => /Proxy/.test(document.body.innerText) && !document.querySelector('[data-testid=proxy-progress]'), null, { timeout: 240000 }).catch(() => {});
+    const status = await page.locator('[data-testid=proxy-status]').innerText();
+    const [nV, nP] = (status.match(/\d+/g) || []).map(Number);
+    await closePanel();
+    // Abspielkopf auf ein Multicam-Video stellen → Vorschau muss die Arbeitskopie laden
+    await page.keyboard.press('Home'); for (let i = 0; i < Math.round((segs[0].start + 0.3) * 30); i++) await page.keyboard.press('ArrowRight');
+    await sleep(1200);
+    const proxyEls = await page.evaluate(() => document.querySelectorAll('video[data-proxy="1"]').length);
+    nP > 0 && nP === nV && proxyEls > 0 ? ok(`Proxys: ${nP}/${nV} Videos, Vorschau nutzt ${proxyEls} Arbeitskopie(n)`) : fail(`Proxys: ${status}, Vorschau-Elemente ${proxyEls}`);
+    pageErrors.length === gErr0 ? ok('Etappe G ohne Fehler') : fail('Fehler in Etappe G: ' + pageErrors.slice(gErr0).join(' | '));
+  }
+
   step('Format jederzeit ändern (oben im Editor)');
   {
     const box = () => page.locator('[data-testid=preview-canvas]').boundingBox();

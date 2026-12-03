@@ -51,6 +51,8 @@ function EditPanel() {
       <Tile icon="adjustLayer" label="Effekt-Ebene" onClick={() => { if (addAdjustLayer()) ui.setPanel('clip-filter'); }} testid="tile-adjust" />
       <Tile icon="my-library" label="Meine Sachen" onClick={() => ui.setPanel('my-library')} testid="tile-mine" />
       <Tile icon="mixer" label="Mischpult" onClick={() => ui.setPanel('mixer')} testid="tile-mixer" />
+      <Tile icon="draw" label="Zeichnen" onClick={() => ui.setModal('draw')} testid="tile-draw" />
+      <Tile icon="multicam" label="Multicam" onClick={() => ui.setModal('multicam')} testid="tile-multicam" />
       <Tile icon="keys" label="Tastenkürzel" onClick={() => ui.setModal('keys')} testid="tile-keys" />
       <Tile icon="frame" label="Bild speichern" onClick={async () => { try { toast('Bild wird erstellt …'); await shareOrDownload(await exportFrame()); } catch (e: any) { toast(String(e?.message || e), 'error'); } }} testid="tile-frame" />
     </div>

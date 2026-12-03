@@ -31,7 +31,7 @@ const H264_CANDIDATES = ['avc1.640028', 'avc1.64002a', 'avc1.4d0028', 'avc1.4d00
 // HEVC Main-Profil, Level 4.1 / 5.0 / 5.1 / 5.2
 const HEVC_CANDIDATES = ['hvc1.1.6.L123.B0', 'hvc1.1.6.L150.B0', 'hvc1.1.6.L153.B0', 'hvc1.1.6.L156.B0'];
 
-async function pickVideoConfig(w: number, h: number, fps: number, bitrate: number, codec: 'h264' | 'hevc' = 'h264'): Promise<VideoEncoderConfig | null> {
+export async function pickVideoConfig(w: number, h: number, fps: number, bitrate: number, codec: 'h264' | 'hevc' = 'h264'): Promise<VideoEncoderConfig | null> {
   if (typeof (window as any).VideoEncoder === 'undefined') return null;
   for (const c of codec === 'hevc' ? HEVC_CANDIDATES : H264_CANDIDATES) {
     for (const hw of ['prefer-hardware', 'no-preference'] as const) {
@@ -96,6 +96,7 @@ export async function exportProject(project: Project, opts: ExportOptions): Prom
 
   const canvas = document.createElement('canvas');
   const renderer = new Renderer(canvas, W, H, true);
+  renderer.originals = true; // Export immer aus den Originaldateien (nie aus Proxys)
   let thumb: string | undefined;
   const thumbFrame = Math.min(frames - 1, Math.round(fps * 1.5));
   const renderAt = async (i: number) => {
