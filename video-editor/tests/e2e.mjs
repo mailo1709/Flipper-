@@ -1577,7 +1577,7 @@ try {
 
     step('Story Factory: Skript → Produktionsplan → Quellen → Video');
     const sErr0 = pageErrors.length;
-    await openPanel('edit'); await page.click('[data-testid=tile-story]');
+    await closePanel(); await openPanel('edit'); await page.click('[data-testid=tile-story]');
     await page.waitForSelector('[data-testid=story]');
     await page.click('[data-testid=story-topic-geschichte]');
     await page.fill('[data-testid=story-title]', 'Die Nacht auf dem Meer');
@@ -1608,7 +1608,7 @@ try {
 
     step('KI-Assistent (Vorschläge / Teilautomatisch) + Ton einzeln exportieren');
     const aErr0 = pageErrors.length;
-    await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-assist]');
+    await closePanel(); await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-assist]');
     await page.click('[data-testid=assist-scan]');
     await page.waitForSelector('[data-testid=assist-list], [data-testid=assist-none]', { timeout: 60000 });
     const nSug = await page.locator('[data-testid=assist-list] [data-testid=assist-apply]').count();
@@ -1626,7 +1626,7 @@ try {
       pd = await saved();
       pd.clips.length === clipsBefore ? ok('Assistent-Änderung rückgängig gemacht') : fail('Assistent-Undo');
     } else { ok('(kein Titel-Vorschlag nötig)'); await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click(); }
-    await page.click('[data-testid=export]');
+    await closePanel(); await page.click('[data-testid=export]');
     await page.waitForSelector('[data-testid=stems]');
     await page.click('[data-testid=stem-mix]');
     await page.waitForFunction(() => !!window.__lastStem, null, { timeout: 60000 }).catch(() => {});
@@ -1637,7 +1637,7 @@ try {
 
     step('Kamera-Studio: zweites Gerät als Kamera (QR-Kopplung, Livebild, Aufnahme, Übertragung)');
     const cErr0 = pageErrors.length;
-    await openPanel('edit'); await page.click('[data-testid=tile-camera]');
+    await closePanel(); await openPanel('edit'); await page.click('[data-testid=tile-camera]');
     await page.click('[data-testid=cam-role-host]');
     await page.waitForSelector('[data-testid=cam-offer][data-code]', { timeout: 20000 });
     const offerUrl = await page.getAttribute('[data-testid=cam-offer]', 'data-code');
