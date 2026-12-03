@@ -110,3 +110,16 @@ Legende: **Offline** = ✅ / 🟡 (nur nach einmaligem Modell-Download). **Koste
 - **Schritte 1–7:** etwa 4–6 Arbeitsetappen im bisherigen Umfang.
 - **Schritte 8–11:** noch einmal etwa 4–5.
 - Jede Etappe endet mit Build, Tests (Unit + Browser-Test Handy/Tablet), einem Update dieser Datei und deinem „Ja, merge“.
+
+## Fortschritt
+
+- **Schritt 1 erledigt (Grundlage):** Änderungen aus „Anweisungen“ und „Assistent“ erscheinen zuerst als **Vorschau**. Die Vorschau bietet:
+  - Vorher/Nachher umschalten und abspielen
+  - eine Liste „Was ändert sich?“
+  - Spuren abwählen
+  - Übernehmen (= ein ↶-Schritt), **Als neue Version** (neues Projekt, das aktuelle bleibt unverändert) oder Verwerfen
+  - Bedienung per Tastatur: Enter, Esc, Tab, Leertaste
+
+  Während die Vorschau offen ist, wird nichts automatisch gespeichert. Die Timeline ist in dieser Zeit gesperrt.
+  Code: `ai/editPlan.ts` (getestet), `store/planActions.ts`, `components/ai/PlanBar.tsx`.
+  Der Auto-Schnitt (KI-Regie) bekommt die Vorschau erst in Schritt 3.
