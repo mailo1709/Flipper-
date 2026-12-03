@@ -1479,7 +1479,9 @@ try {
     await page.fill('[data-testid=dir-title]', 'Kreuzfahrt');
     const t0 = Date.now();
     await page.click('[data-testid=dir-run]');
-    await page.waitForSelector('[data-testid=ki-studio]', { state: 'detached', timeout: 300000 });
+    await page.waitForSelector('[data-testid=plan-bar]', { timeout: 300000 });
+    await page.click('[data-testid=plan-apply]'); await page.waitForSelector('[data-testid=plan-bar]', { state: 'detached' });
+    await page.waitForSelector('[data-testid=ki-studio]', { state: 'detached', timeout: 10000 });
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
     let pd = await saved();
     const vids = pd.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start);
@@ -1498,7 +1500,8 @@ try {
     await page.click('[data-testid=main-ki]');
     const t1 = Date.now();
     await page.click('[data-testid=dir-again]');
-    await page.waitForSelector('[data-testid=ki-studio]', { state: 'detached', timeout: 300000 });
+    await page.waitForSelector('[data-testid=plan-bar]', { timeout: 300000 });
+    await page.click('[data-testid=plan-apply]'); await page.waitForSelector('[data-testid=plan-bar]', { state: 'detached' });
     const secs2 = ((Date.now() - t1) / 1000).toFixed(1);
     pd = await saved();
     const musics = pd.clips.filter((c) => c.track === 'music' && c.ai).length, titles = pd.clips.filter((c) => c.track === 'text' && c.ai).length;
@@ -1510,6 +1513,23 @@ try {
     pd = await saved();
     const vAfter = pd.clips.filter((c) => c.track === 'video').map((c) => c.id).sort().join();
     vAfter === vBefore && !pd.clips.some((c) => c.ai) ? ok('Rückgängig stellt die ursprüngliche Timeline exakt wieder her') : fail('KI-Undo: Timeline nicht wie vorher');
+    // KI-Regie per Textanweisung: Einstieg + überraschendes Ende, erst Vorschau, Verwerfen ändert nichts
+    await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-regie]');
+    await page.fill('[data-testid=dir-brief]', 'Erstelle daraus ein dynamisches 15-Sekunden-TikTok mit einem spannenden Einstieg und einem überraschenden Ende');
+    await page.click('[data-testid=dir-brief-run]');
+    const und = await page.locator('[data-testid=dir-understood]').innerText();
+    await page.waitForSelector('[data-testid=plan-bar]', { timeout: 300000 });
+    await page.click('[data-testid=plan-apply]'); await page.waitForSelector('[data-testid=plan-bar]', { state: 'detached' });
+    pd = await saved();
+    const bvid = pd.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start);
+    const blen = bvid.reduce((t, c) => t + c.duration, 0);
+    const hookOk = bvid[0]?.keyframes?.[0]?.scale === 1.22 || bvid[0]?.kenBurns;
+    const twistOk = bvid.at(-1)?.transitionIn?.type === 'flashwhite';
+    /dynamisch/.test(und) && /15 s/.test(und) && /Einstieg/.test(und) && /Ende/.test(und) && hookOk && twistOk && blen > 10 && blen < 17 ? ok(`KI-Regie per Text: „${und}“ → ${bvid.length} Szenen, ${blen.toFixed(1)} s, Zoom-Einstieg, Blitz zum Schluss`) : fail(`KI-Regie Text: ${und}, Einstieg ${!!hookOk}, Ende ${JSON.stringify(bvid.at(-1)?.transitionIn)}, ${blen} s`);
+    await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-regie]'); await page.click('[data-testid=dir-undo]');
+    await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click();
+    pd = await saved();
+    !pd.clips.some((c) => c.ai) ? ok('Text-Schnitt mit einem ↶ zurückgenommen') : fail('Text-Schnitt-Undo');
     // Anweisungen auf Deutsch – jede ist ein Rückgängig-Schritt
     const closeKi = () => page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click();
     const ask = async (q) => {

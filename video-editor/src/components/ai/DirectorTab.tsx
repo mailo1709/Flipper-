@@ -6,6 +6,8 @@ import { haptic } from '../../ui/haptics';
 import { MUSIC_MOODS } from '../../types';
 import { STYLES, type Style } from '../../ai/director';
 import { directorSources, runDirector, type DirectorRun, type MusicChoice } from '../../store/directorActions';
+import { stagePlan } from '../../store/planActions';
+import { parseBrief } from '../../ai/brief';
 
 const LENGTHS: [number, string][] = [[0, 'Automatisch'], [15, '15 s'], [30, '30 s'], [45, '45 s'], [60, '60 s']];
 
@@ -22,23 +24,46 @@ export default function DirectorTab({ onDone }: { onDone?: () => void }) {
   const [zooms, setZooms] = useState(last.zooms ?? true);
   const [sfx, setSfx] = useState(last.sfx ?? true);
   const [keepSpeech, setKeepSpeech] = useState(last.keepSpeech ?? true);
+  const [hook, setHook] = useState(last.hook ?? false);
+  const [twist, setTwist] = useState(last.twist ?? false);
+  const [brief, setBrief] = useState('');
+  const [understood, setUnderstood] = useState<string[] | null>(null);
   const [title, setTitle] = useState(last.title ?? '');
   const [busy, setBusy] = useState<{ p: number; label: string } | null>(null);
   const seed = useRef(last.seed ?? 1);
   const abort = useRef<AbortController | null>(null);
 
-  const run = async (again = false) => {
+  const run = async (again = false, over: Partial<DirectorRun> = {}) => {
     if (again) seed.current = (seed.current * 7 + 13) % 100000;
     abort.current = new AbortController();
     setBusy({ p: 0, label: 'Start …' });
     try {
       const keepIds = last.assetIds && useProject.getState().project?.data.aiDirector ? last.assetIds : undefined;
-      const r = await runDirector({ assetIds: keepIds, style, target, music, beatSync, transitions, zooms, sfx, keepSpeech, title, seed: seed.current }, (p, label) => setBusy({ p, label }), abort.current.signal);
+      let r: Awaited<ReturnType<typeof runDirector>> | undefined;
+      const plan = await stagePlan(over.target || target ? `KI-Schnitt ${over.target || target} s` : 'KI-Schnitt', async () => {
+        r = await runDirector({ assetIds: keepIds, style, target, music, beatSync, transitions, zooms, sfx, keepSpeech, title, hook, twist, seed: seed.current, ...over }, (p, label) => setBusy({ p, label }), abort.current!.signal);
+      });
       haptic('heavy');
-      toast(`Fertig: ${r.clips} Szenen, ${r.duration.toFixed(0)} s${r.music ? ' · Musik: ' + r.music : ''} – mit ↶ rückgängig`, 'ok');
+      if (plan && r) toast(`Vorschau: ${r.clips} Szenen, ${r.duration.toFixed(0)} s${r.music ? ' · Musik: ' + r.music : ''} – unten übernehmen oder verwerfen`, 'ok');
       onDone?.();
     } catch (e: any) { toast(String(e?.message || e), 'error'); }
     finally { setBusy(null); abort.current = null; }
+  };
+  const fromBrief = () => {
+    const b = parseBrief(brief);
+    setUnderstood(b.understood);
+    if (!b.understood.length) { toast('Nicht verstanden – nenne z. B. Länge, Stil, Einstieg oder Ende', 'error'); return; }
+    if (b.style) setStyle(b.style);
+    if (b.target) setTarget(b.target);
+    if (b.music) setMusic(b.music);
+    if (b.zooms !== undefined) setZooms(b.zooms);
+    if (b.transitions !== undefined) setTransitions(b.transitions);
+    if (b.sfx !== undefined) setSfx(b.sfx);
+    if (b.title) setTitle(b.title);
+    if (b.hook) setHook(true);
+    if (b.twist) setTwist(true);
+    const over: Partial<DirectorRun> = { ...(b.style && { style: b.style }), ...(b.target && { target: b.target }), ...(b.music && { music: b.music }), ...(b.zooms !== undefined && { zooms: b.zooms }), ...(b.transitions !== undefined && { transitions: b.transitions }), ...(b.sfx !== undefined && { sfx: b.sfx }), ...(b.title && { title: b.title }), ...(b.hook && { hook: true }), ...(b.twist && { twist: true }) };
+    run(false, over);
   };
 
   const Toggle = ({ on, set, label, id }: { on: boolean; set: (b: boolean) => void; label: string; id: string }) => (
@@ -52,6 +77,15 @@ export default function DirectorTab({ onDone }: { onDone?: () => void }) {
         lässt Wackler, dunkle Stellen und Leerlauf weg und baut daraus einen Schnitt mit Musik, Zooms und Übergängen.
       </p>
       {!sources.length && <div className="rounded-xl bg-warn/15 text-warn p-3 text-sm" data-testid="dir-empty">Lege zuerst Videos oder Bilder in die Timeline (Mediathek → antippen).</div>}
+
+      <div className="flex flex-col gap-1.5 panel p-2.5">
+        <span className="text-xs text-slate-400">Wunsch in eigenen Worten (optional)</span>
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); fromBrief(); }}>
+          <input className="field flex-1" value={brief} onChange={(e) => setBrief(e.target.value)} placeholder="z. B. Dynamisches 45-Sekunden-TikTok mit spannendem Einstieg und überraschendem Ende" enterKeyHint="go" data-testid="dir-brief" />
+          <button type="submit" className="opt-on shrink-0" disabled={!brief.trim() || !!busy || !sources.length} data-testid="dir-brief-run">✨ Los</button>
+        </form>
+        {understood && <div className="text-xs" data-testid="dir-understood">{understood.length ? <span className="text-ok">Verstanden: {understood.join(' · ')}</span> : <span className="text-warn">Nichts erkannt</span>}</div>}
+      </div>
 
       <div className="flex flex-col gap-1.5">
         <span className="text-xs text-slate-400">Stil</span>
@@ -84,6 +118,8 @@ export default function DirectorTab({ onDone }: { onDone?: () => void }) {
         <Toggle on={zooms} set={setZooms} label="Zooms & Kamerafahrten" id="zoom" />
         <Toggle on={sfx} set={setSfx} label="Soundeffekte (Whoosh)" id="sfx" />
         <Toggle on={keepSpeech} set={setKeepSpeech} label="Sprache nie zerschneiden" id="speech" />
+        <Toggle on={hook} set={setHook} label="Spannender Einstieg (beste Szene zuerst)" id="hook" />
+        <Toggle on={twist} set={setTwist} label="Überraschendes Ende" id="twist" />
       </div>
       <input className="field" placeholder="Titel am Anfang (optional)" value={title} onChange={(e) => setTitle(e.target.value)} data-testid="dir-title" />
 
@@ -102,7 +138,7 @@ export default function DirectorTab({ onDone }: { onDone?: () => void }) {
       )}
       <p className="text-[11px] text-slate-500">
         Läuft komplett auf dem Gerät, ohne Internet. Deine Originaldateien werden nie verändert – die KI legt nur neue Clips in die Timeline.
-        Alles bleibt danach normal bearbeitbar; ein Tipp auf ↶ stellt den vorherigen Stand wieder her. Die Analyse wird gemerkt, der zweite Durchlauf geht schnell.
+        Du siehst den Schnitt zuerst als Vorschau und entscheidest: übernehmen, als neue Version speichern oder verwerfen. Die Analyse wird gemerkt, der zweite Durchlauf geht schnell.
       </p>
     </div>
   );

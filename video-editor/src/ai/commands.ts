@@ -22,7 +22,7 @@ export type Cmd =
 
 const NUMS: Record<string, number> = { ein: 1, eine: 1, einen: 1, eins: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, zwanzig: 20, dreißig: 30, vierzig: 40, fünfzig: 50, sechzig: 60, halbe: 0.5, halb: 0.5, 'eine halbe': 0.5 };
 const ORD: Record<string, number> = { erste: 1, ersten: 1, zweite: 2, zweiten: 2, dritte: 3, dritten: 3, vierte: 4, vierten: 4, fünfte: 5, fünften: 5, sechste: 6, sechsten: 6, letzte: -1, letzten: -1 };
-const MOODS: [RegExp, string][] = [
+export const MOODS: [RegExp, string][] = [
   [/episch|epic|kino|filmisch|gewaltig/, 'episch'], [/chill|entspannt|ruhige musik|lounge|lofi/, 'chill'], [/trau?rig|emotional|melanchol/, 'traurig'],
   [/spannend|spannung|thriller/, 'spannend'], [/horror|gruselig|unheimlich/, 'horror'], [/lustig|fröhlich|witzig|gute laune|happy/, 'lustig'],
   [/elektro|edm|techno|party|beat/, 'elektronisch'],
