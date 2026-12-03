@@ -11,7 +11,7 @@ import { pause, requestStill } from '../engine/player';
 import { toast } from '../store/uiStore';
 import { exportRange } from '../store/timelineActions';
 import { PROFILES, aspectMismatch, customProfiles, saveCustomProfile, deleteCustomProfile, lastProfile, rememberProfile, type ExportProfile } from '../export/profiles';
-import { setFormat, formatLabel } from './editor/FormatMenu';
+import { setFormat, formatLabel, FormatPicker } from './editor/FormatMenu';
 import { ASPECTS } from '../types';
 import { normalizeLoudness } from '../audio/mixActions';
 import { STEMS, renderStem, stemHasAudio } from '../export/stems';
@@ -132,6 +132,12 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
     <Modal title="📤 Video exportieren" onClose={progress ? undefined : onClose} wide>
       <div className="flex flex-col gap-4">
         <div className="text-sm text-slate-300">{W} × {H} · {fps} fps · {((codec === 'hevc' && q !== 'manual' ? 0.6 : 1) * bitrate / 1e6).toFixed(1)} Mbit/s · {codec === 'hevc' ? 'HEVC' : 'H.264'} + AAC · MP4 · Länge {fmtTime(onlyRange && range ? range.to - range.from : dur, true)}</div>
+        {!progress && !result && (
+          <details className="rounded-xl bg-ink-900 px-3 py-2" data-testid="export-format">
+            <summary className="text-sm cursor-pointer">Format: <b>{formatLabel(project.data.width, project.data.height)}</b> <span className="text-slate-400 text-xs">– hier noch ändern</span></summary>
+            <div className="pt-2 max-w-sm"><FormatPicker /></div>
+          </details>
+        )}
         {caps && (
           <div className="text-xs flex flex-wrap gap-2">
             <span className={`chip ${caps.video ? '!bg-ok/20 !text-ok' : '!bg-warn/20 !text-warn'}`}>Video: {caps.video ? `WebCodecs ${caps.videoCodec}` : 'ffmpeg.wasm (langsamer)'}</span>

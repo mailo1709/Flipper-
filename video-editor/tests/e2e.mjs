@@ -1382,6 +1382,25 @@ try {
     pd = await saved();
     const b2 = await box();
     pd.width === 1080 && pd.height === 1920 && b2.height > b2.width ? ok('Zurück auf 9:16') : fail('Zurück auf 9:16');
+    // Eigenes Seitenverhältnis, Hoch ⇄ Quer, alle Clips füllen / ganz zeigen
+    await page.click('[data-testid=format-btn]');
+    await page.fill('[data-testid=fmt-custom-a]', '2'); await page.fill('[data-testid=fmt-custom-b]', '3');
+    await page.click('[data-testid=fmt-custom-ok]');
+    await sleep(400); pd = await saved();
+    const lbl = await page.locator('[data-testid=format-btn]').innerText();
+    pd.width === 1080 && pd.height === 1620 && /2:3/.test(lbl) ? ok(`Eigenes Format 2:3 → ${pd.width}×${pd.height}`) : fail(`Eigenes Format: ${pd.width}×${pd.height} „${lbl}“`);
+    await page.click('[data-testid=format-btn]'); await page.click('[data-testid=fmt-rotate]');
+    await sleep(400); pd = await saved();
+    pd.width === 1620 && pd.height === 1080 ? ok('Hoch ⇄ Quer: 3:2') : fail(`Drehen: ${pd.width}×${pd.height}`);
+    await page.click('[data-testid=format-btn]'); await page.click('[data-testid=fmt-contain]');
+    await sleep(400); pd = await saved();
+    const vis = pd.clips.filter((c) => c.track === 'video' && c.assetId);
+    vis.length && vis.every((c) => c.fit === 'contain') ? ok(`Alle ${vis.length} Bild-Clips „ganz zeigen“`) : fail('Ganz zeigen: ' + JSON.stringify(vis.map((c) => c.fit)));
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+    await sleep(300); pd = await saved();
+    pd.width === 1080 && pd.height === 1920 && !pd.clips.some((c) => c.fit === 'contain') ? ok('3× Rückgängig → wieder 9:16, Clips wie vorher') : fail(`Format-Undo: ${pd.width}×${pd.height}`);
   }
 
   step('Mischpult: Fader, Balance, Solo/Stumm, Pegel, Lautheit angleichen');
@@ -1628,6 +1647,7 @@ try {
     } else { ok('(kein Titel-Vorschlag nötig)'); await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click(); }
     await closePanel(); await page.click('[data-testid=export]');
     await page.waitForSelector('[data-testid=stems]');
+    (await page.locator('[data-testid=export-format]').count()) ? ok('Format lässt sich auch noch im Export wählen') : fail('Format-Auswahl im Export fehlt');
     await page.click('[data-testid=stem-mix]');
     await page.waitForFunction(() => !!window.__lastStem, null, { timeout: 60000 }).catch(() => {});
     const stem = await page.evaluate(() => window.__lastStem);
