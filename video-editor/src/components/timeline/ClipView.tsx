@@ -35,8 +35,8 @@ function ClipView({ c, zoom, left, lane, h, color, selected, lifted }: Props) {
         {c.fadeOut > 0 && <div className="absolute right-0 top-0 bottom-0 pointer-events-none" style={{ width: c.fadeOut * zoom, background: 'linear-gradient(to left, rgba(0,0,0,0.6), transparent)' }} />}
       </div>
       {fx.length > 0 && w > 34 && (
-        <button className={`absolute left-1 bottom-0.5 z-[15] px-1.5 h-[18px] rounded text-[10px] font-bold italic leading-none ${fxOn ? 'bg-warn text-ink-950' : 'bg-ink-600 text-slate-300 line-through'}`}
-          title={`${fxOn} von ${fx.length} Effekten aktiv – antippen zum Ein-/Ausschalten`} data-testid="clip-fx-badge"
+        <button className={`absolute left-1 bottom-0.5 z-[15] px-1.5 h-[18px] rounded text-[10px] font-bold italic leading-none ${selected ? '' : 'pointer-events-none'} ${fxOn ? 'bg-warn text-ink-950' : 'bg-ink-600 text-slate-300 line-through'}`}
+          title={`${fxOn} von ${fx.length} Effekten aktiv – antippen zum Ein-/Ausschalten`} data-testid="fx-badge"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => { e.stopPropagation(); useProject.getState().select(c.id); useUI.getState().setPanel('clip-fx'); }}>
           fx{fx.length > 1 ? ` ${fxOn}/${fx.length}` : ''}

@@ -1144,7 +1144,7 @@ try {
     await closePanel(); await back();
     // 6b) Aktive Effekte: fx-Abzeichen, einzeln ausschalten (Einstellung bleibt), wieder an, Abwählen durch Tippen daneben
     await selectClip(page.locator(`[data-testid^="clip-"][data-clip="${dstV.id}"]`));
-    await page.locator(`[data-testid^="clip-"][data-clip="${dstV.id}"] [data-testid=clip-fx-badge]`).click();
+    await page.locator(`[data-testid^="clip-"][data-clip="${dstV.id}"] [data-testid=fx-badge]`).click();
     await page.waitForSelector('[data-testid=fx-stack] [data-testid=fx-row-filter]');
     ok('fx-Abzeichen öffnet „Aktive Effekte“: ' + (await page.locator('[data-testid^=fx-row-]').evaluateAll((els) => els.map((e) => e.dataset.testid.slice(7)).join(', '))));
     await page.click('[data-testid=fx-toggle-filter]');
