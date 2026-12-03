@@ -14,6 +14,7 @@ import { PROFILES, aspectMismatch, customProfiles, saveCustomProfile, deleteCust
 import { setFormat, formatLabel } from './editor/FormatMenu';
 import { ASPECTS } from '../types';
 import { normalizeLoudness } from '../audio/mixActions';
+import { STEMS, renderStem, stemHasAudio } from '../export/stems';
 
 const RESOLUTIONS = [
   { short: 720, label: '720p' },
@@ -40,6 +41,7 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
   const [codec, setCodec] = useState<'h264' | 'hevc'>('h264');
   const range = exportRange();
   const [onlyRange, setOnlyRange] = useState(!!range);
+  const [stemBusy, setStemBusy] = useState<string | null>(null);
   const [q, setQ] = useState('high');
   const [res, setRes] = useState(1080);
   const [fps, setFps] = useState(project.data.fps || 30);
@@ -196,6 +198,30 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
             </>)}
             <button className="btn-primary !py-4 !text-lg" onClick={run} disabled={dur <= 0 || !caps} data-testid="export-start">Export starten</button>
             <p className="text-xs text-slate-500">Tipp: Während des Exports die App im Vordergrund lassen und das iPad nicht sperren.</p>
+            <div className="flex flex-col gap-1.5 border-t border-ink-700 pt-3" data-testid="stems">
+              <span className="text-xs text-slate-400">Nur Ton exportieren (WAV, unkomprimiert)</span>
+              <div className="flex flex-wrap gap-1.5">
+                {STEMS.map((st) => (
+                  <button key={st.id} className="opt !min-h-[38px] !text-xs" disabled={!!stemBusy || !stemHasAudio(project.data, st.tracks)} data-testid={`stem-${st.id}`} onClick={async () => {
+                    setStemBusy(st.label);
+                    try {
+                      const blob = await renderStem(project.data, st.tracks, onlyRange && range ? range : undefined);
+                      const name = `${project.name.replace(/[^\wäöüÄÖÜß -]+/g, '').trim() || 'easyCut'} - ${st.label}.wav`;
+                      const file = new File([blob], name, { type: 'audio/wav' });
+                      (window as any).__lastStem = { name, size: blob.size };
+                      try {
+                        if ((navigator as any).canShare?.({ files: [file] })) await navigator.share({ files: [file], title: name });
+                        else throw 0;
+                      } catch (e: any) {
+                        if (e?.name !== 'AbortError') { const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+                      }
+                      toast(`${st.label}: ${fmtBytes(blob.size)} als WAV`, 'ok');
+                    } catch (e: any) { toast(String(e?.message || e), 'error'); }
+                    setStemBusy(null);
+                  }}>{stemBusy === st.label ? '…' : '♪ ' + st.label}</button>
+                ))}
+              </div>
+            </div>
           </>
         )}
         {progress && (

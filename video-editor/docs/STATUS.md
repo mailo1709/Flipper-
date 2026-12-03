@@ -19,21 +19,21 @@ Stand: Dezember 2026. Ehrlich gehalten: **✅ funktioniert und ist getestet**, *
 | Undo/Redo, Autosave, Sicherungsstände, Absturz-Wiederherstellung | ✅ |
 | Presets, eigene Vorlagen, 27 Vorlagen in 10 Kategorien | ✅ |
 | Mischpult, Ducking, EQ/Hall/Echo, Rauschen entfernen, Lautheit −14 LUFS | ✅ |
-| Voiceover mit Pegel + Übersteuerungswarnung | ✅ (ohne Pause/Fortsetzen → **neu in M1**) |
+| Voiceover mit Pegel + Übersteuerungswarnung, Pause/Fortsetzen | ✅ |
 | Untertitel (Whisper offline), KI-Studio: Auto-Schnitt, Voiceover/Skript → Video, Anweisungen, Vorlesestimme, Bild-KI | ✅ (Stimme/Bild-KI: Download auf dem Gerät nötig) |
 | Data Center: Kategorien, Stichwörter, Favoriten, Ordner, Vorschau, Format/Größe/Lizenz, Umbenennen/Ersetzen/Verschieben/Massenlöschen, ZIP-Import, Backup | ✅ |
-| Duplikaterkennung | ❌ → **M3** |
+| Duplikaterkennung (Größe + SHA-256 über Anfang/Ende; Projekte werden auf das behaltene Medium umgestellt) | ✅ |
 | Generatoren ohne Internet: 816 Übergangsmasken, 1.050 Hintergründe, 540 Looks, Musik, Sounds, Sticker, Loops | ✅ |
 | Projektpakete (.seacut) exportieren/importieren, Archiv | ✅ |
-| Anzeige fehlender Medien, Projektstatus | ❌ → **M3** |
+| Fehlende Medien je Projekt prüfen, Projektstatus Idee/In Arbeit/Fertig/Gepostet | ✅ |
 | Export 9:16/16:9/1:1/…, 720p–4K, 24–60 fps, H.264/HEVC, Bitrate, Profile TikTok/Shorts/Reels | ✅ |
-| Export einzelner Tonspuren / Voiceover | ❌ → **M3** |
-| Posting-Planer mit Hashtag-Vorschlägen, Kalender-Erinnerung | ✅ (Titel/Beschreibung automatisch → **M3**) |
-| Teleprompter, Szenenliste | ❌ → **M1** |
-| Story Factory (Skript → Produktionsplan) | ❌ → **M2** |
-| KI-Arbeitsmodi Assistent / Teilautomatisch / Autopilot | 🟡 → **M2** |
-| iPhone als Kamera / Mikrofon | ❌ → **M4** |
-| Hunderte Animationen, Partikel-/Licht-Overlays, Doku-/Shorts-Vorlagen | 🟡 → **M5** |
+| Ton einzeln als WAV: Gesamtton, nur Voiceover, Musik, Sounds, Originalton | ✅ |
+| Posting-Planer, Kalender-Erinnerung, Titel/Beschreibung/Hashtags automatisch aus dem Projektinhalt | ✅ |
+| Teleprompter: Schriftgröße, Tempo, Auto-Scroll, Spiegeln, Pause/Weiter, Abschnitte wiederholen, Aufnahme (Ton oder Kamera), Szenenliste aufgenommen/fehlt, mehrere Versuche, in die Timeline legen | ✅ |
+| Story Factory: Skript → Szenen, Zeiten, Bildideen, Suchbegriffe (DE/EN), Musik-Stimmung, Sounds, Übergänge, Bewegung, Medien aus dem Data Center, Material-Liste, Behauptungen markieren + Quellenfeld, Illustrations-Kennzeichnung, Produktion mit Stimme/Teleprompter-Aufnahmen/Untertiteln/Musik/Sounds/Quellen-Einblendung | ✅ |
+| KI-Arbeitsmodi: Assistent (Vorschläge prüfen), Teilautomatisch (Haken setzen, ausgewählte anwenden), Autopilot (Auto-Schnitt, Story Factory) | ✅ |
+| iPhone als Kamera / Mikrofon (Kamera-Studio: QR-Kopplung, WebRTC im WLAN/Hotspot, Livebild, Fernauslösung, Vorne/Hinten, Auflösung, Bildrate, Zoom/Licht/Fokus soweit Safari freigibt, Pegel, freier Speicher, Aufnahme in voller Qualität am iPhone → Übertragung → Timeline) | ✅ (im Test mit zwei Browserfenstern geprüft; auf echten Geräten noch nicht) |
+| Partikel-/Licht-Overlays (Lichtstrahlen, Nebel, Staub, Glühwürmchen, Lichtschwenk, Filmbrand, Regen auf Glas, Asche) + Doku-Vorlagen (Wahre Geschichte, Zeitstrahl, Überlebens-Tage) | ✅ |
 
 ## 2. Priorisierter Plan
 
@@ -57,5 +57,17 @@ Stand: Dezember 2026. Ehrlich gehalten: **✅ funktioniert und ist getestet**, *
 
 **Faktenprüfung (Story Factory):** Ohne Internet kann keine Software Fakten prüfen. Die App erfindet deshalb nichts: Jede Szene hat ein Quellenfeld, ungeprüfte Behauptungen werden markiert, und vor dem Export erscheint eine Liste offener Quellen. Illustrative Bilder werden mit „Illustration“ gekennzeichnet.
 
-## 4. Was als Nächstes kommt
-Siehe Etappen M1–M5 oben; nach jeder Etappe wird diese Datei aktualisiert.
+## 4. Fortschritt
+- **M1 erledigt:** Teleprompter + Aufnahme-Pause.
+- **M2 erledigt:** Story Factory + KI-Modi.
+- **M3 erledigt:** fehlende Medien, Projektstatus, Duplikate, WAV-Export einzelner Spuren, Beitrags-Vorschläge.
+- **M4 erledigt:** Kamera-Studio.
+- **M5 erledigt:** neue Overlays, Doku-Vorlagen und die Download-Liste (`docs/DOWNLOADS.md`).
+- **Offen / bewusst nicht gebaut:** native SSD-Begleit-App, großes Sprachmodell (siehe Abschnitt 3).
+
+**Ehrliche Hinweise zu den neuen Funktionen:**
+- Kamera-Studio: Beide Geräte müssen sich im Netz sehen können. Schiffs-WLANs blockieren das oft, dann hilft der Persönliche Hotspot des iPhones. Fokus, Belichtung und Weißabgleich erscheinen nur, wenn Safari die Regler meldet (Stand iOS 18 meist nur Zoom und Licht). Lange 4K-Aufnahmen brauchen je nach WLAN etwas Zeit zum Übertragen; der Fortschritt wird angezeigt.
+- Die Story Factory plant regelbasiert, also ohne Sprachmodell. Sie schreibt keine Texte um und erfindet keine Fakten.
+- Behauptungen (Jahreszahlen, Zahlen, Namen, Superlative, Zitate) werden nur *markiert*. Prüfen musst du selbst.
+- Titel- und Hashtag-Vorschläge stammen ausschließlich aus deinem Projekt: Titel, Texte, Untertitel, Skript und Stichwörter der Medien.
+- Der Assistent nutzt die vorhandenen Werkzeuge: Stille entfernen, Auto-Farbe, Szenen teilen, Lautheit, Musik, Titel, Lücken schließen und Format. Jede Änderung ist ein normaler Bearbeitungsschritt mit Rückgängig.

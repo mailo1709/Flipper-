@@ -11,6 +11,7 @@ import { ItemSheet } from './components/library/ManageTools';
 import { startReminders } from './planner/planner';
 import { useEffect, useState } from 'react';
 import { interruptedDownloads } from './downloads/center';
+import CameraStudio from './components/camera/CameraStudio';
 
 export default function App() {
   const project = useProject((s) => s.project);
@@ -19,6 +20,9 @@ export default function App() {
   const [resume, setResume] = useState<string[] | null>(null);
   const [resumeNow, setResumeNow] = useState<string[] | undefined>();
   useEffect(() => { startReminders(); }, []);
+  // QR-Link vom iPad (…#cam=CODE) öffnet direkt das Kamera-Studio als Kamera
+  const [camCode, setCamCode] = useState<string | undefined>(() => (location.hash.startsWith('#cam=') ? location.hash.slice(5) : undefined));
+  useEffect(() => { if (camCode) useUI.getState().setModal('camera'); }, [camCode]);
   useEffect(() => { interruptedDownloads().then((r) => r?.length && setResume(r)); }, []);
   return (
     <div className="h-full w-full flex flex-col">
@@ -35,6 +39,7 @@ export default function App() {
         </div>
       )}
       <PlannerModal />
+      {modal === 'camera' && <CameraStudio code={camCode} onClose={() => { setCamCode(undefined); useUI.getState().setModal(null); }} />}
       <ItemSheet />
       {modal === 'downloads' && <DownloadCenter autoResume={resumeNow} onClose={() => { setResumeNow(undefined); useUI.getState().setModal(null); }} />}
       <div className="fixed left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 items-center pointer-events-none" style={{ top: "calc(env(safe-area-inset-top) + 56px)" }}>

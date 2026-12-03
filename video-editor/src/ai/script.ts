@@ -5,7 +5,7 @@ export interface Segment { text: string; start: number; end: number }
 export interface PoolItem { id: string; kind: 'video' | 'image'; duration: number; words: string[]; order: number }
 export interface BrollShot { assetId: string; kind: 'video' | 'image'; start: number; dur: number; seg: number; score: number }
 
-const STOP = new Set('der die das den dem des ein eine einer eines einem einen und oder aber doch noch schon auch nur sehr mal mit ohne von vom zu zum zur im in am an auf aus bei bis für gegen nach über unter vor hinter neben zwischen ist sind war waren wird werden wurde hat haben hatte ich du er sie es wir ihr mich dich uns euch mein dein sein unser euer kein keine nicht so wie als wenn dann da hier dort jetzt heute dieser diese dieses jener man was wer wo wann warum weil dass ob es gibt ganz viel viele mehr alle alles the a an and of to is in on at with for'.split(' '));
+export const STOP = new Set('der die das den dem des ein eine einer eines einem einen und oder aber doch noch schon auch nur sehr mal mit ohne von vom zu zum zur im in am an auf aus bei bis für gegen nach über unter vor hinter neben zwischen ist sind war waren wird werden wurde hat haben hatte ich du er sie es wir ihr mich dich uns euch mein dein sein unser euer kein keine nicht so wie als wenn dann da hier dort jetzt heute dieser diese dieses jener man was wer wo wann warum weil dass ob es gibt ganz viel viele mehr alle alles the a an and of to is in on at with for'.split(' '));
 
 /** Grundform grob: Kleinbuchstaben, Umlaute vereinheitlicht, häufige Endungen weg */
 export function stem(w: string): string {

@@ -4,9 +4,10 @@ import Modal from '../Modal';
 import DirectorTab from './DirectorTab';
 import CommandTab from './CommandTab';
 import VoiceTab from './VoiceTab';
+import AssistTab from './AssistTab';
 
-type Tab = 'regie' | 'voice' | 'befehl';
-const TABS: [Tab, string][] = [['regie', '🎬 Auto-Schnitt'], ['voice', '🎙 Voiceover & Skript'], ['befehl', '💬 Anweisungen']];
+type Tab = 'assist' | 'regie' | 'voice' | 'befehl';
+const TABS: [Tab, string][] = [['assist', '🧭 Assistent'], ['regie', '🎬 Auto-Schnitt'], ['voice', '🎙 Voiceover & Skript'], ['befehl', '💬 Anweisungen']];
 
 export default function KiStudioModal({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<Tab>('regie');
@@ -16,6 +17,7 @@ export default function KiStudioModal({ onClose }: { onClose: () => void }) {
         {TABS.length > 1 && (
           <div className="flex flex-wrap gap-1.5">{TABS.map(([id, l]) => <button key={id} className={tab === id ? 'opt-on' : 'opt'} onClick={() => setTab(id)} data-testid={`ki-tab-${id}`}>{l}</button>)}</div>
         )}
+        {tab === 'assist' && <AssistTab onAutopilot={() => setTab('regie')} onClose={onClose} />}
         {tab === 'regie' && <DirectorTab onDone={onClose} />}
         {tab === 'voice' && <VoiceTab onDone={onClose} />}
         {tab === 'befehl' && <CommandTab />}

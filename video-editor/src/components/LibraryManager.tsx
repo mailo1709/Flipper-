@@ -9,6 +9,7 @@ import { installDemoPack } from '../library/demoPack';
 import { countByCategory } from '../library/search';
 import { createBackup, restoreBackup, checkMissing } from '../library/backup';
 import { deleteAssets } from '../library/manage';
+import { findDuplicates, removeDuplicates } from '../library/duplicates';
 import { fmtBytes } from '../storage/persist';
 import { toast, useUI } from '../store/uiStore';
 import StorageBadge from './StorageBadge';
@@ -208,6 +209,22 @@ export default function LibraryManager({ onClose, initialTab = 'overview' }: { o
                   await db.assets.bulkDelete(r.missing.map((a) => a.id));
                   toast('Fehlende Einträge entfernt');
                 }
+              }} />
+              <Tile icon="👯" label="Doppelte suchen" disabled={!!busy} testid="dc-dupes" onClick={async () => {
+                setBusy({ phase: 'Suche doppelte Dateien …', done: 0, total: 1 });
+                try {
+                  const g = await findDuplicates((d, t) => setBusy({ phase: 'Suche doppelte Dateien …', done: d, total: t }));
+                  setBusy(null);
+                  const n = g.reduce((t, x) => t + x.length - 1, 0);
+                  const bytes = g.reduce((t, x) => t + x.slice(1).reduce((u, a) => u + (a.size ?? 0), 0), 0);
+                  if (!n) { toast('Keine doppelten Dateien gefunden', 'ok'); return; }
+                  const ex = g.slice(0, 3).map((x) => `• ${x[0].title} (${x.length}×)`).join('\n');
+                  if (confirm(`${n} doppelte Datei${n > 1 ? 'en' : ''} gefunden${bytes ? ` (${fmtBytes(bytes)})` : ''}:\n${ex}${g.length > 3 ? '\n…' : ''}\n\nKopien löschen? Das älteste Exemplar bleibt, Projekte werden darauf umgestellt.`)) {
+                    const k = await removeDuplicates(g);
+                    toast(`${k} Kopien gelöscht`, 'ok');
+                  }
+                } catch (err: any) { toast(String(err?.message || err), 'error'); }
+                setBusy(null);
               }} />
             </div>
             <input ref={restoreRef} type="file" accept=".zip,.json,application/zip,application/json" hidden data-testid="restore-input" onChange={async (e) => {

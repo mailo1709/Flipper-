@@ -45,6 +45,7 @@ function EditPanel() {
       <Tile icon="record" label="Voiceover" onClick={() => ui.setModal('record')} />
       <Tile icon="prompter" label="Teleprompter" onClick={() => ui.setModal('prompter')} testid="tile-prompter" />
       <Tile icon="story" label="Story Factory" onClick={() => ui.setModal('story')} testid="tile-story" />
+      <Tile icon="camera" label="iPhone-Kamera" onClick={() => ui.setModal('camera')} testid="tile-camera" />
       <Tile icon="project" label="Projekt" onClick={() => ui.setPanel('project')} testid="tile-project" />
       <Tile icon="media" label="Medien" onClick={() => ui.setPanel('library')} />
       <Tile icon="text" label="Text" onClick={() => ui.setPanel('text')} />
@@ -65,10 +66,10 @@ function EditPanel() {
 function AudioPanel() {
   return (
     <div className="flex flex-col h-full min-h-0">
-      <div className="px-2 pb-2 shrink-0 grid grid-cols-2 gap-2">
+      <div className="px-2 pb-2 shrink-0 grid grid-cols-3 gap-2">
         <button className="opt" onClick={() => useUI.getState().setModal('record')} data-testid="record"><Icon id="record" size={18} /> Voiceover</button>
         <button className="opt" onClick={() => useUI.getState().setPanel('mixer')} data-testid="open-mixer"><Icon id="mixer" size={18} /> Mischpult</button>
-        <button className="opt col-span-2" onClick={() => useUI.getState().setModal('prompter')} data-testid="open-prompter"><Icon id="prompter" size={18} /> Teleprompter & Aufnahme-Studio</button>
+        <button className="opt" onClick={() => useUI.getState().setModal('prompter')} data-testid="open-prompter"><Icon id="prompter" size={18} /> Prompter</button>
       </div>
       <div className="flex-1 min-h-0"><LibraryPanel tabs={['music', 'sfx', 'voice']} /></div>
     </div>

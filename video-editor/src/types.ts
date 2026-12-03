@@ -275,6 +275,8 @@ export interface Project {
   data: ProjectData;
   thumb?: string; // data-URL
   archived?: boolean;
+  /** Arbeitsstand: Idee, In Arbeit, Fertig, Gepostet */
+  status?: import('./library/projectCheck').ProjectStatus;
 }
 
 export interface ProjectVersion { id?: number; projectId: string; at: number; name: string; data: ProjectData }
