@@ -5,6 +5,7 @@ import Editor from './components/Editor';
 import UpdateBanner from './components/UpdateBanner';
 import DownloadCenter from './components/DownloadCenter';
 import AudioTrimmer from './components/library/AudioTrimmer';
+import DragLayer from './components/DragLayer';
 import { useEffect, useState } from 'react';
 import { interruptedDownloads } from './downloads/center';
 
@@ -20,6 +21,7 @@ export default function App() {
       {project ? <Editor /> : <Home />}
       <UpdateBanner />
       <AudioTrimmer />
+      {project && <DragLayer />}
       {resume && !modal && (
         <div className="fixed inset-x-2 bottom-4 z-[80] mx-auto max-w-md panel shadow-2xl p-3 flex items-center gap-3" style={{ marginBottom: 'env(safe-area-inset-bottom)' }} data-testid="resume-banner">
           <span className="text-2xl">⬇️</span>

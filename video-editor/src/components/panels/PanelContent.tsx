@@ -11,17 +11,18 @@ import { Section } from '../inspector/controls';
 import * as CS from '../inspector/ClipSections';
 import * as TS from '../inspector/TextSections';
 import { getAsset } from '../../engine/assets';
-import { splitAtPlayhead } from '../../store/actions';
+import { splitAtPlayhead, addAdjustLayer } from '../../store/actions';
 import { extraPanel, extraPanelTitle } from './registry';
 import TemplatePicker from '../TemplatePicker';
 import { ScopesPanel } from '../color/ColorPanel';
 import Mixer from '../audio/Mixer';
+import { MyLibrary } from '../mine/Mine';
 
 export const PANEL_TITLES: Partial<Record<PanelId, string>> = {
   edit: 'Bearbeiten', audio: 'Audio', text: 'Text', effects: 'Effekte', transitions: 'Übergänge', library: 'Mediathek',
   'clip-basic': 'Länge', 'clip-speed': 'Tempo', 'clip-volume': 'Lautstärke', 'clip-filter': 'Filter', 'clip-motion': 'Bewegung',
   'clip-transition': 'Übergang', 'clip-text': 'Text', 'clip-textstyle': 'Stil', 'clip-anim': 'Animation', 'clip-overlay': 'Mischen',
-  project: 'Projekt', templates: 'Vorlagen', scopes: 'Messung', mixer: 'Mischpult',
+  project: 'Projekt', templates: 'Vorlagen', scopes: 'Messung', mixer: 'Mischpult', 'my-library': 'Meine Sachen',
 };
 export const panelTitle = (p: PanelId) => PANEL_TITLES[p] ?? extraPanelTitle(p) ?? '';
 
@@ -45,6 +46,8 @@ function EditPanel() {
       <Tile icon="📤" label="Exportieren" onClick={() => ui.setModal('export')} />
       <Tile icon="📝" label="Vorlage" onClick={() => ui.setPanel('templates')} testid="tile-templates" />
       <Tile icon="📋" label="Einfügen" onClick={pasteAtPlayhead} testid="tile-paste" />
+      <Tile icon="✦" label="Effekt-Ebene" onClick={() => { if (addAdjustLayer()) ui.setPanel('clip-filter'); }} testid="tile-adjust" />
+      <Tile icon="⭐" label="Meine Sachen" onClick={() => ui.setPanel('my-library')} testid="tile-mine" />
       <Tile icon="⌨️" label="Tastenkürzel" onClick={() => ui.setModal('keys')} testid="tile-keys" />
       <Tile icon="🖼" label="Bild speichern" onClick={async () => { try { toast('Bild wird erstellt …'); await shareOrDownload(await exportFrame()); } catch (e: any) { toast(String(e?.message || e), 'error'); } }} testid="tile-frame" />
     </div>
@@ -106,11 +109,18 @@ export default function PanelContent({ panel }: { panel: PanelId }) {
         <div className="flex-1 min-h-0"><TextTab /></div>
       </div>
     );
+    case 'effects': return (
+      <div className="flex flex-col h-full min-h-0">
+        <div className="px-2 pb-1 shrink-0"><button className="opt w-full" onClick={() => { if (addAdjustLayer()) useUI.getState().setPanel('clip-filter'); }} data-testid="add-adjust">✦ Effekt-Ebene hinzufügen <span className="text-[11px] text-slate-400 font-normal">(wirkt auf alles darunter)</span></button></div>
+        <div className="flex-1 min-h-0"><ClipPanel panel="effects" /></div>
+      </div>
+    );
     case 'transitions': return <TransitionsTab />;
     case 'library': return <LibraryPanel tabs={['user', 'video', 'image', 'overlay']} />;
     case 'project': return <ProjectSettings />;
     case 'scopes': return <ScopesPanel />;
     case 'mixer': return <Mixer />;
+    case 'my-library': return <MyLibrary />;
     case 'templates': return <div className="p-2 overflow-y-auto h-full"><TemplatePicker mode="insert" onDone={() => useUI.getState().setPanel(null)} /></div>;
     default: return <ClipPanel panel={panel} />;
   }

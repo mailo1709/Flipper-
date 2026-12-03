@@ -9,6 +9,8 @@ export interface Frame {
   main: { a: VisualRef; b?: VisualRef; p?: number; type?: string } | null;
   overlays: VisualRef[];
   texts: VisualRef[];
+  /** Effekt-Ebenen (Einstellungsebenen), unterste zuerst */
+  adjust: VisualRef[];
 }
 
 export function srcTimeFor(clip: Clip, t: number): number {
@@ -61,7 +63,8 @@ export function resolveFrame(d: ProjectData, t: number): Frame {
   const byLane = (a: Clip, b: Clip) => laneOf(a) - laneOf(b);
   const overlays = d.clips.filter((c) => c.track === 'overlay' && visible(c) && t >= c.start && t < c.start + c.duration).sort(byLane).map((c) => ref(c, t));
   const texts = d.clips.filter((c) => c.track === 'text' && visible(c) && t >= c.start && t < c.start + c.duration).sort(byLane).map((c) => ref(c, t));
-  return { main, overlays, texts };
+  const adjust = d.clips.filter((c) => c.track === 'adjust' && visible(c) && t >= c.start && t < c.start + c.duration).sort(byLane).map((c) => ref(c, t));
+  return { main, overlays, texts, adjust };
 }
 
 /** Deckkraft aus Fades für visuelle Clips */

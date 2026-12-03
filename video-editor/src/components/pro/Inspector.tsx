@@ -25,6 +25,7 @@ export default function Inspector() {
         <div className="text-sm font-semibold">{ids.length} Clips ausgewählt</div>
         <button className="opt !justify-start" onClick={() => copySelected()}>⎘ Kopieren (⌘C)</button>
         <button className="opt !justify-start" onClick={() => groupSelection(ids)}>🔗 Gruppieren</button>
+        <button className="opt !justify-start" onClick={() => useUI.getState().setPanel('my-library')}>⭐ Preset/Animation anwenden · Als Vorlage speichern</button>
         <button className="opt !justify-start !text-hot" onClick={() => deleteSelected(false)}>🗑 Löschen (⌫)</button>
         <button className="opt !justify-start !text-hot" onClick={() => deleteSelected(true)}>⇤ Löschen + Lücke schließen (⇧⌫)</button>
       </div>

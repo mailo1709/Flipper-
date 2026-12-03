@@ -23,7 +23,7 @@ function ClipView({ c, zoom, left, lane, h, color, selected, lifted }: Props) {
         )}
         {isAudio && a?.peaks && <ClipWave c={c} peaks={a.peaks} dur={a.duration ?? c.duration} color={color} />}
         <div className="absolute inset-x-1 top-0.5 text-[10px] font-semibold truncate pointer-events-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]">
-          {c.text ? '𝐓 ' + c.text.content : a?.title ?? '(fehlt)'}
+          {c.text ? '𝐓 ' + c.text.content : c.track === 'adjust' ? '✦ Effekt-Ebene' : a?.title ?? '(fehlt)'}
           {badges.length > 0 && <span className="ml-1 text-warn">{badges.join(' ')}</span>}
         </div>
         {c.fadeIn > 0 && <div className="absolute left-0 top-0 bottom-0 pointer-events-none" style={{ width: c.fadeIn * zoom, background: 'linear-gradient(to right, rgba(0,0,0,0.6), transparent)' }} />}

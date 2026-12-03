@@ -30,7 +30,7 @@ export function sourceInfo(c: Clip): SourceInfo {
   return a ? { kind: a.kind, duration: a.duration } : { kind: 'none' };
 }
 
-export function addAsset(a: Asset, opts: { track?: TrackKind; at?: number } = {}) {
+export function addAsset(a: Asset, opts: { track?: TrackKind; at?: number; lane?: number } = {}) {
   putAsset(a);
   const st = useProject.getState();
   if (!st.project) return;
@@ -50,12 +50,26 @@ export function addAsset(a: Asset, opts: { track?: TrackKind; at?: number } = {}
       // Am Abspielkopf einfügen: hinter dem Clip unter dem Kopf, Rest nach hinten schieben
       insertMain(d, clip, t);
     } else {
+      if (opts.lane) clip.lane = opts.lane;
       d.clips.push(clip);
     }
   });
   useProject.getState().select(clip.id);
   // Abspielkopf auf den neuen Clip setzen → weitere Medien werden der Reihe nach angehängt
   if (track === 'video') useProject.getState().setTime(clip.start);
+}
+
+/** Effekt-Ebene (Einstellungsebene) am Abspielkopf: wirkt auf alles darunter */
+export function addAdjustLayer() {
+  const st = useProject.getState();
+  if (!st.project) return;
+  const end = projectDuration(st.project.data);
+  const dur = Math.max(1, Math.min(5, end - st.time > 0.5 ? end - st.time : 3));
+  const clip = baseClip('adjust', st.time, dur, { volume: 0, filter: 'cinematic', filterIntensity: 1, opacity: 1 });
+  st.commit((d) => { d.clips.push(clip); });
+  useProject.getState().select(clip.id);
+  toast('Effekt-Ebene hinzugefügt – wirkt auf alles darunter', 'ok');
+  return clip;
 }
 
 export function addText(style: Partial<TextStyle> & { kind: 'title' | 'subtitle' }) {

@@ -15,6 +15,7 @@ import { searchKeys, type AssetQuery } from '../../library/search';
 import { togglePreview, stopPreview, usePreviewId } from '../../library/audition';
 import { fmtTime } from '../format';
 import { assetActions } from './assetActions';
+import { startMediaDrag } from '../../ui/dragMedia';
 
 function useDebounced<T>(v: T, ms: number) {
   const [d, setD] = useState(v);
@@ -43,6 +44,7 @@ export default function AssetBrowser({ category, onManage }: { category: AssetCa
     [category, sub, q.text, favOnly, bpm?.[0], bpm?.[1]], null as string[] | null);
   const total = useLive(() => db.assets.where('category').equals(category).count(), [category], 0);
   const fileRef = useRef<HTMLInputElement>(null);
+  const dirRef = useRef<HTMLInputElement>(null);
   const subs: readonly string[] | null = category === 'music' ? [...MUSIC_MOODS, 'eigene'] : category === 'sfx' ? [...SFX_TYPES, 'eigene'] : category === 'video' ? VIDEO_SUBS : category === 'image' ? IMAGE_SUBS : null;
   const isAudio = category === 'music' || category === 'sfx' || category === 'voice';
 
@@ -67,6 +69,13 @@ export default function AssetBrowser({ category, onManage }: { category: AssetCa
           {category === 'user' ? (
             <>
               <button className="opt !min-h-[36px] !bg-accent !text-ink-950" onClick={() => fileRef.current?.click()}>＋ Aus Fotos/Dateien</button>
+              <button className="opt !min-h-[36px] !text-xs" onClick={() => dirRef.current?.click()} title="Ganzen Ordner importieren">📁 Ordner</button>
+              <input ref={dirRef} type="file" multiple hidden {...{ webkitdirectory: '', directory: '' } as any} data-testid="user-dir-input" onChange={async (e) => {
+                const files = Array.from(e.target.files || []); e.target.value = '';
+                if (!files.length) return;
+                toast(`Importiere ${files.length} Dateien …`);
+                try { const r = await importFiles(files, 'auto'); toast(`${r.length} Medien aus dem Ordner importiert`, 'ok'); } catch (err: any) { toast(err.message, 'error'); }
+              }} />
               <input ref={fileRef} type="file" accept="image/*,video/*,audio/*" multiple hidden data-testid="user-file-input" onChange={async (e) => {
                 const files = Array.from(e.target.files || []); e.target.value = '';
                 if (!files.length) return;
@@ -114,7 +123,8 @@ const AudioRow = memo(function AudioRow({ a }: { a: Asset }) {
   useEffect(() => { const t = setTimeout(() => { if (!peaks) ensurePeaks(a.id); }, 400); return () => clearTimeout(t); }, [peaks, a.id]);
   const playing = pid === a.id;
   return (
-    <div className="h-full flex items-center gap-1.5 rounded-xl bg-ink-700/60 pl-1.5" data-testid="audio-row">
+    <div className="h-full flex items-center gap-1.5 rounded-xl bg-ink-700/60 pl-1.5" data-testid="audio-row"
+      onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button')) startMediaDrag(e, a); }}>
       <button className={`w-11 h-11 shrink-0 rounded-full grid place-items-center ${playing ? 'bg-accent text-ink-950' : 'bg-ink-600'}`} onClick={() => togglePreview(a)} aria-label="Vorhören">{playing ? '■' : '▶'}</button>
       <div className="flex-1 min-w-0" onContextMenu={(e) => { e.preventDefault(); assetActions(a); }}>
         <div className="text-sm truncate font-medium" title={a.title}>{a.title}</div>
@@ -175,12 +185,13 @@ function ThumbGrid({ keys }: { keys: string[] }) {
 }
 
 const Thumb = memo(function Thumb({ a }: { a: Asset }) {
+  const dragged = useRef<() => boolean>(() => false);
   // Vorschaubild lazy: nur sichtbare Kacheln laden ihr Thumbnail (nie das Original-Video)
   const url = useFileUrl(a.thumbPath ?? (a.kind === 'image' ? a.path : undefined));
   const pid = usePreviewId();
   return (
     <div className="relative rounded-lg overflow-hidden bg-ink-950" data-testid="thumb">
-      <button className="absolute inset-0" onClick={() => { if (a.kind === 'audio') togglePreview(a); else { addAsset(a); toast(useProject.getState().project ? 'Hinzugefügt' : 'Öffne zuerst ein Projekt, dann kannst du es einfügen', useProject.getState().project ? 'ok' : 'info'); } }}
+      <button className="absolute inset-0" onPointerDown={(e) => { if (a.kind !== 'audio') dragged.current = startMediaDrag(e, a); }} onClick={() => { if (dragged.current()) return; if (a.kind === 'audio') togglePreview(a); else { addAsset(a); toast(useProject.getState().project ? 'Hinzugefügt' : 'Öffne zuerst ein Projekt, dann kannst du es einfügen', useProject.getState().project ? 'ok' : 'info'); } }}
         onContextMenu={(e) => { e.preventDefault(); assetActions(a); }} title={a.title} data-testid="add-asset">
         {url ? <img src={url} loading="lazy" decoding="async" className="w-full h-full object-cover" draggable={false} /> :
           <div className="w-full h-full grid place-items-center text-2xl text-ink-500">{a.kind === 'audio' ? (pid === a.id ? '■' : '🎙️') : a.kind === 'video' ? '🎞️' : '🖼️'}</div>}

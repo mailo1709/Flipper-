@@ -4,7 +4,7 @@
 import { Unzip, UnzipInflate } from 'fflate';
 import { openSyncWriter, type SyncWriter } from '../storage/opfsWorkerCore';
 
-const MEDIA_RE = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|webm|mp4|mov|m4v|jpg|jpeg|png|webp|gif|avif)$/i;
+const MEDIA_RE = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|aif|aiff|caf|webm|mp4|mov|m4v|3gp|jpg|jpeg|png|webp|gif|avif|heic|heif|bmp)$/i;
 
 interface Written { name: string; path: string; size: number }
 

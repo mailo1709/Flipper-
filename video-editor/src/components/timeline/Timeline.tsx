@@ -3,10 +3,13 @@
 // Zwei Finger = Zoom · Einrasten an Abspielkopf/Clipkanten mit Haptik.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useProject, projectDuration } from '../../store/projectStore';
-import { useUI } from '../../store/uiStore';
+import { usePro } from '../../ui/proStore';
+import { dropTargetAt, dropAsset } from '../../ui/dragMedia';
+import { importFiles } from '../../library/importer';
+import { useUI, toast } from '../../store/uiStore';
 import { TRACKS, type Clip, type TrackKind } from '../../types';
 import { loadAssets } from '../../engine/assets';
-import { sourceInfo } from '../../store/actions';
+import { sourceInfo, addAsset } from '../../store/actions';
 import { pause } from '../../engine/player';
 import * as L from '../../timeline/logic';
 import { haptic } from '../../ui/haptics';
@@ -18,7 +21,7 @@ import TrackMenu from './TrackMenu';
 const RULER_H = 22;
 const laneH = (k: TrackKind) => (k === 'video' ? 54 : 34);
 const LONG_PRESS_MS = 380;
-const SHORT: Record<TrackKind, string> = { text: 'T', overlay: 'O', video: 'V', voice: 'VO', music: 'M', sfx: 'SFX' };
+const SHORT: Record<TrackKind, string> = { text: 'T', adjust: 'FX', overlay: 'O', video: 'V', voice: 'VO', music: 'M', sfx: 'SFX' };
 
 type Mode = 'pending' | 'move' | 'trimL' | 'trimR' | 'scrub';
 interface Gesture {
@@ -58,17 +61,20 @@ export default function Timeline() {
 
   // Alle Spuren immer sichtbar (stabiles Layout beim Ziehen); leere Spuren schmal.
   // Bildspuren: höhere Nummer steht oben (liegt vorne), Tonspuren: A1 oben, darunter A2 …
+  const pro = usePro((s) => s.pro);
   const rows = useMemo(() => {
     if (!project) return [];
     const d = project.data;
     const out: { kind: TrackKind; lane: number; label: string; color: string; audio: boolean; n: number }[] = [];
     for (const t of TRACKS) {
+      // Effekt-Spur nur zeigen, wenn benutzt (oder im Profi-Modus) – hält die Timeline für Einsteiger übersichtlich
+      if (t.kind === 'adjust' && !pro && !d.clips.some((c) => c.track === 'adjust')) continue;
       const n = TK.laneCount(d, t.kind);
       const lanes = Array.from({ length: n }, (_, i) => i);
       for (const lane of t.audio ? lanes : lanes.reverse()) out.push({ kind: t.kind, lane, label: t.label, color: t.color, audio: t.audio, n });
     }
     return out;
-  }, [project]);
+  }, [project, pro]);
 
   // Zeit → Scroll-Position (Abspielen, Zoomen, Tastatur)
   useLayoutEffect(() => {
@@ -280,7 +286,25 @@ export default function Timeline() {
   for (let t = 0; t * zoom <= contentW; t += step) ticks.push(t);
 
   return (
-    <div className="relative flex-1 min-h-0 bg-ink-950 select-none" data-testid="timeline-wrap">
+    <div className="relative flex-1 min-h-0 bg-ink-950 select-none" data-testid="timeline-wrap"
+      onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }}
+      onDrop={async (e) => {
+        // Dateien aus „Dateien“/Finder direkt in die Timeline: importieren und an der Stelle einfügen
+        const files = Array.from(e.dataTransfer.files || []);
+        if (!files.length) return;
+        e.preventDefault();
+        const x = e.clientX, y = e.clientY;
+        toast(`Importiere ${files.length} Datei(en) …`);
+        try {
+          const assets = await importFiles(files, 'auto');
+          let at: number | undefined;
+          for (const a of assets) {
+            const t = dropTargetAt(x, y, a);
+            if (t) { if (at !== undefined && t.track === 'video') t.time = at; dropAsset(a, t); const c = useProject.getState().project?.data.clips.find((k) => k.id === useProject.getState().selectedId); at = c ? c.start + c.duration : undefined; }
+            else addAsset(a);
+          }
+        } catch (err: any) { toast(String(err?.message || err), 'error'); }
+      }}>
       <div ref={scrollRef} onScroll={onScroll}
         className="absolute inset-0 overflow-x-auto overflow-y-auto scroll-thin overscroll-contain"
         style={{ touchAction: 'pan-x pan-y' }}

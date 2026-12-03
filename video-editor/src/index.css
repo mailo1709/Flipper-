@@ -77,6 +77,9 @@ textarea, input[type="text"], input[type="search"] { font-size: 16px; } /* verhi
 input[type="range"] { -webkit-appearance: none; appearance: none; height: 44px; background: transparent; width: 100%; }
 input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgb(var(--ui-500)); }
 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -12px; border-radius: 50%; background: rgb(var(--accent)); border: 3px solid rgb(var(--ui-900)); box-shadow: 0 0 0 1px rgb(var(--ui-500)); }
+/* Medien ziehen (Handy): Bottom-Sheet ausblenden, damit die Timeline darunter frei ist */
+body.dragging-media [data-testid="sheet"] { opacity: 0.12; pointer-events: none; transition: opacity 0.15s; }
+body.dragging-media { cursor: grabbing; }
 input[type="checkbox"] { accent-color: rgb(var(--accent)); }
 .scroll-thin::-webkit-scrollbar { height: 6px; width: 6px; }
 .scroll-thin::-webkit-scrollbar-thumb { background: rgb(var(--ui-500)); border-radius: 3px; }

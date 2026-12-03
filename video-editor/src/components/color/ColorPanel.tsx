@@ -169,7 +169,7 @@ function QualTab({ c }: { c: Clip }) {
 }
 
 registerPanel('clip-color', 'Farbe', (c) => <ColorPanel c={c} />);
-registerClipTools((c, kind) => ((c.track === 'video' || c.track === 'overlay') && !c.text && (kind === 'video' || kind === 'image') ? [{ id: 'clip-color', icon: '🎨', label: 'Farbe' }] : []));
+registerClipTools((c, kind) => (c.track === 'adjust' || ((c.track === 'video' || c.track === 'overlay') && !c.text && (kind === 'video' || kind === 'image')) ? [{ id: 'clip-color', icon: '🎨', label: 'Farbe' }] : []));
 
 /** Linker Bereich im Arbeitsbereich „Farbe“: große Messanzeigen */
 export function ScopesPanel() {
