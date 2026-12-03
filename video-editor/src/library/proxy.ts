@@ -43,7 +43,7 @@ export async function makeProxy(a: Asset, onProgress: (p: number) => void): Prom
     if (ts <= lastTs) return;
     lastTs = ts;
     ctx.drawImage(v, 0, 0, W, H);
-    const vf = new VideoFrame(cv, { timestamp: ts });
+    const vf = new VideoFrame(cv, { timestamp: ts, duration: Math.round(1e6 / fps) });
     enc.encode(vf, { keyFrame: n % fps === 0 });
     vf.close();
     n++;

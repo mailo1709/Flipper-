@@ -1149,7 +1149,9 @@ try {
     const status = await page.locator('[data-testid=proxy-status]').innerText();
     const [nV, nP] = (status.match(/\d+/g) || []).map(Number);
     await closePanel();
-    await page.keyboard.press('Home'); await page.keyboard.press('ArrowRight'); await sleep(800);
+    // Abspielkopf auf ein Multicam-Video stellen → Vorschau muss die Arbeitskopie laden
+    await page.keyboard.press('Home'); for (let i = 0; i < Math.round((segs[0].start + 0.3) * 30); i++) await page.keyboard.press('ArrowRight');
+    await sleep(1200);
     const proxyEls = await page.evaluate(() => document.querySelectorAll('video[data-proxy="1"]').length);
     nP > 0 && nP === nV && proxyEls > 0 ? ok(`Proxys: ${nP}/${nV} Videos, Vorschau nutzt ${proxyEls} Arbeitskopie(n)`) : fail(`Proxys: ${status}, Vorschau-Elemente ${proxyEls}`);
     pageErrors.length === gErr0 ? ok('Etappe G ohne Fehler') : fail('Fehler in Etappe G: ' + pageErrors.slice(gErr0).join(' | '));
