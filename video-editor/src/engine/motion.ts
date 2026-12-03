@@ -1,9 +1,25 @@
 // Keyframes, Geschwindigkeitskurven und Rückwärts – reine Funktionen (Vorschau, Export, Audio, Tests)
-import type { Clip, Keyframe, SpeedCurve, Transform } from '../types';
+import type { Clip, KeyEase, Keyframe, SpeedCurve, Transform } from '../types';
 
 export const IDENTITY: Transform = { x: 0.5, y: 0.5, scale: 1, rotation: 0, opacity: 1 };
 
-const ease = (u: number) => u * u * (3 - 2 * u);
+/** Bewegungskurven für Keyframes (u = 0..1 → 0..1; „Federn“/„Elastisch“ schwingen kurz über) */
+export const KEY_EASES: { id: KeyEase; label: string }[] = [
+  { id: 'linear', label: 'Gleichmäßig' }, { id: 'ease', label: 'Weich' }, { id: 'in', label: 'Beschleunigen' }, { id: 'out', label: 'Abbremsen' },
+  { id: 'bounce', label: 'Federn' }, { id: 'elastic', label: 'Elastisch' }, { id: 'hold', label: 'Sprung' },
+];
+export function easeKey(kind: KeyEase | undefined, u: number): number {
+  u = Math.max(0, Math.min(1, u));
+  switch (kind) {
+    case 'linear': return u;
+    case 'in': return u * u * u;
+    case 'out': return 1 - Math.pow(1 - u, 3);
+    case 'bounce': { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2); }
+    case 'elastic': return u === 0 || u === 1 ? u : Math.pow(2, -10 * u) * Math.sin((u * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1;
+    case 'hold': return u < 1 ? 0 : 1;
+    default: return u * u * (3 - 2 * u);
+  }
+}
 
 /** Transformation zur Zeit `local` (Sekunden ab Clip-Start) – Keyframes linear/weich interpoliert */
 export function transformAt(c: Pick<Clip, 'transform' | 'keyframes'>, local: number): Transform {
@@ -18,7 +34,7 @@ export function transformAt(c: Pick<Clip, 'transform' | 'keyframes'>, local: num
     const a = sorted[i], b = sorted[i + 1];
     if (local >= a.t && local <= b.t) {
       let u = (local - a.t) / Math.max(1e-6, b.t - a.t);
-      if (b.ease !== 'linear') u = ease(u);
+      u = easeKey(b.ease, u);
       const L = (p: number, q: number) => p + (q - p) * u;
       return { x: L(a.x, b.x), y: L(a.y, b.y), scale: L(a.scale, b.scale), rotation: L(a.rotation, b.rotation), opacity: L(a.opacity, b.opacity) };
     }

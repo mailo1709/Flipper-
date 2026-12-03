@@ -15,6 +15,10 @@ export function clipTools(c: Clip, kind?: string): ClipTool[] {
     t.push({ id: 'clip-text', icon: '✎', label: 'Text' }, { id: 'clip-textstyle', icon: 'Aa', label: 'Stil' }, { id: 'clip-anim', icon: '✧', label: 'Animation' });
   }
   t.push({ id: 'clip-basic', icon: '↔', label: 'Länge' });
+  if (c.track === 'adjust') {
+    // Effekt-Ebene: wirkt auf alles darunter
+    t.push({ id: 'clip-filter', icon: '◐', label: 'Filter' }, { id: 'clip-adjust', icon: '◑', label: 'Stärke' });
+  }
   if (audible) t.push({ id: 'clip-volume', icon: '🔊', label: 'Lautstärke' });
   if (audible || kind === 'video') t.push({ id: 'clip-speed', icon: '⏩', label: 'Tempo' });
   if (visual) {

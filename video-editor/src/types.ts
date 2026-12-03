@@ -41,10 +41,12 @@ export interface Asset {
 }
 
 // ───────────── Projekt / Timeline ─────────────
-export type TrackKind = 'video' | 'overlay' | 'text' | 'voice' | 'music' | 'sfx';
+/** adjust = Effekt-Spur (Einstellungsebene): wirkt auf alles, was darunter liegt */
+export type TrackKind = 'video' | 'overlay' | 'text' | 'adjust' | 'voice' | 'music' | 'sfx';
 
 export const TRACKS: { kind: TrackKind; label: string; color: string; audio: boolean }[] = [
   { kind: 'text', label: 'Text', color: '#a78bfa', audio: false },
+  { kind: 'adjust', label: 'Effekte', color: '#e2e8f0', audio: false },
   { kind: 'overlay', label: 'Overlay', color: '#f472b6', audio: false },
   { kind: 'video', label: 'Video/Bild', color: '#22d3ee', audio: false },
   { kind: 'voice', label: 'Voiceover', color: '#f59e0b', audio: true },
@@ -111,7 +113,9 @@ export interface TextStyle {
 
 /** Transformation eines visuellen Clips (Mitte x/y normiert, Größe 1 = bildfüllend) */
 export interface Transform { x: number; y: number; scale: number; rotation: number; opacity: number }
-export interface Keyframe extends Transform { t: number /* Sekunden ab Clip-Start */; ease?: 'linear' | 'ease' }
+/** Bewegungskurve vom vorigen Keyframe bis zu diesem */
+export type KeyEase = 'linear' | 'ease' | 'in' | 'out' | 'bounce' | 'elastic' | 'hold';
+export interface Keyframe extends Transform { t: number /* Sekunden ab Clip-Start */; ease?: KeyEase }
 /** Farbrad: Punkt im Kreis (x/y −1..1, Rot rechts) + Helligkeit (−1..1) */
 export interface Wheel { x: number; y: number; l: number }
 /** Kurvenpunkt [Eingang, Ausgang] 0..1 */

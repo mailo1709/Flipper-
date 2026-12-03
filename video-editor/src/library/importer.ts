@@ -1,4 +1,5 @@
 import { db } from '../db/db';
+import { requestPersist } from '../storage/persist';
 import { writeFile, hasOpfs } from '../storage/files';
 import type { Asset, AssetCategory, AssetKind } from '../types';
 import { uid } from '../types';
@@ -7,9 +8,9 @@ import { saveAssets, saveAsset } from './assetStore';
 
 export interface ImportProgress { phase: string; done: number; total: number }
 
-const AUDIO_RE = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac)$/i;
-const IMG_RE = /\.(jpe?g|png|webp|gif|avif)$/i;
-const VID_RE = /\.(mp4|mov|m4v|webm)$/i;
+const AUDIO_RE = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|aif|aiff|caf)$/i;
+const IMG_RE = /\.(jpe?g|png|webp|gif|avif|heic|heif|bmp)$/i;
+const VID_RE = /\.(mp4|mov|m4v|webm|3gp)$/i;
 
 export function kindOf(name: string, mime = ''): AssetKind | null {
   if (AUDIO_RE.test(name) || mime.startsWith('audio/')) return 'audio';
@@ -165,6 +166,8 @@ export async function importZip(file: File, onProgress: (p: ImportProgress) => v
 export async function importFiles(files: File[], category: AssetCategory | 'auto', onProgress?: (p: ImportProgress) => void): Promise<Asset[]> {
   const out: Asset[] = [];
   let i = 0;
+  // Beim Import einmal um dauerhaften Speicher bitten (sonst darf der Browser bei Platzmangel löschen)
+  requestPersist().catch(() => {});
   for (const f of files) {
     i++;
     onProgress?.({ phase: 'Importieren', done: i, total: files.length });

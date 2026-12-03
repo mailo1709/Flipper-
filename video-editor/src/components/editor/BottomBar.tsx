@@ -34,6 +34,7 @@ export default function BottomBar() {
             <div className="px-2 text-xs text-slate-300 shrink-0" data-testid="multi-count">{multiIds.length} ausgewählt</div>
             <button className="tool" onClick={() => copySelected()} data-testid="multi-copy"><span className="ico">⎘</span>Kopieren</button>
             <button className="tool" onClick={() => groupSelection(multiIds)} data-testid="multi-group"><span className="ico">🔗</span>Gruppe</button>
+            <button className="tool" onClick={() => open('my-library')} data-testid="multi-mine"><span className="ico">⭐</span>Meine</button>
             <button className="tool !text-hot" onClick={() => { haptic('heavy'); deleteSelected(false); }} data-testid="multi-delete"><span className="ico">🗑</span>Löschen</button>
             <button className="tool !text-hot" onClick={() => { haptic('heavy'); deleteSelected(true); }} data-testid="multi-ripple"><span className="ico">⇤</span>Löschen + Lücke zu</button>
           </>

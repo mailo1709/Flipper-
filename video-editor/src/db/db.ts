@@ -6,6 +6,8 @@ export interface BlobRow { path: string; blob: Blob }
 export interface PackRow { id: string; name: string; importedAt: number; count: number; bytes?: number; source?: 'zip' | 'download' | 'demo' | 'user' | 'generator' }
 export interface PeaksRow { id: string; peaks: number[] }
 export interface SettingRow { key: string; value: unknown }
+/** „Meine Sachen“: eigene Animationen, Presets und Vorlagen (Sequenzen/ganze Projekte) */
+export interface UserItemRow { id: string; kind: 'animation' | 'preset' | 'template'; name: string; createdAt: number; data: any }
 /** Download-Center: ein Eintrag pro Datei in der Warteschlange */
 export interface DlItemRow {
   key: string; // z. B. "pixabay:v:123" – verhindert doppelte Downloads
@@ -33,6 +35,7 @@ class SeaCutDB extends Dexie {
   dlItems!: Table<DlItemRow, string>;
   /** Automatische Sicherungsstände je Projekt (Wiederherstellung) */
   versions!: Table<ProjectVersion, number>;
+  userItems!: Table<UserItemRow, string>;
   constructor() {
     super('seacut');
     this.version(1).stores({
@@ -57,6 +60,7 @@ class SeaCutDB extends Dexie {
         });
       });
     this.version(3).stores({ versions: '++id, projectId, [projectId+at]' });
+    this.version(4).stores({ userItems: 'id, kind, createdAt' });
   }
 }
 

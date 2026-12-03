@@ -27,6 +27,12 @@ export function isAudible(c: Clip): boolean {
   return false;
 }
 
+/** Bis zu welcher Dateigröße der Ton eines Videos geladen wird: iPhone 600 MB, iPad/Computer 2 GB */
+export function bigVideoLimit(): number {
+  const phone = /iPhone|iPod|Android.+Mobile/.test(navigator.userAgent);
+  return (phone ? 600 : 2048) * 1024 * 1024;
+}
+
 export async function loadBuffers(d: ProjectData): Promise<Map<string, AudioBuffer>> {
   const out = new Map<string, AudioBuffer>();
   const ids = [...new Set(d.clips.filter(isAudible).map((c) => c.assetId!).filter(Boolean))];
@@ -34,7 +40,7 @@ export async function loadBuffers(d: ProjectData): Promise<Map<string, AudioBuff
     ids.map(async (id) => {
       const a = getAsset(id);
       if (!a) return;
-      if (a.kind === 'video' && (a.size ?? 0) > 600 * 1024 * 1024) return; // sehr große Videos: Ton überspringen
+      if (a.kind === 'video' && (a.size ?? 0) > bigVideoLimit()) return; // sehr große Videos: Ton überspringen (Arbeitsspeicher)
       const buf = await decodeAudio(a.path, () => readFile(a.path));
       if (buf) out.set(id, buf);
     }),

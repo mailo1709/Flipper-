@@ -54,6 +54,9 @@ export class Renderer {
   private vao!: WebGLVertexArrayObject;
   private fbA!: Target;
   private fbB!: Target;
+  /** Zwischenbilder für Effekt-Ebenen (Einstellungsebenen) */
+  private fbC!: Target;
+  private fbD!: Target;
   private imgTex = new Map<string, { tex: WebGLTexture; w: number; h: number }>();
   private vidTex = new Map<string, WebGLTexture>();
   private textTex = new Map<string, { key: string; tex: WebGLTexture }>();
@@ -98,6 +101,8 @@ export class Renderer {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     this.fbA = this.makeTarget();
     this.fbB = this.makeTarget();
+    this.fbC = this.makeTarget();
+    this.fbD = this.makeTarget();
   }
 
   resize(W: number, H: number) {
@@ -107,6 +112,8 @@ export class Renderer {
     this.textTex.clear();
     this.fbA = this.makeTarget();
     this.fbB = this.makeTarget();
+    this.fbC = this.makeTarget();
+    this.fbD = this.makeTarget();
   }
 
   // ── Freistell-Masken (je Clip; Vorschau asynchron, Export exakt) ──
@@ -578,7 +585,9 @@ export class Renderer {
     const gl = this.gl;
     const fr = resolveFrame(d, t);
     const [br, bg, bb] = this.hexToRgb(d.background || '#000000');
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    // Mit Effekt-Ebene: Video + Overlays zuerst in ein Zwischenbild, dann Effekte darauf
+    const scene: WebGLFramebuffer | null = fr.adjust.length ? this.fbC.fb : null;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, scene);
     gl.viewport(0, 0, this.W, this.H);
     gl.clearColor(br, bg, bb, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -594,7 +603,7 @@ export class Renderer {
         gl.clear(gl.COLOR_BUFFER_BIT);
         this.drawVisual(r, t);
       }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, scene);
       gl.viewport(0, 0, this.W, this.H);
       const T = this.trans;
       gl.useProgram(T.p);
@@ -620,9 +629,38 @@ export class Renderer {
       this.setBlend(r.clip.blend ?? 'screen');
       this.drawVisual(r, t);
     }
+    if (fr.adjust.length) this.applyAdjust(fr.adjust, t);
     for (const r of fr.texts) this.drawTextClip(r);
     if (!noTap) this.sendTap();
     gl.flush();
+  }
+
+  /**
+   * Effekt-Ebenen: Zwischenbild (fbC) Ebene für Ebene bearbeiten. Jede Ebene zeichnet erst das unveränderte Bild
+   * und darüber das bearbeitete mit ihrer Deckkraft (Stärke + Ein-/Ausblenden). Die letzte schreibt auf den Bildschirm.
+   */
+  private applyAdjust(list: VisualRef[], t: number) {
+    const gl = this.gl;
+    let src = this.fbC, dst = this.fbD;
+    list.forEach((r, i) => {
+      const last = i === list.length - 1;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, last ? null : dst.fb);
+      gl.viewport(0, 0, this.W, this.H);
+      gl.disable(gl.BLEND);
+      const base = { fit: 'full' as const, zoom: 1, ox: 0, oy: 0, flipY: true, recenter: false };
+      this.drawLayer(src.tex, this.W, this.H, { ...base, opacity: 1 });
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      const c = r.clip;
+      this.drawLayer(src.tex, this.W, this.H, {
+        ...base, opacity: visualFade(r),
+        filter: clipFilter(c), grade: c.grade, lut: c.lut, lutMix: c.lutIntensity ?? 1,
+        effect: c.effect ? EFFECT_INDEX[c.effect] ?? 0 : 0, fx: c.effectIntensity ?? 0.7, time: r.local * (c.effectSpeed ?? 1),
+        seed: Math.floor(t * 24) * 0.37,
+      });
+      [src, dst] = [dst, src];
+    });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
   /** Galerie-Vorschau: ein Bild (oder zwei für Übergänge) mit Filter/Effekt/Übergang zeichnen */

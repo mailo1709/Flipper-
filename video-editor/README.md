@@ -79,6 +79,15 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 - **Vorlage im Projekt:** *Bearbeiten* → *Vorlage* (oben nach Kategorie filtern).
 - **Kopieren/Einfügen:** Clip → *Kopieren*; dann Abspielkopf platzieren → *Bearbeiten* → *Einfügen*.
 - **Format ändern:** jederzeit oben im Editor auf den Format-Knopf (z. B. „9:16 ▾“) tippen → 16:9, 1:1, 4:5 … oder **„Wie mein Video“** (übernimmt das Format des ersten Clips). Beim Anlegen musst du nichts festlegen.
+- **Drag & Drop:** Bild, Video oder Sound in der Mediathek **festhalten und auf eine Spur der Timeline ziehen** (Finger: kurz halten, dann ziehen · Maus/Pencil: direkt ziehen). Eine orange Linie zeigt Spur und Zeit; Kanten und Abspielkopf rasten ein. Am Handy blendet sich das Medien-Fenster beim Ziehen aus. Dateien aus der App „Dateien“ (oder vom Computer) lassen sich direkt in die Timeline fallen lassen.
+- **Effekt-Ebene** (wie „Einstellungsebene“ in Premiere): *Effekte* → *✦ Effekt-Ebene hinzufügen*. Filter, Farbe (Farbseite), Look und Effekt der Ebene wirken auf **alles darunter** (Videos, Bilder, Sticker) für genau ihre Zeit; *Stärke* regelt, wie stark. Die Effekt-Spur erscheint erst, wenn sie benutzt wird (im Profi-Modus immer).
+- **⭐ Meine** (Werkzeug an jedem Clip, *Bearbeiten → ⭐ Meine Sachen*, im Profi-Modus links):
+  - *Animationen:* 10 eingebaute (Aufploppen, Reinzoomen, Von links/rechts/unten, Reindrehen, Wegzoomen, Pulsieren, Langsam heran, Wackeln) – Antippen genügt. **Eigene:** Keyframes setzen, dann „＋ Eigene speichern“ (am Anfang / am Ende / ganze Länge). Gespeichert wird die Bewegung **relativ** – sie passt auf jeden Clip, Sticker oder Text.
+  - *Keyframe-Bewegung:* je Keyframe Gleichmäßig, Weich, Beschleunigen, Abbremsen, Federn, Elastisch oder Sprung.
+  - *Presets:* Einstellungen eines Clips speichern (Farbe & Look, Effekt, Bewegung, Übergang, Klang, Tempo, Maske & Green Screen, Text-Stil – auswählbar) und per Tippen auf einen oder **mehrere markierte** Clips übertragen.
+  - *Vorlagen:* markierte Clips (Sequenz) oder das ganze Projekt speichern; am Abspielkopf einfügen oder auf der Startseite unter *Vorlagen → ⭐ Meine* ein neues Projekt daraus machen.
+  - *✎ Verwalten:* umbenennen und löschen.
+- **Mehr Medien speichern:** Beim Import bittet SeaCut um dauerhaften Speicher. Ein Tippen auf „nicht dauerhaft“/„dauerhaft“ auf der Startseite erklärt, wie du mehr Platz bekommst (als App auf den Home-Bildschirm, Platz am iPad schaffen, Aufräumen, ZIP-Sicherung). Neu importierbar: HEIC/HEIF, BMP, AIFF, CAF, 3GP – und unter *Eigene* ganze **Ordner** (am Computer). Große Videos bekommen am iPad bis 2 GB ihren Ton (iPhone bis 600 MB).
 - **Mischpult:** *Audio* → *🎚 Mischpult* (Profi-Modus: Arbeitsbereich *Audio*, oder ⌥M). Je Tonspur ein Fader (doppelt tippen = 0 dB), Balance, **M** = stumm, **S** = nur diese Spur. Die Balken zeigen beim Abspielen den Pegel. *Gesamt* hat einen Begrenzer (LIMIT leuchtet, wenn er eingreift). **„Lautstärke automatisch angleichen“** misst das ganze Video wie beim Export und stellt es auf die Lautheit von TikTok/Reels/YouTube (−14 LUFS).
 - **Zuschneiden/Spiegeln/Drehen:** Clip → *Zuschneiden*. **Standbild:** Video-Clip → *Standbild* (friert das Bild am Abspielkopf 3 s ein).
 - **Klang:** Ton-Clip → *Klang* (Equalizer, Hall, Echo …). **Lautstärke-Verlauf:** *Lautstärke* → „◆ Punkt am Abspielkopf“.
@@ -247,7 +256,7 @@ Neue Versionen lädt die App im Hintergrund, sobald sie mit Internet geöffnet i
 cd video-editor
 npm install                 # .npmrc überspringt unnötige GPU-Binärdateien von onnxruntime-node
 npm run dev                 # Entwicklungsserver
-npm test                    # Vitest: Timeline-Logik, Warteschlange, Keyframes/Tempo, BPM, DSP, Untertitel, Klang, LUTs, Farbseite (Kurven, HSL, Räder, Auswahl, Messanzeigen), Mischpult (Fader-Kurve, Pegel, Lautheit nach BS.1770), Text-Animationen, Vorlagen, KI-Analysen
+npm test                    # Vitest: Timeline-Logik, Warteschlange, Keyframes/Tempo, BPM, DSP, Untertitel, Klang, LUTs, Farbseite (Kurven, HSL, Räder, Auswahl, Messanzeigen), Mischpult (Fader-Kurve, Pegel, Lautheit nach BS.1770), Meine Sachen (Animationen, Presets, Sequenzen), Text-Animationen, Vorlagen, KI-Analysen
 npm run build               # Produktions-Build (inkl. Service Worker)
 node tests/e2e.mjs phone    # Playwright, iPhone-14-Emulation: Touch-Gesten, Offline, Startseite, Projektverwaltung, Editor, Klang, Looks, KI, Export 720p60
 node tests/e2e.mjs phone noexport  # dasselbe ohne den langen Export

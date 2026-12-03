@@ -4,7 +4,7 @@ import ColorField from '../color/ColorPicker';
 import { updateClip } from '../../store/actions';
 import { useProject } from '../../store/projectStore';
 import { EFFECTS } from '../../engine/effects';
-import { transformAt, upsertKeyframe, SPEED_CURVES, IDENTITY } from '../../engine/motion';
+import { transformAt, upsertKeyframe, SPEED_CURVES, IDENTITY, KEY_EASES } from '../../engine/motion';
 import { registerPanel } from '../panels/registry';
 import { registerClipTools } from '../editor/clipTools';
 import { Row, Slider, Seg, pct } from './controls';
@@ -49,6 +49,15 @@ function TransformSection({ c }: { c: Clip }) {
         {hasKf && <button className="opt" onClick={() => set(c, { keyframes: undefined, transform: cur })}>Alle löschen</button>}
         <span className="text-[11px] text-slate-500">{hasKf ? `${c.keyframes!.length} Keyframes · Abspielkopf bewegen und Werte ändern` : 'Ohne Keyframes gilt die Einstellung für den ganzen Clip.'}</span>
       </div>
+      {onKf && (() => {
+        const k = c.keyframes!.find((x) => Math.abs(x.t - local) < 1 / 30)!;
+        return (
+          <Row label="Bewegung bis zu diesem Keyframe">
+            <Seg value={k.ease ?? 'ease'} options={KEY_EASES} testid="kf-ease"
+              onChange={(e) => set(c, { keyframes: c.keyframes!.map((x) => (x === k ? { ...x, ease: e } : x)) })} />
+          </Row>
+        );
+      })()}
       {hasKf && (
         <div className="relative h-8 rounded bg-ink-900" aria-label="Keyframes">
           {c.keyframes!.map((k) => (
@@ -148,12 +157,19 @@ function SpeedCurveSection({ c }: { c: Clip }) {
 
 // ── Registrierung ──
 registerPanel('clip-effect', 'Effekte', (c) => <EffectSection c={c} />);
+registerPanel('clip-adjust', 'Stärke der Effekt-Ebene', (c) => (
+  <>
+    <Row label="Stärke (wie stark die Ebene wirkt)"><Slider value={c.opacity ?? 1} min={0} max={1} step={0.01} onChange={(v, l) => set(c, { opacity: v }, l)} fmt={pct} testid="adjust-strength" /></Row>
+    <p className="text-[11px] text-slate-500">Die Effekt-Ebene verändert alles, was zu dieser Zeit darunter liegt (Videos, Bilder, Sticker) – Texte bleiben unverändert. Ein-/Ausblenden unter „Länge“.</p>
+  </>
+));
 registerPanel('clip-transform', 'Transformieren', (c) => <TransformSection c={c} />);
 registerPanel('clip-chroma', 'Chroma Key', (c) => <ChromaSection c={c} />);
 registerPanel('clip-mask', 'Maske', (c) => <MaskSection c={c} />);
 registerPanel('clip-speed', 'Tempo', (c) => <SpeedCurveSection c={c} />);
 
 registerClipTools((c, kind) => {
+  if (c.track === 'adjust') return [{ id: 'clip-effect', icon: '✦', label: 'Effekte' }];
   const visual = c.track === 'video' || c.track === 'overlay';
   if (!visual || kind === 'audio') return [];
   return [

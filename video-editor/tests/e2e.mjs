@@ -886,6 +886,145 @@ try {
     pageErrors.length === cpErr0 ? ok('Farbwähler ohne Fehler') : fail('Fehler im Farbwähler: ' + pageErrors.slice(cpErr0).join(' | '));
   }
 
+  step('Etappe F: Drag & Drop, Effekt-Ebene, Animationen, Presets, Vorlagen');
+  {
+    const fErr0 = pageErrors.length;
+    const back = () => page.locator('[data-testid=tool-back]').isVisible().then((v) => v && page.locator('[data-testid=tool-back]').click());
+    await back();
+    const tl = page.locator('[data-testid=timeline]');
+    const zoomNow = async () => +(await tl.getAttribute('data-zoom'));
+    // 1) Bild aus der Mediathek mit der Maus auf die Overlay-Spur ziehen
+    pd = await saved();
+    const ovN = pd.clips.filter((c) => c.track === 'overlay').length;
+    const tNow = +(await tl.getAttribute('data-time'));
+    await openPanel('library'); await page.click('[data-testid=tab-image]');
+    const th = page.locator('[data-testid=thumb] [data-testid=add-asset]').first();
+    const tb = await th.boundingBox();
+    // Zielspur in den sichtbaren Bereich der Timeline holen (wie der Nutzer, der dorthin scrollt)
+    const showRow = (sel) => page.locator(sel).evaluate((el) => { const tlEl = document.querySelector('[data-testid=timeline]'); const t = tlEl.getBoundingClientRect(), r = el.getBoundingClientRect(); tlEl.scrollTop += r.top - t.top - 40; });
+    await showRow('[data-row="overlay:0"]');
+    const row = await page.locator('[data-row="overlay:0"]').boundingBox();
+    const tlb = await tl.boundingBox();
+    const dropX = tlb.x + tlb.width / 2 + 60, dropY = row.y + row.height / 2;
+    await page.mouse.move(tb.x + tb.width / 2, tb.y + tb.height / 2); await page.mouse.down();
+    await page.mouse.move(tb.x + tb.width / 2 + 20, tb.y + tb.height / 2 - 20, { steps: 3 });
+    await page.waitForSelector('[data-testid=drag-layer]', { timeout: 3000 }).catch(() => {});
+    await page.mouse.move(dropX, dropY, { steps: 12 });
+    const hint = await page.locator('[data-testid=drag-hint]').innerText().catch(() => '');
+    await page.mouse.up();
+    pd = await saved();
+    const z = await zoomNow();
+    const ov = pd.clips.filter((c) => c.track === 'overlay');
+    const newest = ov.sort((a, b) => Math.abs(a.start - (tNow + 60 / z)) - Math.abs(b.start - (tNow + 60 / z)))[0];
+    ov.length === ovN + 1 && Math.abs(newest.start - (tNow + 60 / z)) < 0.35 ? ok(`Drag & Drop: Bild auf Overlay-Spur bei ${newest.start.toFixed(2)} s abgelegt („${hint}“)`) : fail(`Drag & Drop Maus: ${ovN} → ${ov.length}, Start ${newest?.start} statt ≈${(tNow + 60 / z).toFixed(2)} („${hint}“)`);
+    // 2) Ton mit dem Finger (lange halten, dann ziehen) auf die Musik-Spur
+    if (DEVICE === 'phone') {
+      await closePanel(); await back();
+      await openPanel('audio'); await page.click('[data-testid=tab-sfx]');
+      const ar = page.locator('[data-testid=audio-row]').first();
+      const ab = await ar.boundingBox();
+      pd = await saved();
+      const muN = pd.clips.filter((c) => c.track === 'music').length;
+      await showRow('[data-row="music:0"]');
+      const mrow = await page.locator('[data-row="music:0"]').boundingBox();
+      const p0 = { x: ab.x + ab.width * 0.45, y: ab.y + ab.height / 2 };
+      await touch('touchStart', [p0]); await sleep(450);
+      await dragTouch(p0, { x: tlb.x + tlb.width / 2 + 30, y: mrow.y + mrow.height / 2 }, 14);
+      await touch('touchEnd', []);
+      pd = await saved();
+      const muN2 = pd.clips.filter((c) => c.track === 'music').length;
+      muN2 === muN + 1 ? ok('Drag & Drop mit dem Finger: Sound auf die Musik-Spur gelegt') : fail(`Finger-Drag: Musik ${muN} → ${muN2}`);
+    }
+    await closePanel(); await back();
+    // 3) Datei von außen (Finder/„Dateien“) direkt in die Timeline fallen lassen
+    const nBefore = (await saved()).clips.length;
+    const photo = (await import('node:fs')).readFileSync(fx('photo.jpg')).toString('base64');
+    await page.evaluate(async ({ b64, x, y }) => {
+      const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const dt = new DataTransfer(); dt.items.add(new File([bin], 'urlaub.jpg', { type: 'image/jpeg' }));
+      const el = document.querySelector('[data-testid=timeline-wrap]');
+      el.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+      el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+    }, { b64: photo, x: dropX, y: (await page.locator('[data-row="video:0"]').boundingBox()).y + 20 });
+    await page.waitForFunction(() => /Eingefügt/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
+    pd = await saved();
+    pd.clips.length === nBefore + 1 && pd.clips.some((c) => c.track === 'video' && c.id === pd.clips[pd.clips.length - 1].id) ? ok('Datei von außen in die Timeline gezogen → importiert und eingefügt') : fail(`Datei-Drop: ${nBefore} → ${pd.clips.length}`);
+    await back();
+    // 4) Effekt-Ebene über alles: Schwarz-Weiß
+    await openPanel('effects');
+    await page.click('[data-testid=add-adjust]');
+    await page.click('[data-testid=filter-noir]');
+    await closePanel();
+    pd = await saved();
+    const adj = pd.clips.find((c) => c.track === 'adjust');
+    await page.keyboard.press('Home'); for (let i = 0; i < Math.round((adj.start + 0.4) * 30); i++) await page.keyboard.press('ArrowRight');
+    await sleep(600);
+    const shot = (await page.locator('[data-testid=preview-canvas]').screenshot()).toString('base64');
+    const sat = await page.evaluate(async (b) => { const img = new Image(); img.src = 'data:image/png;base64,' + b; await img.decode(); const t = document.createElement('canvas'); t.width = 36; t.height = 64; const g = t.getContext('2d'); g.drawImage(img, 0, 0, 36, 64); const d = g.getImageData(0, 0, 36, 64).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]); return s / (d.length / 4); }, shot);
+    adj && adj.filter === 'noir' && sat < 8 ? ok(`Effekt-Ebene (Noir) färbt alles darunter schwarz-weiß (Buntheit ${sat.toFixed(1)})`) : fail(`Effekt-Ebene: ${JSON.stringify(adj && { f: adj.filter })} Buntheit ${sat}`);
+    await back();
+    // 5) Animation: eingebaute „Aufploppen“, eigene speichern und auf einen Text legen
+    const ovClip = page.locator(`[data-clip="${newest.id}"]`);
+    await selectClip(ovClip);
+    await tool('clip-presets');
+    await page.click('[data-testid=anim-pop]');
+    pd = await saved();
+    let oc = pd.clips.find((c) => c.id === newest.id);
+    const baseScale = oc.transform?.scale ?? 1;
+    oc.keyframes?.length === 2 && Math.abs(oc.keyframes[0].scale - baseScale * 0.3) < 0.01 && oc.keyframes[1].ease === 'bounce' ? ok('Animation „Aufploppen“ angewendet (relativ zur Stickergröße)') : fail('Aufploppen ' + JSON.stringify(oc.keyframes));
+    await page.click('[data-testid=anim-save-open]');
+    await page.fill('[data-testid=anim-name]', 'Mein Plopp');
+    await page.click('[data-testid=anim-save]');
+    await page.waitForSelector('[data-testid=anim-mine]');
+    await closePanel(); await back();
+    await tl.evaluate((el) => { el.scrollTop = 0; });
+    await selectClip(page.locator('[data-testid=clip-text]').first());
+    const textId = await page.locator('[data-testid=clip-text]').first().getAttribute('data-clip');
+    await tool('clip-presets');
+    await page.locator('[data-testid=anim-mine]').first().click();
+    pd = await saved();
+    const tk = pd.clips.find((c) => c.id === textId);
+    tk.keyframes?.length === 2 && Math.abs(tk.keyframes[1].x - tk.text.x) < 1e-6 ? ok('Eigene Animation „Mein Plopp“ gespeichert und auf einen Text gelegt') : fail('Eigene Animation ' + JSON.stringify(tk.keyframes));
+    await closePanel(); await back();
+    // 6) Preset: Look eines Videos speichern und auf ein anderes übertragen
+    const vids = pd.clips.filter((c) => c.track === 'video' && c.filter && c.filter !== 'none').sort((a, b) => a.start - b.start);
+    const srcV = vids[0];
+    const dstV = pd.clips.filter((c) => c.track === 'video' && c.id !== srcV.id && c.filter !== srcV.filter)[0];
+    await selectClip(page.locator(`[data-clip="${srcV.id}"]`));
+    await tool('clip-presets');
+    await page.click('[data-testid=preset-save-open]');
+    const colorOn = /opt-on/.test(await page.locator('[data-testid=pg-color]').getAttribute('class'));
+    await page.fill('[data-testid=preset-name]', 'Mein Look');
+    await page.click('[data-testid=preset-save]');
+    await page.waitForSelector('[data-testid=preset-mine]');
+    await closePanel(); await back();
+    await selectClip(page.locator(`[data-clip="${dstV.id}"]`));
+    await tool('clip-presets');
+    await page.locator('[data-testid=preset-mine]').first().click();
+    pd = await saved();
+    const got = pd.clips.find((c) => c.id === dstV.id);
+    colorOn && got.filter === srcV.filter && got.lut === srcV.lut ? ok(`Preset „Mein Look“ (${srcV.filter}${srcV.lut ? ' + ' + srcV.lut : ''}) auf anderes Video übertragen`) : fail(`Preset: ${got.filter}/${got.lut} statt ${srcV.filter}/${srcV.lut} (Farbe vorgewählt ${colorOn})`);
+    await closePanel(); await back();
+    // 7) Vorlage: ganzes Projekt speichern, als Sequenz einfügen, rückgängig
+    await openPanel('edit'); await page.click('[data-testid=tile-mine]');
+    await page.waitForSelector('[data-testid=my-library]');
+    await page.fill('[data-testid=tpl-name]', 'Meine Reise');
+    await page.click('[data-testid=tpl-save-all]');
+    await page.waitForSelector('[data-testid=tpl-mine]');
+    const cBefore = (await saved()).clips.length;
+    await page.locator('[data-testid=tpl-mine]').first().click();
+    const cAfter = (await saved()).clips.length;
+    await page.evaluate(() => document.activeElement?.blur?.());
+    await page.keyboard.press('Control+z');
+    const cUndo = (await saved()).clips.length;
+    cAfter === cBefore * 2 && cUndo === cBefore ? ok(`Vorlage „Meine Reise“ gespeichert, eingefügt (${cBefore} → ${cAfter} Clips) und rückgängig gemacht`) : fail(`Vorlage: ${cBefore} → ${cAfter} → ${cUndo}`);
+    await page.click('[data-testid=mine-manage]');
+    await page.screenshot({ path: out + `${DEVICE}-mine.png` });
+    await page.click('[data-testid=mine-manage]');
+    await closePanel();
+    pageErrors.length === fErr0 ? ok('Etappe F ohne Fehler') : fail('Fehler in Etappe F: ' + pageErrors.slice(fErr0).join(' | '));
+  }
+
   step('Format jederzeit ändern (oben im Editor)');
   {
     const box = () => page.locator('[data-testid=preview-canvas]').boundingBox();
@@ -1079,6 +1218,9 @@ try {
   ok('Löschen');
   await page.screenshot({ path: out + `${DEVICE}-home.png` });
 
+  await page.click('[data-testid=storage-persist]');
+  await page.waitForSelector('[data-testid=storage-help]', { timeout: 5000 }).then(() => ok('Speicher-Hilfe: „Mehr Platz für Medien“ erklärt')).catch(() => fail('Speicher-Hilfe fehlt'));
+  await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click().catch(() => {});
   external.length ? fail('Externe Anfragen: ' + external.join(', ')) : ok('Keine einzige externe Netzwerkanfrage');
 } catch (e) {
   console.error(e);
