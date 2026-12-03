@@ -2,7 +2,8 @@
 // Alles in EINEM Rückgängig-Schritt; Originaldateien werden nie verändert.
 import type { Asset, Clip, ProjectData } from '../types';
 import { db } from '../db/db';
-import { useProject, snapshotVersion } from './projectStore';
+import { useProject, snapshotVersion, createProject } from './projectStore';
+import { baseClip } from './actions';
 import { getAsset, putAsset, loadAssets } from '../engine/assets';
 import { analyzeAsset } from '../ai/analyze';
 import { chooseShots, fitToBeats, musicClip, sfxClips, shotsToClips, titleClip, type DirectorOpts, type MediaProfile, type Style } from '../ai/director';
@@ -144,4 +145,21 @@ export async function runDirector(o: DirectorRun, onP?: Progress, signal?: Abort
   useProject.getState().setTime(0);
   onP?.(1, 'Fertig');
   return { clips: plan.clips.length, duration: plan.duration, music: music?.title, sources: profiles.length };
+}
+
+/** Neues Projekt aus Medien (z. B. Auswahl im Data Center) – danach öffnet sich das KI-Studio */
+export async function projectFromAssets(ids: string[]): Promise<number> {
+  const list = (await db.assets.bulkGet(ids)).filter((a): a is Asset => !!a && (a.kind === 'video' || a.kind === 'image'));
+  if (!list.length) throw new Error('Bitte Videos oder Bilder auswählen');
+  const p = await createProject('KI-Video ' + new Date().toLocaleDateString('de-DE'));
+  let t = 0;
+  for (const a of list) {
+    putAsset(a);
+    const d = a.kind === 'video' ? Math.max(0.5, a.duration ?? 3) : 3;
+    p.data.clips.push(baseClip('video', t, d, { assetId: a.id, volume: a.kind === 'video' ? 1 : 0 }));
+    t += d;
+  }
+  await db.projects.put(p);
+  useProject.getState().open(p);
+  return list.length;
 }
