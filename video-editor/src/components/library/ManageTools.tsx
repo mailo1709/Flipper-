@@ -1,4 +1,5 @@
 // Verwalten in der Mediathek: Sortierung, Auswahl-Modus mit Aktionsleiste, Info-Fenster je Medium
+import { togglePreview, stopPreview, usePreviewId } from '../../library/audition';
 import { useRef, useState } from 'react';
 import Modal from '../Modal';
 import { db } from '../../db/db';
@@ -6,7 +7,7 @@ import type { Asset } from '../../types';
 import { useLive } from '../../hooks/useLive';
 import { useFileUrl } from '../../hooks/useFileUrl';
 import { SORTS, type AssetSort } from '../../library/search';
-import { deleteAssets, renameAsset, replaceAssetFile, usageOf } from '../../library/manage';
+import { deleteAssets, renameAsset, replaceAssetFile, usageOf, MOVE_TARGETS, moveAssets } from '../../library/manage';
 import { fmtBytes } from '../../storage/persist';
 import { toast } from '../../store/uiStore';
 import { fmtTime } from '../format';
@@ -20,6 +21,31 @@ export async function confirmDelete(ids: string[]): Promise<boolean> {
   const what = ids.length === 1 ? 'Dieses Medium' : `Diese ${ids.length} Medien`;
   const warn = projects.length ? `\n\nAchtung: Wird noch benutzt in: ${projects.slice(0, 5).join(', ')}${projects.length > 5 ? ' …' : ''}. Dort fehlt es danach.` : '';
   return confirm(`${what} endgültig löschen?${warn}`);
+}
+
+/** Auswahl „Verschieben nach“: Kategorie + Unterart (Stimmung, Geräusch-Art …) */
+export function MovePicker({ kind, ids, onDone }: { kind: Asset['kind']; ids: string[]; onDone: () => void }) {
+  const targets = MOVE_TARGETS[kind] ?? [];
+  const [cat, setCat] = useState(targets[0]?.category);
+  const t = targets.find((x) => x.category === cat);
+  const go = async (sub?: string) => {
+    if (!cat) return;
+    const n = await moveAssets(ids, cat, sub);
+    toast(n ? `${n} verschoben nach ${t?.label}${sub ? ' · ' + sub : ''}` : 'Nichts verschoben (passt nicht zur Medienart)', n ? 'ok' : 'info');
+    onDone();
+  };
+  return (
+    <div className="w-full rounded-xl bg-ink-950 p-2 flex flex-col gap-1.5" data-testid="move-picker">
+      <div className="text-[11px] text-slate-400">Wohin soll es? Erst den Bereich, dann die Art antippen.</div>
+      <div className="flex gap-1.5 flex-wrap">
+        {targets.map((x) => <button key={x.category} className={cat === x.category ? 'opt-on !min-h-[34px] !text-xs' : 'opt !min-h-[34px] !text-xs'} onClick={() => setCat(x.category)} data-testid={`move-cat-${x.category}`}>{x.label}</button>)}
+      </div>
+      <div className="flex gap-1.5 flex-wrap">
+        {t?.subs.map((sub) => <button key={sub} className="opt !min-h-[34px] !text-xs" onClick={() => go(sub)} data-testid={`move-sub-${sub}`}>{sub}</button>)}
+        <button className="opt !min-h-[34px] !text-xs" onClick={() => go()} data-testid="move-sub-none">{t?.subs.length ? 'ohne Art' : 'Hierhin verschieben'}</button>
+      </div>
+    </div>
+  );
 }
 
 export function SortSelect({ value, onChange }: { value: AssetSort; onChange: (s: AssetSort) => void }) {
@@ -36,6 +62,7 @@ export function SelectionBar({ keys }: { keys: string[] }) {
   const n = ids.size;
   const replaceRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState('');
+  const [moveKind, setMoveKind] = useState<Asset['kind'] | null>(null);
   const one = n === 1 ? [...ids][0] : null;
   return (
     <div className="shrink-0 border-t border-ink-700 bg-ink-900 px-2 py-2 flex flex-wrap items-center gap-1.5" data-testid="selection-bar">
@@ -54,6 +81,11 @@ export function SelectionBar({ keys }: { keys: string[] }) {
         if (!f || !one) return;
         try { await replaceAssetFile(one, f); toast('Datei ersetzt', 'ok'); } catch (err: any) { toast(err.message, 'error'); }
       }} />
+      <button className="opt !min-h-[38px] !text-xs" disabled={!n} data-testid="sel-move" onClick={async () => {
+        if (moveKind) { setMoveKind(null); return; }
+        const a = await db.assets.get([...ids][0]);
+        if (a) setMoveKind(a.kind);
+      }}>Verschieben</button>
       <button className="opt !min-h-[38px] !text-xs !bg-hot/90 !text-white" disabled={!n} data-testid="sel-delete" onClick={async () => {
         const list = [...ids];
         if (!(await confirmDelete(list))) return;
@@ -63,6 +95,7 @@ export function SelectionBar({ keys }: { keys: string[] }) {
         toast(`${k} gelöscht`, 'ok');
       }}>Löschen{n ? ` (${n})` : ''}</button>
       <button className="opt !min-h-[38px] !text-xs" onClick={() => setOn(false)} data-testid="sel-done">Fertig</button>
+      {moveKind && n > 0 && <MovePicker kind={moveKind} ids={[...ids]} onDone={() => { setMoveKind(null); clear(); }} />}
     </div>
   );
 }
@@ -75,9 +108,11 @@ export function ItemSheet() {
   const [name, setName] = useState('');
   const [lastId, setLastId] = useState<string | null>(null);
   const replaceRef = useRef<HTMLInputElement>(null);
+  const [moving, setMoving] = useState(false);
+  const pid = usePreviewId();
   if (!id || !a) return null;
   if (lastId !== a.id) { setLastId(a.id); setName(a.title); }
-  const close = () => open(null);
+  const close = () => { stopPreview(); setMoving(false); open(null); };
   return (
     <Modal title="Medium bearbeiten" onClose={close}>
       <div className="flex flex-col gap-3" data-testid="item-sheet">
@@ -88,6 +123,7 @@ export function ItemSheet() {
           <div className="text-xs text-slate-400 flex flex-col gap-0.5 min-w-0">
             <span>{a.kind === 'audio' ? 'Ton' : a.kind === 'video' ? 'Video' : 'Bild'}{a.sub ? ' · ' + a.sub : ''}</span>
             {a.duration ? <span>Länge {fmtTime(a.duration)}</span> : null}
+            {a.bpm ? <span>Tempo {Math.round(a.bpm)} BPM</span> : null}
             {a.width ? <span>{a.width} × {a.height}</span> : null}
             {a.size ? <span>{fmtBytes(a.size)}</span> : null}
             {a.license && <span className="truncate">Lizenz: {a.license}</span>}
@@ -101,8 +137,12 @@ export function ItemSheet() {
             <button className="opt" disabled={!name.trim() || name === a.title} onClick={async () => { if (await renameAsset(a.id, name)) toast('Umbenannt', 'ok'); }} data-testid="item-rename">Speichern</button>
           </div>
         </label>
+        {a.kind === 'audio' && (
+          <button className={pid === a.id ? 'opt-on' : 'opt'} onClick={() => togglePreview(a)} data-testid="item-play">{pid === a.id ? '■ Anhören stoppen' : '▶ Anhören'}</button>
+        )}
         <div className="grid grid-cols-2 gap-1.5">
           <button className="opt" onClick={() => replaceRef.current?.click()} data-testid="item-replace">Datei ersetzen</button>
+          <button className={moving ? 'opt-on' : 'opt'} onClick={() => setMoving(!moving)} data-testid="item-move">{a.kind === 'audio' ? 'Art / Stimmung ändern' : 'Verschieben'}</button>
           <button className="opt" onClick={() => db.assets.update(a.id, { favorite: a.favorite ? 0 : 1 })}>{a.favorite ? '★ Favorit entfernen' : '☆ Als Favorit'}</button>
           {(a.kind === 'audio' || a.kind === 'video') && <button className="opt" onClick={() => { close(); assetActions(a); }}>{a.kind === 'video' ? 'Ton herauslösen' : 'Ausschnitt speichern'}</button>}
           <button className="opt !text-hot" data-testid="item-delete" onClick={async () => {
@@ -110,6 +150,7 @@ export function ItemSheet() {
             await deleteAssets([a.id]); close(); toast('Gelöscht', 'ok');
           }}>Löschen</button>
         </div>
+        {moving && <MovePicker kind={a.kind} ids={[a.id]} onDone={() => setMoving(false)} />}
         <input ref={replaceRef} type="file" accept={a.kind === 'audio' ? 'audio/*' : a.kind === 'video' ? 'video/*' : 'image/*'} hidden data-testid="item-replace-input" onChange={async (e) => {
           const f = e.target.files?.[0]; e.target.value = '';
           if (!f) return;

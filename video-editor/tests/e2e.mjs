@@ -179,7 +179,27 @@ try {
   await page.click('[data-testid=item-rename]');
   await page.waitForFunction(() => document.body.innerText.includes('Umbenannt'));
   ok('Einzeln umbenannt');
+  await page.click('[data-testid=item-play]');
+  await page.waitForSelector('[data-testid=item-play]:has-text("stoppen")');
+  ok('Sound im Bearbeiten-Fenster anhörbar');
+  const music0 = await assetCount('music');
+  await page.click('[data-testid=item-move]');
+  await page.click('[data-testid=move-picker] [data-testid=move-cat-music]');
+  await page.click('[data-testid=move-picker] [data-testid=move-sub-chill]');
+  await page.waitForFunction(() => /verschoben nach Musik · chill/.test(document.body.innerText));
+  (await assetCount('music')) === music0 + 1 ? ok('Sound zu Musik (Stimmung chill) verschoben') : fail('Verschieben einzeln');
   await page.locator('.fixed.inset-0 button[aria-label=Schließen]').last().click();
+  await page.click('[data-testid=dc-browser] [data-testid=lib-select]');
+  const sfxPrev = await assetCount('sfx');
+  const picks2 = page.locator('[data-testid=dc-browser] [data-testid=pick-asset]');
+  await picks2.nth(0).click(); await picks2.nth(1).click();
+  await page.click('[data-testid=sel-move]');
+  await page.click('[data-testid=move-picker] [data-testid=move-cat-sfx]');
+  await page.click('[data-testid=move-picker] [data-testid=move-sub-whoosh]');
+  await page.waitForFunction(() => /2 verschoben nach Soundeffekte · whoosh/.test(document.body.innerText));
+  const whoosh = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('seacut'); r.onsuccess = () => { const db = r.result; const q = db.transaction('assets').objectStore('assets').getAll(); q.onsuccess = () => { res(q.result.filter((a) => a.category === 'sfx' && a.sub === 'whoosh').length); db.close(); }; }; }));
+  whoosh >= 2 && (await assetCount('sfx')) === sfxPrev ? ok(`Mehrere Sounds auf einmal zur Art „whoosh“ verschoben (${whoosh} whoosh)`) : fail('Mehrfach-Verschieben');
+  await page.click('[data-testid=sel-done]');
   await page.click('[data-testid=dc-tab-import]');
   (await page.locator('[data-testid=dc-recommended] > div').count()) >= 8 ? ok('Empfohlene Quellen mit Links sichtbar') : fail('Empfehlungsliste fehlt');
   await page.click('.fixed.inset-0 button[aria-label=Schließen]');
@@ -590,7 +610,7 @@ try {
   step('Eigener Übergang (Luma-Maske) und erzeugter Look');
   pd = await saved();
   const trClip = pd.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start).find((c) => c.transitionIn);
-  await selectClip(page.locator(`[data-clip="${trClip.id}"]`));
+  await selectClip(page.locator(`[data-testid^="clip-"][data-clip="${trClip.id}"]`));
   await tool('clip-transition');
   await page.locator('[data-testid=luma-thumb]').nth(3).click();
   await page.locator('[data-testid=luma-soft]').fill('0.2');
@@ -674,7 +694,7 @@ try {
   await closePanel();
   pd = await saved();
   const ov = pd.clips.find((c) => c.track === 'overlay' && !ovBefore2.includes(c.id));
-  await selectClip(page.locator(`[data-clip="${ov.id}"]`));
+  await selectClip(page.locator(`[data-testid^="clip-"][data-clip="${ov.id}"]`));
   await tool('clip-ai'); await page.click('[data-testid=ai-track]');
   await waitToast(/Verfolgt: \d+/);
   pd = await saved();
@@ -735,7 +755,7 @@ try {
   const mains = pd.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start);
   const slipC = mains.find((c) => c.assetId === scenesId && c.inPoint > 0.5) ?? mains.find((c) => c.assetId === scenesId);
   await page.click('[data-testid=tool-mode-slip]');
-  const slipLoc = page.locator(`[data-clip="${slipC.id}"]`);
+  const slipLoc = page.locator(`[data-testid^="clip-"][data-clip="${slipC.id}"]`);
   await slipLoc.scrollIntoViewIfNeeded();
   let p0 = await center(slipLoc);
   await page.mouse.move(p0.x, p0.y); await page.mouse.down(); await page.mouse.move(p0.x + 20, p0.y, { steps: 6 }); await page.mouse.move(p0.x + 40, p0.y, { steps: 6 }); await page.mouse.up();
@@ -745,9 +765,9 @@ try {
   // Roll: Schnitt zwischen zwei Hauptspur-Clips verschieben
   const rA = mains.find((c, i) => i < mains.length - 1 && !c.freeze && pd.clips.find((x) => x.id === c.id)); const rB = mains.at(mains.indexOf(rA) + 1);
   await page.click('[data-testid=tool-mode-select]');
-  await selectClip(page.locator(`[data-clip="${rA.id}"]`));
+  await selectClip(page.locator(`[data-testid^="clip-"][data-clip="${rA.id}"]`));
   await page.click('[data-testid=tool-mode-roll]');
-  const hr = page.locator(`[data-clip="${rA.id}"] [data-testid=handle-r]`);
+  const hr = page.locator(`[data-testid^="clip-"][data-clip="${rA.id}"] [data-testid=handle-r]`);
   await hr.scrollIntoViewIfNeeded();
   const hb = await hr.boundingBox();
   await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await page.mouse.down(); await page.mouse.move(hb.x + hb.width / 2 - 25, hb.y + hb.height / 2, { steps: 8 }); await page.mouse.up();
@@ -814,7 +834,7 @@ try {
     pd = await saved();
     const c0 = pd.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start)[0];
     const c1 = pd.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start)[1];
-    const loc0 = page.locator(`[data-clip="${c0.id}"]`);
+    const loc0 = page.locator(`[data-testid^="clip-"][data-clip="${c0.id}"]`);
     await page.keyboard.press('Home'); for (let i = 0; i < Math.round((c0.start + Math.min(0.5, c0.duration / 3)) * 30); i++) await page.keyboard.press('ArrowRight');
     await selectClip(loc0);
     await tool('clip-color');
@@ -889,7 +909,7 @@ try {
 
     await page.click('[data-testid=color-copy]');
     await closePanel();
-    await selectClip(page.locator(`[data-clip="${c1.id}"]`));
+    await selectClip(page.locator(`[data-testid^="clip-"][data-clip="${c1.id}"]`));
     await tool('clip-color');
     await page.click('[data-testid=color-paste]');
     pd = await saved();
@@ -1062,7 +1082,7 @@ try {
     adj && adj.filter === 'noir' && sat < 8 ? ok(`Effekt-Ebene (Noir) färbt alles darunter schwarz-weiß (Buntheit ${sat.toFixed(1)})`) : fail(`Effekt-Ebene: ${JSON.stringify(adj && { f: adj.filter })} Buntheit ${sat}`);
     await back();
     // 5) Animation: eingebaute „Aufploppen“, eigene speichern und auf einen Text legen
-    const ovClip = page.locator(`[data-clip="${newest.id}"]`);
+    const ovClip = page.locator(`[data-testid^="clip-"][data-clip="${newest.id}"]`);
     await selectClip(ovClip);
     await tool('clip-presets');
     await page.click('[data-testid=anim-pop]');
@@ -1107,7 +1127,7 @@ try {
     const vids = pd.clips.filter((c) => c.track === 'video' && c.filter && c.filter !== 'none').sort((a, b) => a.start - b.start);
     const srcV = vids[0];
     const dstV = pd.clips.filter((c) => c.track === 'video' && c.id !== srcV.id && c.filter !== srcV.filter)[0];
-    await selectClip(page.locator(`[data-clip="${srcV.id}"]`));
+    await selectClip(page.locator(`[data-testid^="clip-"][data-clip="${srcV.id}"]`));
     await tool('clip-presets');
     await page.click('[data-testid=preset-save-open]');
     const colorOn = /opt-on/.test(await page.locator('[data-testid=pg-color]').getAttribute('class'));
@@ -1115,7 +1135,7 @@ try {
     await page.click('[data-testid=preset-save]');
     await page.waitForSelector('[data-testid=preset-mine]');
     await closePanel(); await back();
-    await selectClip(page.locator(`[data-clip="${dstV.id}"]`));
+    await selectClip(page.locator(`[data-testid^="clip-"][data-clip="${dstV.id}"]`));
     await tool('clip-presets');
     await page.locator('[data-testid=preset-mine]').first().click();
     pd = await saved();

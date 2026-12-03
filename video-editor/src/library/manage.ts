@@ -1,6 +1,6 @@
 // Mediathek verwalten: löschen (auch mehrere), umbenennen, Datei ersetzen – mit Prüfung, welche Projekte etwas nutzen
 import { db } from '../db/db';
-import type { Asset } from '../types';
+import { IMAGE_SUBS, MUSIC_MOODS, SFX_TYPES, VIDEO_SUBS, type Asset, type AssetCategory } from '../types';
 import { deleteFile, writeFile } from '../storage/files';
 import { saveAsset, withWords } from './assetStore';
 import { getAsset, putAsset } from '../engine/assets';
@@ -94,4 +94,27 @@ export async function replaceAssetFile(id: string, file: File): Promise<Asset> {
   await saveAsset(next);
   putAsset(next);
   return next;
+}
+
+/** Wohin darf ein Medium verschoben werden? (Ton bleibt Ton, Bild bleibt Bild …) */
+export const MOVE_TARGETS: Record<Asset['kind'], { category: AssetCategory; label: string; subs: readonly string[] }[]> = {
+  audio: [{ category: 'music', label: 'Musik', subs: MUSIC_MOODS }, { category: 'sfx', label: 'Soundeffekte', subs: SFX_TYPES }, { category: 'voice', label: 'Voiceover', subs: [] }],
+  video: [{ category: 'video', label: 'Videos', subs: VIDEO_SUBS }, { category: 'overlay', label: 'Overlays', subs: ['animiert'] }, { category: 'user', label: 'Eigene Medien', subs: [] }],
+  image: [{ category: 'image', label: 'Bilder & Sticker', subs: IMAGE_SUBS }, { category: 'overlay', label: 'Overlays', subs: [] }, { category: 'user', label: 'Eigene Medien', subs: [] }],
+} as Record<Asset['kind'], { category: AssetCategory; label: string; subs: readonly string[] }[]>;
+
+/** Rein rechnerisch: passt Ziel zur Medienart? */
+export function canMove(kind: Asset['kind'], category: AssetCategory): boolean {
+  return (MOVE_TARGETS[kind] ?? []).some((t) => t.category === category);
+}
+
+/** Medien in eine andere Kategorie/Unterart verschieben (z. B. Musik → Stimmung „chill“, Geräusch → „whoosh“). Gibt die Anzahl zurück. */
+export async function moveAssets(ids: string[], category: AssetCategory, sub?: string): Promise<number> {
+  const rows = (await db.assets.bulkGet(ids)).filter((a): a is Asset => !!a && canMove(a.kind, category));
+  for (const a of rows) {
+    const next = withWords({ ...a, category, sub: sub || undefined });
+    await db.assets.update(a.id, { category, sub: next.sub, words: next.words, search: next.search });
+    if (getAsset(a.id)) putAsset({ ...getAsset(a.id)!, category, sub: next.sub });
+  }
+  return rows.length;
 }
