@@ -17,6 +17,12 @@ import { fmtTime } from '../format';
 import { assetActions } from './assetActions';
 import { startMediaDrag } from '../../ui/dragMedia';
 import { FolderBar, FolderView } from './Folders';
+import { useItemSheet, useSelection } from './selection';
+import { SelectionBar, SortSelect } from './ManageTools';
+import type { AssetSort } from '../../library/search';
+
+const SORT_KEY = 'seacut.lib.sort';
+const loadSort = (): AssetSort => { try { return (localStorage.getItem(SORT_KEY) as AssetSort) || 'name'; } catch { return 'name'; } };
 
 function useDebounced<T>(v: T, ms: number) {
   const [d, setD] = useState(v);
@@ -39,11 +45,15 @@ export default function AssetBrowser({ category, onManage }: { category: AssetCa
   const [favOnly, setFavOnly] = useState(false);
   const [folder, setFolder] = useState<string | null>(null);
   const [bpm, setBpm] = useState<[number, number] | null>(null);
-  const q: AssetQuery = { category, sub, text: useDebounced(text, 150), favOnly, bpmMin: bpm?.[0], bpmMax: bpm?.[1] };
+  const [sort, setSortState] = useState<AssetSort>(loadSort);
+  const setSort = (v: AssetSort) => { setSortState(v); try { localStorage.setItem(SORT_KEY, v); } catch { /* privat */ } };
+  const selOn = useSelection((s) => s.on);
+  useEffect(() => () => useSelection.getState().setOn(false), [category]);
+  const q: AssetQuery = { category, sub, text: useDebounced(text, 150), favOnly, bpmMin: bpm?.[0], bpmMax: bpm?.[1], sort };
   const t0 = useRef(performance.now());
   const [ms, setMs] = useState(0);
   const keys = useLive(async () => { t0.current = performance.now(); const k = await searchKeys(q); setMs(performance.now() - t0.current); return k; },
-    [category, sub, q.text, favOnly, bpm?.[0], bpm?.[1]], null as string[] | null);
+    [category, sub, q.text, favOnly, bpm?.[0], bpm?.[1], sort], null as string[] | null);
   const total = useLive(() => db.assets.where('category').equals(category).count(), [category], 0);
   const fileRef = useRef<HTMLInputElement>(null);
   const dirRef = useRef<HTMLInputElement>(null);
@@ -67,8 +77,10 @@ export default function AssetBrowser({ category, onManage }: { category: AssetCa
             ))}
           </div>
         )}
-        <div className="flex justify-between items-center text-[11px] text-slate-500 min-h-[32px]">
-          <span data-testid="lib-count">{keys ? `${keys.length.toLocaleString('de-DE')} von ${total.toLocaleString('de-DE')}` : '…'}{keys && ms > 0 ? ` · ${Math.round(ms)} ms` : ''}</span>
+        <div className="flex justify-between items-center gap-1.5 text-[11px] text-slate-500 min-h-[32px]">
+          <SortSelect value={sort} onChange={setSort} />
+          <button className={`${selOn ? 'opt-on' : 'opt'} !min-h-[32px] !text-xs`} onClick={() => useSelection.getState().setOn(!selOn)} data-testid="lib-select">{selOn ? 'Auswählen ✓' : 'Auswählen'}</button>
+          <span className="flex-1 truncate" data-testid="lib-count">{keys ? `${keys.length.toLocaleString('de-DE')} von ${total.toLocaleString('de-DE')}` : '…'}{keys && ms > 0 ? ` · ${Math.round(ms)} ms` : ''}</span>
           {category === 'user' ? (
             <>
               <button className="opt !min-h-[36px] !bg-accent !text-ink-950" onClick={() => fileRef.current?.click()}>＋ Aus Fotos/Dateien</button>
@@ -94,6 +106,7 @@ export default function AssetBrowser({ category, onManage }: { category: AssetCa
           Noch nichts hier. {category === 'user' ? 'Füge Fotos/Videos aus deiner Mediathek hinzu.' : category === 'voice' ? 'Nimm ein Voiceover auf.' : <>Lade Pakete im <button className="underline text-accent" onClick={onManage}>Download-Center</button> oder importiere ein ZIP.</>}
         </div>
       ) : isAudio ? <AudioList keys={keys ?? []} /> : <ThumbGrid keys={keys ?? []} />}
+      {selOn && !folder && <SelectionBar keys={keys ?? []} />}
     </div>
   );
 }
@@ -125,11 +138,14 @@ const AudioRow = memo(function AudioRow({ a }: { a: Asset }) {
   useEffect(() => { if (!a.duration || (a.category === 'music' && !a.bpm)) ensurePeaks(a.id); }, [a.id, a.duration, a.bpm, a.category]);
   useEffect(() => { const t = setTimeout(() => { if (!peaks) ensurePeaks(a.id); }, 400); return () => clearTimeout(t); }, [peaks, a.id]);
   const playing = pid === a.id;
+  const selOn = useSelection((s) => s.on);
+  const picked = useSelection((s) => s.ids.has(a.id));
   return (
-    <div className="h-full flex items-center gap-1.5 rounded-xl bg-ink-700/60 pl-1.5" data-testid="audio-row"
-      onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button')) startMediaDrag(e, a); }}>
+    <div className={`h-full flex items-center gap-1.5 rounded-xl pl-1.5 ${picked ? 'bg-white/15 ring-1 ring-white' : 'bg-ink-700/60'}`} data-testid="audio-row" data-picked={picked ? '1' : undefined}
+      onClick={(e) => { if (selOn && !(e.target as HTMLElement).closest('button')) useSelection.getState().toggle(a.id); }}
+      onPointerDown={(e) => { if (!selOn && !(e.target as HTMLElement).closest('button')) startMediaDrag(e, a); }}>
       <button className={`w-11 h-11 shrink-0 rounded-full grid place-items-center ${playing ? 'bg-accent text-ink-950' : 'bg-ink-600'}`} onClick={() => togglePreview(a)} aria-label="Vorhören">{playing ? '■' : '▶'}</button>
-      <div className="flex-1 min-w-0" onContextMenu={(e) => { e.preventDefault(); assetActions(a); }}>
+      <div className="flex-1 min-w-0" onContextMenu={(e) => { e.preventDefault(); useItemSheet.getState().open(a.id); }}>
         <div className="text-sm truncate font-medium" title={a.title}>{a.title}</div>
         <div className="flex items-center gap-2">
           <MiniWave peaks={peaks} />
@@ -138,7 +154,10 @@ const AudioRow = memo(function AudioRow({ a }: { a: Asset }) {
       </div>
       <button className="w-9 h-11 shrink-0 text-slate-400" onClick={() => assetActions(a)} aria-label="Ausschnitt speichern" data-testid="trim-asset">✂︎</button>
       <button className={`w-11 h-11 text-xl shrink-0 ${a.favorite ? 'text-warn' : 'text-slate-600'}`} onClick={() => db.assets.update(a.id, { favorite: a.favorite ? 0 : 1 })} aria-label="Favorit">★</button>
-      <button className="w-11 h-11 shrink-0 rounded-xl bg-accent text-ink-950 font-bold text-xl mr-1" onClick={() => { stopPreview(); addAsset(a); toast(useProject.getState().project ? 'Hinzugefügt' : 'Öffne zuerst ein Projekt, dann kannst du es einfügen', useProject.getState().project ? 'ok' : 'info'); }} aria-label="Hinzufügen" data-testid="add-asset">＋</button>
+      <button className="w-8 h-11 shrink-0 text-slate-400" onClick={() => useItemSheet.getState().open(a.id)} aria-label="Bearbeiten" data-testid="asset-more">⋯</button>
+      {selOn ? (
+        <button className={`w-11 h-11 shrink-0 rounded-xl mr-1 grid place-items-center text-lg ${picked ? 'bg-white text-black' : 'bg-ink-600'}`} onClick={() => useSelection.getState().toggle(a.id)} aria-label="Auswählen" data-testid="pick-asset">{picked ? '✓' : ''}</button>
+      ) : <button className="w-11 h-11 shrink-0 rounded-xl bg-accent text-ink-950 font-bold text-xl mr-1" onClick={() => { stopPreview(); addAsset(a); toast(useProject.getState().project ? 'Hinzugefügt' : 'Öffne zuerst ein Projekt, dann kannst du es einfügen', useProject.getState().project ? 'ok' : 'info'); }} aria-label="Hinzufügen" data-testid="add-asset">＋</button>}
     </div>
   );
 });
@@ -192,13 +211,17 @@ const Thumb = memo(function Thumb({ a }: { a: Asset }) {
   // Vorschaubild lazy: nur sichtbare Kacheln laden ihr Thumbnail (nie das Original-Video)
   const url = useFileUrl(a.thumbPath ?? (a.kind === 'image' ? a.path : undefined));
   const pid = usePreviewId();
+  const selOn = useSelection((s) => s.on);
+  const picked = useSelection((s) => s.ids.has(a.id));
   return (
-    <div className="relative rounded-lg overflow-hidden bg-ink-950" data-testid="thumb">
-      <button className="absolute inset-0" onPointerDown={(e) => { if (a.kind !== 'audio') dragged.current = startMediaDrag(e, a); }} onClick={() => { if (dragged.current()) return; if (a.kind === 'audio') togglePreview(a); else { addAsset(a); toast(useProject.getState().project ? 'Hinzugefügt' : 'Öffne zuerst ein Projekt, dann kannst du es einfügen', useProject.getState().project ? 'ok' : 'info'); } }}
-        onContextMenu={(e) => { e.preventDefault(); assetActions(a); }} title={a.title} data-testid="add-asset">
+    <div className={`relative rounded-lg overflow-hidden bg-ink-950 ${picked ? 'ring-2 ring-white' : ''}`} data-testid="thumb" data-picked={picked ? '1' : undefined}>
+      <button className="absolute inset-0" onPointerDown={(e) => { if (a.kind !== 'audio' && !selOn) dragged.current = startMediaDrag(e, a); }} onClick={() => { if (selOn) { useSelection.getState().toggle(a.id); return; } if (dragged.current()) return; if (a.kind === 'audio') togglePreview(a); else { addAsset(a); toast(useProject.getState().project ? 'Hinzugefügt' : 'Öffne zuerst ein Projekt, dann kannst du es einfügen', useProject.getState().project ? 'ok' : 'info'); } }}
+        onContextMenu={(e) => { e.preventDefault(); useItemSheet.getState().open(a.id); }} title={a.title} data-testid="add-asset">
         {url ? <img src={url} loading="lazy" decoding="async" className="w-full h-full object-cover" draggable={false} /> :
           <div className="w-full h-full grid place-items-center text-2xl text-ink-500">{a.kind === 'audio' ? (pid === a.id ? '■' : '🎙️') : a.kind === 'video' ? '🎞️' : '🖼️'}</div>}
       </button>
+      {selOn && <span className={`absolute top-1 left-1 w-6 h-6 rounded-full grid place-items-center text-xs pointer-events-none ${picked ? 'bg-white text-black' : 'bg-black/60 border border-white/70'}`}>{picked ? '✓' : ''}</span>}
+      {!selOn && <button className="absolute top-0 left-0 w-9 h-9 grid place-items-start justify-items-start p-1 text-white/80 drop-shadow text-sm" onClick={() => useItemSheet.getState().open(a.id)} aria-label="Bearbeiten" data-testid="asset-more">⋯</button>}
       {a.kind === 'video' && a.duration && <span className="absolute bottom-1 left-1 text-[10px] bg-black/70 px-1 rounded pointer-events-none">{fmtTime(a.duration)}</span>}
       {a.kind === 'video' && <button className="absolute bottom-0 right-0 w-11 h-11 grid place-items-end justify-items-end p-1 text-sm drop-shadow" onClick={() => assetActions(a)} aria-label="Ton aus Video extrahieren" data-testid="extract-audio">🔊</button>}
       <button className={`absolute top-0 right-0 w-11 h-11 grid place-items-start justify-items-end p-1 text-base drop-shadow ${a.favorite ? 'text-warn' : 'text-white/50'}`} onClick={() => db.assets.update(a.id, { favorite: a.favorite ? 0 : 1 })} aria-label="Favorit">★</button>

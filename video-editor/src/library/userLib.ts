@@ -33,6 +33,12 @@ export async function saveAnimation(c: Clip, name: string, mode: Animation['mode
   toast(`Animation „${r.name}“ gespeichert`, 'ok');
   return r;
 }
+/** Fertige Animation (z. B. aus dem Baukasten) speichern */
+export async function saveAnimationData(a: Animation, name: string) {
+  const r = await save('animation', name, a);
+  toast(`Animation „${r.name}“ gespeichert`, 'ok');
+  return r;
+}
 /** Animation auf die ausgewählten Clips (oder den angegebenen) legen */
 export function applyAnimation(a: Animation, target?: Clip, label = 'Animation') {
   const clips = selectedClips(target).filter((c) => c.track !== 'voice' && c.track !== 'music' && c.track !== 'sfx' && c.track !== 'adjust');

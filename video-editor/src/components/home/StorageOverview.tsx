@@ -37,7 +37,7 @@ export default function StorageOverview({ onClose }: { onClose: () => void }) {
                 </div>
               ))}
             </div>
-            <p className="text-[11px] text-slate-500">Größere Mediathek-Pakete entfernst du unter <b>Medienbibliothek → Verwalten</b>. Tipp: Das iPhone zeigt den Gesamtverbrauch unter Einstellungen → Allgemein → iPhone-Speicher → Safari.</p>
+            <p className="text-[11px] text-slate-500">Größere Mediathek-Pakete entfernst du unter <b>Data Center → Übersicht</b>. Tipp: Das iPhone zeigt den Gesamtverbrauch unter Einstellungen → Allgemein → iPhone-Speicher → Safari.</p>
           </>
         )}
       </div>

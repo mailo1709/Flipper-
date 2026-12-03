@@ -44,7 +44,7 @@ export default function Home() {
 
   const tiles: { id: Sheet | 'downloads' | 'import' | 'planner'; icon: string; label: string; sub?: string; testid?: string }[] = [
     { id: 'templates', icon: '📝', label: 'Vorlagen', testid: 'from-template' },
-    { id: 'library', icon: '📦', label: 'Medienbibliothek', sub: counts.assets.toLocaleString('de-DE'), testid: 'manage-library' },
+    { id: 'library', icon: '🗂', label: 'Data Center', sub: counts.assets.toLocaleString('de-DE'), testid: 'manage-library' },
     { id: 'sounds', icon: '🎵', label: 'Sounds & Musik', testid: 'home-sounds' },
     { id: 'effects', icon: '✦', label: 'Effekte', testid: 'home-effects' },
     { id: 'fonts', icon: 'T', label: 'Text & Schriften', testid: 'home-fonts' },

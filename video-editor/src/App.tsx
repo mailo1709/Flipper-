@@ -7,6 +7,7 @@ import DownloadCenter from './components/DownloadCenter';
 import AudioTrimmer from './components/library/AudioTrimmer';
 import DragLayer from './components/DragLayer';
 import PlannerModal from './components/planner/PlannerModal';
+import { ItemSheet } from './components/library/ManageTools';
 import { startReminders } from './planner/planner';
 import { useEffect, useState } from 'react';
 import { interruptedDownloads } from './downloads/center';
@@ -34,6 +35,7 @@ export default function App() {
         </div>
       )}
       <PlannerModal />
+      <ItemSheet />
       {modal === 'downloads' && <DownloadCenter autoResume={resumeNow} onClose={() => { setResumeNow(undefined); useUI.getState().setModal(null); }} />}
       <div className="fixed left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 items-center pointer-events-none" style={{ top: "calc(env(safe-area-inset-top) + 56px)" }}>
         {toasts.map((t) => (

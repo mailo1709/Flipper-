@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import type { Clip } from '../types';
-import { animationFromClip, keyframesFor, BUILTIN_ANIMS, presetFromClip, applyPresetTo, presetGroupsOf, sequenceFrom, instantiate } from './userLibCore';
+import { animationFromClip, keyframesFor, BUILTIN_ANIMS, buildAnimation, DEFAULT_BUILD, sampleAnimation, presetFromClip, applyPresetTo, presetGroupsOf, sequenceFrom, instantiate } from './userLibCore';
 import { transformAt, easeKey } from '../engine/motion';
 
 const clip = (p: Partial<Clip> = {}): Clip => ({ id: 'c1', track: 'overlay', start: 2, duration: 4, inPoint: 0, speed: 1, volume: 1, fadeIn: 0, fadeOut: 0, ...p });
 
 describe('Bewegungskurven', () => {
   it('Start/Ende stimmen, Federn schwingt über', () => {
-    for (const k of ['linear', 'ease', 'in', 'out', 'bounce', 'elastic'] as const) { expect(easeKey(k, 0)).toBeCloseTo(0); expect(easeKey(k, 1)).toBeCloseTo(1); }
+    for (const k of ['linear', 'ease', 'in', 'out', 'bounce', 'elastic', 'spring', 'expo', 'back', 'smooth'] as const) { expect(easeKey(k, 0)).toBeCloseTo(0); expect(easeKey(k, 1)).toBeCloseTo(1); }
     expect(easeKey('in', 0.5)).toBeLessThan(0.5);
     expect(easeKey('out', 0.5)).toBeGreaterThan(0.5);
     expect(Math.max(...Array.from({ length: 50 }, (_, i) => easeKey('bounce', i / 49)))).toBeGreaterThan(1);
@@ -85,5 +85,25 @@ describe('Sequenzen', () => {
     const ins = instantiate(s, 10);
     expect(ins.map((c) => c.start)).toEqual([10, 11.5]);
     expect(ins[0].id).not.toBe('a'); expect(ins[0].group).toBe(ins[1].group); expect(ins[0].group).not.toBe('g1');
+  });
+});
+
+describe('Animationen: Auswahl, Vorschau, Baukasten', () => {
+  it('über 30 eingebaute Animationen in drei Gruppen, eindeutige IDs', () => {
+    expect(BUILTIN_ANIMS.length).toBeGreaterThanOrEqual(30);
+    expect(new Set(BUILTIN_ANIMS.map((b) => b.id)).size).toBe(BUILTIN_ANIMS.length);
+    for (const g of ['in', 'out', 'loop']) expect(BUILTIN_ANIMS.filter((b) => b.group === g).length).toBeGreaterThanOrEqual(8);
+  });
+  it('Vorschau liefert gültige Werte ohne NaN', () => {
+    for (const b of BUILTIN_ANIMS) for (const f of sampleAnimation(b.anim, 12)) for (const v of Object.values(f)) expect(Number.isFinite(v)).toBe(true);
+  });
+  it('Baukasten: Rein endet in Ausgangslage, Raus beginnt dort, Dauerhaft kehrt zurück', () => {
+    const c = clip({ duration: 4 });
+    const inn = keyframesFor(c, buildAnimation({ ...DEFAULT_BUILD, kind: 'in', dx: -0.6, dy: 0, duration: 0.5 }));
+    expect(inn[0].x).toBeCloseTo(-0.1); expect(inn[0].opacity).toBe(0); expect(inn[inn.length - 1]).toMatchObject({ t: 0.5, x: 0.5, opacity: 1 });
+    const out = keyframesFor(c, buildAnimation({ ...DEFAULT_BUILD, kind: 'out', duration: 1 }));
+    expect(out[0]).toMatchObject({ t: 3, y: 0.5 }); expect(out[out.length - 1]).toMatchObject({ t: 4, opacity: 0 });
+    const loop = keyframesFor(c, buildAnimation({ ...DEFAULT_BUILD, kind: 'loop', dx: 0, dy: 0, scale: 1.2, fade: false, repeats: 3 }));
+    expect(loop.length).toBe(7); expect(loop[6]).toMatchObject({ t: 4, scale: 1 }); expect(loop[1].scale).toBeCloseTo(1.2);
   });
 });

@@ -7,6 +7,7 @@ export const IDENTITY: Transform = { x: 0.5, y: 0.5, scale: 1, rotation: 0, opac
 export const KEY_EASES: { id: KeyEase; label: string }[] = [
   { id: 'linear', label: 'Gleichmäßig' }, { id: 'ease', label: 'Weich' }, { id: 'in', label: 'Beschleunigen' }, { id: 'out', label: 'Abbremsen' },
   { id: 'bounce', label: 'Federn' }, { id: 'elastic', label: 'Elastisch' }, { id: 'hold', label: 'Sprung' },
+  { id: 'spring', label: 'Feder (sanft)' }, { id: 'expo', label: 'Schnell & weich' }, { id: 'back', label: 'Ausholen' }, { id: 'smooth', label: 'Butterweich' },
 ];
 export function easeKey(kind: KeyEase | undefined, u: number): number {
   u = Math.max(0, Math.min(1, u));
@@ -17,6 +18,10 @@ export function easeKey(kind: KeyEase | undefined, u: number): number {
     case 'bounce': { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2); }
     case 'elastic': return u === 0 || u === 1 ? u : Math.pow(2, -10 * u) * Math.sin((u * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1;
     case 'hold': return u < 1 ? 0 : 1;
+    case 'spring': return u === 1 ? 1 : 1 - Math.exp(-6 * u) * Math.cos(u * 4.5 * Math.PI);
+    case 'expo': return u === 1 ? 1 : 1 - Math.pow(2, -10 * u);
+    case 'back': { const c1 = 1.70158, c3 = c1 + 1; return c3 * u * u * u - c1 * u * u; }
+    case 'smooth': return u * u * u * (u * (u * 6 - 15) + 10);
     default: return u * u * (3 - 2 * u);
   }
 }

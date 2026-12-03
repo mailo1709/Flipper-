@@ -9,11 +9,21 @@ import { bgSpecs, renderBackground } from './backgrounds';
 import { lookSpecs, lookFn } from './looks';
 import { toCube, addLuts, useLuts, type LutInfo } from '../lut';
 import type { Asset } from '../../types';
+import { sfxSpecs, renderSfx } from './sfx';
+import { musicSpecs, renderMusic } from './music';
+import { stickerSpecs, drawSticker, STICKER_SIZE } from './stickers';
+import { loopSpecs, makeLoopPainter, LOOP_W, LOOP_H, LOOP_SEC } from './loops';
+import { encodeAudio, encodeLoop } from './encode';
+import { peaksOf, SR } from './synth';
 
-export type GenPackId = 'gen-masks' | 'gen-backgrounds' | 'gen-looks';
+export type GenPackId = 'gen-masks' | 'gen-backgrounds' | 'gen-looks' | 'gen-sfx' | 'gen-music' | 'gen-stickers' | 'gen-loops';
 export const GEN_PACKS: { id: GenPackId; label: string; icon: string; desc: string; total: () => number; avgMB: number }[] = [
   { id: 'gen-masks', label: 'Übergänge (Masken)', icon: '⧉', desc: 'Wisch, Formen, Uhr, Jalousie, Kacheln, Tinte, Brand, Spirale, Wellen, Waben …', total: () => maskSpecs().length, avgMB: 0.35 },
   { id: 'gen-backgrounds', label: 'Hintergründe & Texturen', icon: '🎨', desc: 'Verläufe in 40 Farbwelten, Bokeh, Lichtstrahlen, Lichtlecks, Papier, Beton, Marmor, Holz …', total: () => bgSpecs().length, avgMB: 0.45 },
+  { id: 'gen-sfx', label: 'Soundeffekte', icon: '🔊', desc: 'Whoosh, Hits, Riser, Bass-Drops, Klicks, Pops, Benachrichtigungen, Gaming, Comedy, Glitch, Horror, Meer, Wind, Regen, Schiffsmotor …', total: () => sfxSpecs().length, avgMB: 0.12 },
+  { id: 'gen-music', label: 'Hintergrundmusik', icon: '🎵', desc: '35 Songs in 7 Stimmungen: Lo-Fi, Fröhlich, Episch, Spannend, Traurig, Horror, Elektronisch', total: () => musicSpecs().length, avgMB: 1.2 },
+  { id: 'gen-stickers', label: 'Sticker & Grafiken', icon: '⭐', desc: 'Pfeile, Sprechblasen, Schilder (NEU, LIVE, TEIL 1 …), Markierungen, Formen, Gesichter, Reise-Symbole, Abonnieren/Folgen', total: () => stickerSpecs().length, avgMB: 0.05 },
+  { id: 'gen-loops', label: 'Bewegte Overlays & Video-Hintergründe', icon: '✨', desc: 'Schnee, Regen, Funkeln, Bokeh, Lichtschein, Alter Film, Konfetti, Herzen, Glut, Glitch, VHS · Verläufe, Weltraum, Lichttunnel, Meer …', total: () => loopSpecs().length, avgMB: 2.2 },
   { id: 'gen-looks', label: 'Looks (LUT-Paket)', icon: '🎞', desc: '12 Looks × Wärme × Kontrast × Sättigung als .cube-Dateien', total: () => lookSpecs().length, avgMB: 0.86 },
 ];
 
@@ -67,6 +77,49 @@ export async function runGenerator(id: GenPackId, limit = Infinity): Promise<num
       if (batch.length) await addLuts(batch);
       const n = useLuts.getState().list.filter((l) => l.pack === id).length;
       await db.packs.put({ id, name: def.label, importedAt: Date.now(), count: n, bytes: Math.round(n * def.avgMB * 1024 * 1024), source: 'generator' });
+      return made;
+    }
+    if (id === 'gen-sfx' || id === 'gen-music' || id === 'gen-stickers' || id === 'gen-loops') {
+      const specs: { id: string; name: string }[] = (id === 'gen-sfx' ? sfxSpecs() : id === 'gen-music' ? musicSpecs() : id === 'gen-stickers' ? stickerSpecs() : loopSpecs()).slice(0, limit);
+      const existing = new Set((await db.assets.bulkGet(specs.map((s) => s.id))).filter(Boolean).map((a) => a!.id));
+      const todo = specs.filter((s) => !existing.has(s.id));
+      useGen.setState({ running: id, done: specs.length - todo.length, total: specs.length, label: def.label, error: undefined });
+      const base = { favorite: 0, pack: id, source: 'easyCut-Generator', license: 'Eigene Erzeugung (frei nutzbar)', search: '' } as const;
+      const stk = id === 'gen-stickers' ? canvas(STICKER_SIZE, STICKER_SIZE) : null;
+      let rows: Asset[] = [];
+      for (const sp of todo) {
+        if (sig.aborted) break;
+        let row: Asset;
+        if (id === 'gen-sfx' || id === 'gen-music') {
+          const audio = id === 'gen-sfx' ? renderSfx(sp as any) : renderMusic(sp as any);
+          const { blob, ext } = await encodeAudio(audio);
+          const path = `media/${id}/${sp.id}${ext}`;
+          await writeFile(path, blob);
+          const x = sp as any;
+          row = { ...base, id: sp.id, kind: 'audio', category: id === 'gen-sfx' ? 'sfx' : 'music', sub: id === 'gen-sfx' ? x.sub : x.mood, title: sp.name, tags: x.tags, path, duration: audio.L.length / SR, peaks: peaksOf(audio), bpm: x.bpm, size: blob.size, createdAt: Date.now() } as Asset;
+        } else if (id === 'gen-stickers') {
+          const g2 = stk!.getContext('2d')!;
+          await drawSticker(g2, sp as any);
+          const blob = await toBlob(stk!, 'image/png');
+          const thumb = await (async () => { const t = canvas(160, 160); const tg = t.getContext('2d')!; tg.fillStyle = '#1b1b1f'; tg.fillRect(0, 0, 160, 160); tg.drawImage(stk!, 0, 0, 160, 160); return toBlob(t, 'image/jpeg', 0.8); })();
+          const path = `media/${id}/${sp.id}.png`, thumbPath = `thumbs/${id}/${sp.id}.jpg`;
+          await writeFile(path, blob); await writeFile(thumbPath, thumb);
+          row = { ...base, id: sp.id, kind: 'image', category: 'image', sub: 'sticker', title: sp.name, tags: [...(sp as any).tags, (sp as any).group.toLowerCase(), 'generiert'], path, thumbPath, width: STICKER_SIZE, height: STICKER_SIZE, size: blob.size, createdAt: Date.now() } as Asset;
+        } else {
+          const lp = sp as ReturnType<typeof loopSpecs>[number];
+          const { blob, thumb } = await encodeLoop(makeLoopPainter(lp), sig);
+          const path = `media/${id}/${sp.id}.mp4`, thumbPath = `thumbs/${id}/${sp.id}.jpg`;
+          await writeFile(path, blob); await writeFile(thumbPath, thumb);
+          row = { ...base, id: sp.id, kind: 'video', category: lp.kind === 'overlay' ? 'overlay' : 'video', sub: lp.kind === 'overlay' ? 'animiert' : 'hintergrund', title: sp.name, tags: lp.tags, path, thumbPath, width: LOOP_W, height: LOOP_H, duration: LOOP_SEC, size: blob.size, createdAt: Date.now() } as Asset;
+        }
+        rows.push(row);
+        made++;
+        if (rows.length >= (id === 'gen-loops' || id === 'gen-music' ? 1 : 10)) { await saveAssets(rows); rows = []; }
+        useGen.setState((st) => ({ done: st.done + 1 }));
+        await tick();
+      }
+      if (rows.length) await saveAssets(rows);
+      await packRow(id, def.label);
       return made;
     }
     const specs = (id === 'gen-masks' ? maskSpecs() : bgSpecs()).slice(0, limit);

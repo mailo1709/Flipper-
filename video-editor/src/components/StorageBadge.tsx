@@ -50,7 +50,7 @@ function StorageHelp({ info, onClose }: { info: StorageInfo; onClose: () => void
           <li><b>Als App installieren:</b> In Safari auf <b>Teilen → Zum Home-Bildschirm</b>. Installiert bekommt easyCut deutlich mehr Platz und dauerhaften Speicher.</li>
           <li><b>Platz auf dem iPad schaffen:</b> Einstellungen → Allgemein → iPad-Speicher. Je mehr dort frei ist, desto mehr darf easyCut speichern.</li>
           <li><b>Aufräumen in easyCut:</b> Einstellungen → „Was belegt wie viel Platz?“ – alte Export-Kopien und Sicherungsstände löschen.</li>
-          <li><b>Sichern:</b> Medienbibliothek → Sicherung als ZIP in die Dateien-App. So kannst du Pakete auch auslagern und später wieder importieren.</li>
+          <li><b>Sichern:</b> Data Center → Sicherung → Sicherung als ZIP in die Dateien-App. So kannst du Pakete auch auslagern und später wieder importieren.</li>
         </ol>
         <button className="btn-primary self-end" onClick={onClose}>Verstanden</button>
       </div>

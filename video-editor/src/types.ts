@@ -2,8 +2,8 @@
 export type AssetKind = 'audio' | 'image' | 'video';
 export type AssetCategory = 'music' | 'sfx' | 'image' | 'video' | 'overlay' | 'voice' | 'user' | 'transition';
 
-export const MUSIC_MOODS = ['spannend', 'traurig', 'episch', 'chill', 'horror', 'lustig'] as const;
-export const SFX_TYPES = ['whoosh', 'hit', 'impact', 'riser', 'ambience', 'horror', 'comedy', 'ui', 'natur'] as const;
+export const MUSIC_MOODS = ['spannend', 'traurig', 'episch', 'chill', 'horror', 'lustig', 'elektronisch'] as const;
+export const SFX_TYPES = ['whoosh', 'hit', 'impact', 'riser', 'drop', 'ambience', 'horror', 'comedy', 'ui', 'gaming', 'glitch', 'natur'] as const;
 export const VIDEO_SUBS = ['natur', 'meer', 'stadt', 'weltraum', 'horror', 'hintergrund', 'greenscreen', 'cinematic', 'reisen', 'drohne', 'menschen', 'fahrzeuge', 'technik', 'sport', 'zeitlupe', 'zeitraffer', 'gaming'] as const;
 export const IMAGE_SUBS = ['hintergrund', 'natur', 'textur', 'sticker', 'menschen', 'fahrzeuge', 'architektur', 'technik', 'gaming', 'abstrakt', 'stadt', 'verlauf', 'licht'] as const;
 
@@ -119,7 +119,7 @@ export interface TextStyle {
 /** Transformation eines visuellen Clips (Mitte x/y normiert, Größe 1 = bildfüllend) */
 export interface Transform { x: number; y: number; scale: number; rotation: number; opacity: number }
 /** Bewegungskurve vom vorigen Keyframe bis zu diesem */
-export type KeyEase = 'linear' | 'ease' | 'in' | 'out' | 'bounce' | 'elastic' | 'hold';
+export type KeyEase = 'linear' | 'ease' | 'in' | 'out' | 'bounce' | 'elastic' | 'hold' | 'spring' | 'expo' | 'back' | 'smooth';
 export interface Keyframe extends Transform { t: number /* Sekunden ab Clip-Start */; ease?: KeyEase }
 /** Farbrad: Punkt im Kreis (x/y −1..1, Rot rechts) + Helligkeit (−1..1) */
 export interface Wheel { x: number; y: number; l: number }

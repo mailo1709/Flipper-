@@ -33,7 +33,7 @@ export default function SettingsModal({ onClose, onLibrary }: { onClose: () => v
         </section>
         <section className="flex flex-col gap-1.5">
           <div className="label">Sicherung</div>
-          <button className="opt self-start" onClick={() => { onClose(); onLibrary(); }}>Sicherung erstellen / wiederherstellen → Medienbibliothek</button>
+          <button className="opt self-start" onClick={() => { onClose(); onLibrary(); }}>Sicherung erstellen / wiederherstellen → Data Center</button>
         </section>
         <section className="flex flex-col gap-1.5">
           <div className="label">Gefahrenzone</div>

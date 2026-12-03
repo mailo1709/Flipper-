@@ -139,11 +139,49 @@ try {
 
   step('Mediathek: Demo-Paket + ZIP-Import');
   await page.click('[data-testid=manage-library]');
+  await page.click('[data-testid=dc-tab-create]');
+  await page.waitForSelector('[data-testid=gen-gen-sfx]');
   await page.click('[data-testid=demo-pack]');
   await page.waitForFunction(() => document.body.innerText.includes('Demo-Paket installiert'), null, { timeout: 60000 });
   await page.setInputFiles('[data-testid=zip-input]', fx('testpack.zip'));
   await page.waitForFunction(() => /\d+ Medien aus testpack\.zip importiert/.test(document.body.innerText), null, { timeout: 60000 });
   ok('Demo-Paket + Testpaket importiert');
+
+  step('Data Center: Material erzeugen');
+  for (const id of ['gen-sfx', 'gen-music', 'gen-stickers', 'gen-loops']) {
+    await page.click(`[data-testid=gen-sample-${id}]`);
+    const want = id === 'gen-loops' ? 4 : 12;
+    await page.waitForFunction(([id, want]) => !document.querySelector(`[data-testid=gen-stop-${id}]`) && (document.querySelector(`[data-testid=gen-count-${id}]`)?.innerText || '').startsWith(want + ' /'), [id, want], { timeout: 240000 }).catch(() => {});
+    const got = (await page.locator(`[data-testid=gen-count-${id}]`).innerText()).split('\n')[0];
+    got.startsWith(want + ' /') ? ok(`${id}: ${got}`) : fail(`${id}: nur ${got}`);
+  }
+
+  step('Data Center: Medien verwalten');
+  const assetCount = (cat) => page.evaluate((cat) => new Promise((res) => { const r = indexedDB.open('seacut'); r.onsuccess = () => { const db = r.result; const q = db.transaction('assets').objectStore('assets').getAll(); q.onsuccess = () => { res(q.result.filter((a) => a.category === cat).length); db.close(); }; }; }), cat);
+  await page.click('[data-testid=dc-tab-manage]');
+  await page.click('[data-testid=dc-cat-sfx]');
+  await page.waitForSelector('[data-testid=dc-browser] [data-testid=add-asset]');
+  await page.selectOption('[data-testid=dc-browser] [data-testid=lib-sort]', 'new');
+  ok('Sortieren nach „neueste“');
+  const sfx0 = await assetCount('sfx');
+  await page.click('[data-testid=dc-browser] [data-testid=lib-select]');
+  const picks = page.locator('[data-testid=dc-browser] [data-testid=pick-asset]');
+  await picks.nth(0).click(); await picks.nth(1).click();
+  (await page.locator('[data-testid=sel-count]').innerText()).includes('2') ? ok('2 Medien ausgewählt') : fail('Auswahl zählt falsch');
+  page.once('dialog', (d) => d.accept());
+  await page.click('[data-testid=sel-delete]');
+  for (let i = 0; i < 40 && (await assetCount('sfx')) !== sfx0 - 2; i++) await page.waitForTimeout(250);
+  (await assetCount('sfx')) === sfx0 - 2 ? ok(`Mehrfach-Löschen: ${sfx0} → ${sfx0 - 2}`) : fail('Mehrfach-Löschen hat nicht geklappt');
+  await page.click('[data-testid=sel-done]');
+  await page.locator('[data-testid=dc-browser] [data-testid=asset-more]').first().click();
+  await page.waitForSelector('[data-testid=item-sheet]');
+  await page.fill('[data-testid=item-name]', 'Mein Lieblingswhoosh');
+  await page.click('[data-testid=item-rename]');
+  await page.waitForFunction(() => document.body.innerText.includes('Umbenannt'));
+  ok('Einzeln umbenannt');
+  await page.locator('.fixed.inset-0 button[aria-label=Schließen]').last().click();
+  await page.click('[data-testid=dc-tab-import]');
+  (await page.locator('[data-testid=dc-recommended] > div').count()) >= 8 ? ok('Empfohlene Quellen mit Links sichtbar') : fail('Empfehlungsliste fehlt');
   await page.click('.fixed.inset-0 button[aria-label=Schließen]');
 
   step('Startseite: Bereiche');
@@ -1041,10 +1079,29 @@ try {
     await selectClip(page.locator('[data-testid=clip-text]').first());
     const textId = await page.locator('[data-testid=clip-text]').first().getAttribute('data-clip');
     await tool('clip-presets');
+    (await page.locator('[data-testid=anim-preview]').count()) > 5 ? ok('Animationen mit bewegter Vorschau') : fail('keine Animations-Vorschau');
+    await page.click('[data-testid=anim-group-loop]');
+    await page.waitForSelector('[data-testid=anim-heartbeat]');
+    await page.click('[data-testid=anim-group-mine]');
     await page.locator('[data-testid=anim-mine]').first().click();
     pd = await saved();
     const tk = pd.clips.find((c) => c.id === textId);
     tk.keyframes?.length === 2 && Math.abs(tk.keyframes[1].x - tk.text.x) < 1e-6 ? ok('Eigene Animation „Mein Plopp“ gespeichert und auf einen Text gelegt') : fail('Eigene Animation ' + JSON.stringify(tk.keyframes));
+    // Baukasten: „Raus“-Animation nach links mit Feder, ausprobieren und speichern
+    await page.click('[data-testid=anim-build-open]');
+    await page.waitForSelector('[data-testid=anim-builder]');
+    await page.click('[data-testid=ab-kind-out]');
+    await page.click('[data-testid=ab-dir-l]');
+    await page.click('[data-testid=ab-ease-spring]');
+    await page.click('[data-testid=ab-try]');
+    pd = await saved();
+    const tbc = pd.clips.find((c) => c.id === textId);
+    const lastK = tbc.keyframes?.[tbc.keyframes.length - 1];
+    lastK && lastK.opacity === 0 && lastK.x < tbc.text.x - 0.5 && lastK.ease === 'spring' && Math.abs(lastK.t - tbc.duration) < 1e-3 ? ok('Baukasten: Raus-Animation (nach links, Feder) am Text ausprobiert') : fail('Baukasten ' + JSON.stringify(tbc.keyframes));
+    await page.fill('[data-testid=ab-name]', 'Mein Abgang');
+    await page.click('[data-testid=ab-save]');
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-testid=anim-mine]')].some((e) => e.textContent.includes('Mein Abgang')));
+    ok('Eigene Animation aus dem Baukasten gespeichert');
     await closePanel(); await back();
     // 6) Preset: Look eines Videos speichern und auf ein anderes übertragen
     const vids = pd.clips.filter((c) => c.track === 'video' && c.filter && c.filter !== 'none').sort((a, b) => a.start - b.start);
