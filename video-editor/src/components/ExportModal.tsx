@@ -3,6 +3,7 @@ import Modal from './Modal';
 import { useProject, projectDuration, saveNow } from '../store/projectStore';
 import { exportProject, detectCapabilities, exportDims, type ExportResult } from '../export/exporter';
 import { writeFile } from '../storage/files';
+import { usePlanner, newDraft } from '../planner/planner';
 import { fmtBytes } from '../storage/persist';
 import { db } from '../db/db';
 import { fmtTime } from './format';
@@ -214,6 +215,10 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
               <div className="text-xs text-slate-400">{fmtBytes(result.blob.size)} · {result.method}</div>
               <button className="btn-primary !py-3" onClick={share}>📲 Teilen / In Fotos sichern</button>
               <button className="btn !py-3" onClick={download}>⬇️ Herunterladen (Dateien-App)</button>
+              <button className="btn !py-3" data-testid="export-plan" onClick={() => {
+                usePlanner.getState().show(newDraft({ videoBlob: result.blob, videoName: fileName, projectId: project.id, caption: '' }));
+                onClose();
+              }}>📅 Posting planen</button>
               <button className="btn-ghost" onClick={() => setResult(null)}>Nochmal exportieren</button>
               <p className="text-xs text-slate-500">„Teilen“ → „Video sichern“ legt das Video in die Fotos-App. Von dort lädst du es später in TikTok hoch.</p>
             </div>

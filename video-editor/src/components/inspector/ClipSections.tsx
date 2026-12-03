@@ -6,7 +6,8 @@ import type { Clip } from '../../types';
 import { updateClip, setTransition, maxDurationFor } from '../../store/actions';
 import { getAsset } from '../../engine/assets';
 import { useProject } from '../../store/projectStore';
-import { FILTERS, KENBURNS, TRANSITIONS } from '../../engine/effects';
+import { FILTERS, KENBURNS } from '../../engine/effects';
+import TransitionGrid from '../transitions/TransitionGrid';
 import { Row, Slider, Seg, pct, sec } from './controls';
 import { fmtTime } from '../format';
 
@@ -75,14 +76,8 @@ export function TransitionSection({ c }: { c: Clip }) {
   if (firstVideoId === c.id) return <p className="text-sm text-slate-400">Der erste Clip hat keinen Übergang davor. Wähle den 2. oder einen späteren Clip.</p>;
   return (
     <Row label="Übergang davor">
-      <div className="grid grid-cols-3 gap-1.5">
-        <button className={!c.transitionIn ? 'opt-on' : 'opt'} onClick={() => setTransition(c.id, undefined)}>✕ Keiner</button>
-        {TRANSITIONS.map((t) => (
-          <button key={t.type} data-testid={`tr-${t.type}`} className={`${c.transitionIn?.type === t.type ? 'opt-on' : 'opt'} !px-1 !text-xs`} onClick={() => setTransition(c.id, { type: t.type, duration: c.transitionIn?.duration ?? 0.6 })}>
-            <span className="text-base">{t.icon}</span> {t.label}
-          </button>
-        ))}
-      </div>
+      <TransitionGrid value={c.transitionIn?.type === 'luma' ? undefined : c.transitionIn?.type}
+        onPick={(t) => setTransition(c.id, t ? { type: t, duration: c.transitionIn?.duration ?? 0.6 } : undefined)} />
       <LumaPicker c={c} />
       {c.transitionIn && <Slider value={c.transitionIn.duration} min={0.2} max={2} step={0.05} onChange={(v, l) => set(c, { transitionIn: { ...c.transitionIn!, duration: v } }, l)} fmt={(v) => 'Dauer ' + v.toFixed(2) + 's'} />}
       {c.transitionIn && (

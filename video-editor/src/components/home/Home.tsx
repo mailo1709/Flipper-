@@ -18,12 +18,13 @@ import EffectsGallery from './EffectsGallery';
 import FontsModal from './FontsModal';
 import AiToolsModal from './AiToolsModal';
 import SettingsModal from './SettingsModal';
+import { usePlanner } from '../../planner/planner';
 
 type Sheet = null | 'new' | 'templates' | 'library' | 'sounds' | 'effects' | 'fonts' | 'ai' | 'settings';
 
 export default function Home() {
   const projects = useLive(() => db.projects.orderBy('updatedAt').reverse().toArray(), [], []);
-  const counts = useLive(async () => ({ assets: await db.assets.count() }), [], { assets: 0 });
+  const counts = useLive(async () => ({ assets: await db.assets.count(), planned: await db.posts.where('status').equals('planned').count() }), [], { assets: 0, planned: 0 });
   const [sheet, setSheet] = useState<Sheet>(null);
   const [tab, setTab] = useState<'active' | 'archive'>('active');
   const [q, setQ] = useState('');
@@ -41,13 +42,14 @@ export default function Home() {
     return l;
   }, [projects, tab, q, sort]);
 
-  const tiles: { id: Sheet | 'downloads' | 'import'; icon: string; label: string; sub?: string; testid?: string }[] = [
+  const tiles: { id: Sheet | 'downloads' | 'import' | 'planner'; icon: string; label: string; sub?: string; testid?: string }[] = [
     { id: 'templates', icon: '📝', label: 'Vorlagen', testid: 'from-template' },
     { id: 'library', icon: '📦', label: 'Medienbibliothek', sub: counts.assets.toLocaleString('de-DE'), testid: 'manage-library' },
     { id: 'sounds', icon: '🎵', label: 'Sounds & Musik', testid: 'home-sounds' },
     { id: 'effects', icon: '✦', label: 'Effekte', testid: 'home-effects' },
     { id: 'fonts', icon: 'T', label: 'Text & Schriften', testid: 'home-fonts' },
     { id: 'ai', icon: '✨', label: 'KI-Werkzeuge', testid: 'home-ai' },
+    { id: 'planner', icon: '📅', label: 'Posting-Planer', sub: counts.planned ? `${counts.planned} geplant` : undefined, testid: 'home-planner' },
     { id: 'downloads', icon: '⬇️', label: 'Download-Center', testid: 'open-downloads-home' },
     { id: 'import', icon: '📥', label: 'Projekt importieren', testid: 'home-import' },
     { id: 'settings', icon: '⚙️', label: 'Einstellungen', testid: 'home-settings' },
@@ -77,8 +79,8 @@ export default function Home() {
         <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
           {tiles.map((t) => (
             <button key={t.label} className="panel p-2 py-3 flex flex-col items-center gap-1 hover:bg-ink-700 active:scale-95 transition" data-testid={t.testid}
-              onClick={() => t.id === 'downloads' ? useUI.getState().setModal('downloads') : t.id === 'import' ? importRef.current?.click() : setSheet(t.id)}>
-              <span className="h-7 grid place-items-center text-slate-200"><Icon id={'home-' + (t.id === 'downloads' ? 'downloads' : t.id === 'import' ? 'import' : t.id)} size={26} fallback={t.icon} /></span>
+              onClick={() => t.id === 'planner' ? usePlanner.getState().show() : t.id === 'downloads' ? useUI.getState().setModal('downloads') : t.id === 'import' ? importRef.current?.click() : setSheet(t.id)}>
+              <span className="h-7 grid place-items-center text-slate-200"><Icon id={'home-' + t.id} size={26} fallback={t.icon} /></span>
               <span className="text-[11px] text-center leading-tight">{t.label}</span>
               {t.sub && <span className="text-[10px] text-slate-500">{t.sub}</span>}
             </button>

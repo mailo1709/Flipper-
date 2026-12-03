@@ -70,7 +70,7 @@ export function startMediaDrag(e: React.PointerEvent, a: Asset): () => boolean {
   const x0 = e.clientX, y0 = e.clientY, id = e.pointerId;
   const touch = e.pointerType === 'touch';
   const target = e.currentTarget as HTMLElement;
-  let dragging = false, dragged = false, cancelled = false;
+  let dragging = false, dragged = false, cancelled = false, inTl = false;
   let hold = 0;
   const stopScroll = (ev: TouchEvent) => { if (dragging) ev.preventDefault(); };
   const begin = (x: number, y: number) => {
@@ -90,7 +90,10 @@ export function startMediaDrag(e: React.PointerEvent, a: Asset): () => boolean {
     }
     const folder = folderAt(ev.clientX, ev.clientY);
     useDrag.getState().set({ x: ev.clientX, y: ev.clientY, folder, target: folder ? null : dropTargetAt(ev.clientX, ev.clientY, a) });
-    autoScroll(ev.clientX, ev.clientY);
+    // Erst automatisch scrollen, wenn der Zeiger einmal richtig in der Timeline war –
+    // sonst scrollt sie schon beim Losziehen aus dem Medien-Fenster (das unten über der Timeline liegt)
+    if (!inTl) inTl = insideTimeline(ev.clientX, ev.clientY);
+    if (inTl) autoScroll(ev.clientX, ev.clientY);
   };
   const up = (ev: PointerEvent) => {
     if (ev.pointerId !== id) return;
@@ -117,6 +120,13 @@ export function startMediaDrag(e: React.PointerEvent, a: Asset): () => boolean {
   return () => dragged;
 }
 
+function insideTimeline(x: number, y: number) {
+  const tl = document.querySelector('[data-testid=timeline]') as HTMLElement | null;
+  if (!tl) return false;
+  const r = tl.getBoundingClientRect();
+  return x > r.left + 40 && x < r.right - 40 && y > r.top + 30 && y < r.bottom - 30;
+}
+
 /** Timeline am Rand automatisch weiterscrollen */
 function autoScroll(x: number, y: number) {
   const tl = document.querySelector('[data-testid=timeline]') as HTMLElement | null;
@@ -126,6 +136,6 @@ function autoScroll(x: number, y: number) {
   if (inY && x < r.left + 40 && x > r.left - 20) tl.scrollLeft -= 12;
   else if (inY && x > r.right - 40 && x < r.right + 20) tl.scrollLeft += 12;
   // Spuren außerhalb des sichtbaren Bereichs: oben/unten am Rand weiterscrollen
-  if (inX && y < r.top + 50 && y > r.top - 20) tl.scrollTop -= 10;
-  else if (inX && y > r.bottom - 30 && y < r.bottom + 20) tl.scrollTop += 10;
+  if (inX && y < r.top + 24 && y > r.top - 20) tl.scrollTop -= 10;
+  else if (inX && y > r.bottom - 24 && y < r.bottom + 20) tl.scrollTop += 10;
 }

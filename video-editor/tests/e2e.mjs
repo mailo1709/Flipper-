@@ -3,7 +3,7 @@
 // Startet `vite preview`, testet Offline-Start, Import, Touch-Timeline, Aufnahme und Export.
 import { createRequire } from 'node:module';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
-import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { writeFileSync, readFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -190,6 +190,47 @@ try {
   /opt-on/.test(planOn || '') ? ok('50-GB-Plan auswählbar') : fail('50-GB-Plan');
   await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click();
 
+  step('Posting-Planer: Zeit, Plattformen, Text, Hashtags, Erinnerung, Kalender');
+  {
+    const plErr0 = pageErrors.length;
+    await page.click('[data-testid=home-planner]');
+    await page.waitForSelector('[data-testid=planner]');
+    await page.click('[data-testid=post-new]');
+    await page.waitForSelector('[data-testid=post-editor]');
+    await page.click('[data-testid=post-pl-instagram]');
+    await page.fill('[data-testid=post-caption]', 'Sonnenuntergang auf Deck 12');
+    await page.fill('[data-testid=post-tag-input]', '#Urlaub meer #urlaub');
+    await page.click('[data-testid=post-tag-add]');
+    await page.click('[data-testid="post-sugg-Kreuzfahrt"]');
+    const tagsShown = await page.locator('[data-testid=post-tags] button').count();
+    // Zeitpunkt knapp in der Vergangenheit → Warnung + sofort fällige Erinnerung
+    const past = await page.evaluate(() => { const d = new Date(Date.now() - 30000); const z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; });
+    await page.fill('[data-testid=post-time]', past);
+    await page.click('[data-testid=post-save]');
+    await page.waitForSelector('[data-testid=post-card]');
+    const posts = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('seacut'); r.onsuccess = () => { const q = r.result.transaction('posts').objectStore('posts').getAll(); q.onsuccess = () => res(q.result); }; }));
+    const p0 = posts[0];
+    posts.length === 1 && p0.platforms.join() === 'tiktok,instagram' && p0.tags.length === tagsShown && p0.tags.length === 8 && p0.caption.includes('Deck 12')
+      ? ok(`Beitrag geplant: ${p0.platforms.join(' + ')}, ${p0.tags.length} Hashtags (ohne Doppelte)`) : fail('Planer gespeichert: ' + JSON.stringify(posts).slice(0, 300));
+    // Erinnerung: beim Zurückkehren in die App sofort geprüft
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    const reminded = await page.waitForFunction(() => document.body.innerText.includes('Zeit zum Posten'), null, { timeout: 35000 }).then(() => true, () => false);
+    reminded ? ok('Erinnerung „Zeit zum Posten“ erscheint') : fail('Keine Erinnerung');
+    const [ics] = await Promise.all([page.waitForEvent('download'), page.click('[data-testid=post-ics]')]);
+    const icsText = readFileSync(await ics.path(), 'utf8');
+    /BEGIN:VALARM/.test(icsText) && /#Urlaub/.test(icsText) ? ok('Kalender-Eintrag (.ics) mit Erinnerung') : fail('ICS: ' + icsText.slice(0, 200));
+    await page.screenshot({ path: out + `${DEVICE}-planner.png` });
+    await page.click('[data-testid=post-done]');
+    await page.waitForFunction(() => !document.querySelector('[data-testid=post-card]'));
+    await page.click('[data-testid=post-tab-done]');
+    (await page.locator('[data-testid=post-card]').count()) === 1 ? ok('Als gepostet markiert') : fail('Erledigt fehlt');
+    page.once('dialog', (d) => d.accept());
+    await page.click('[data-testid=post-delete]');
+    await page.waitForFunction(() => !document.querySelector('[data-testid=post-card]'));
+    await closeModal();
+    pageErrors.length === plErr0 ? ok('Planer ohne Fehler') : fail('Fehler im Planer: ' + pageErrors.slice(plErr0).join(' | '));
+  }
+
   step('Projekt anlegen');
   await page.click('[data-testid=new-project]');
   await page.click('[data-testid=np-create]');
@@ -239,16 +280,28 @@ try {
   ok('Musik, Sound, Overlay, Text hinzugefügt');
 
   step('Übergänge & Filter über Clip-Werkzeuge');
-  for (const [i, tr] of [[1, 'glitch'], [2, 'circle'], [3, 'slideleft']]) {
+  for (const [i, tr] of [[1, 'glitch'], [2, 'circle'], [3, 'whipleft']]) {
     await selectClip(page.locator('[data-testid=clip-video]').nth(i));
     await tool('clip-transition');
+    if (tr === 'whipleft') {
+      // Bewegte Vorschaubilder (wie bei CapCut) für die beliebten Übergänge
+      const n = await page.waitForFunction(() => document.querySelectorAll('[data-testid=transition-grid] [data-testid=tr-preview]').length >= 8, null, { timeout: 20000 }).then(() => page.locator('[data-testid=transition-grid] [data-testid=tr-preview]').count(), () => 0);
+      const anim = await page.locator('[data-testid=tr-preview]').first().evaluate((el) => getComputedStyle(el).animationName);
+      n >= 8 && anim === 'tr-sprite' ? ok(`Übergänge mit bewegter Vorschau (${n} Kacheln)`) : fail(`Übergangs-Vorschau: ${n} Kacheln, Animation ${anim}`);
+      await page.screenshot({ path: out + `${DEVICE}-transitions.png` });
+    }
+    if (!(await page.locator(`[data-testid=tr-${tr}]`).count())) await page.click('[data-testid=tr-tab-all]');
     await page.click(`[data-testid=tr-${tr}]`);
     await closePanel();
   }
   await tool('clip-filter');
   await page.click('[data-testid=filter-cinematic]');
   await closePanel();
-  ok('3 Übergänge + Filter gesetzt');
+  {
+    await sleep(1300);
+    const types = (await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('seacut'); r.onsuccess = () => { const q = r.result.transaction('projects').objectStore('projects').getAll(); q.onsuccess = () => res(q.result.sort((a, b) => b.updatedAt - a.updatedAt)[0].data); }; }))).clips.filter((c) => c.track === 'video').map((c) => c.transitionIn?.type).filter(Boolean);
+    types.includes('whipleft') && types.includes('glitch') ? ok('3 Übergänge + Filter gesetzt (' + types.join(', ') + ')') : fail('Übergänge: ' + types.join(','));
+  }
   await syncCheck('nach Clip-Auswahl');
 
   step('Long-Press-Menü, Ziehen mit Einrasten, Pinch-Zoom');
@@ -908,7 +961,7 @@ try {
     const th = page.locator('[data-testid=thumb] [data-testid=add-asset]').first();
     const tb = await th.boundingBox();
     // Zielspur in den sichtbaren Bereich der Timeline holen (wie der Nutzer, der dorthin scrollt)
-    const showRow = (sel) => page.locator(sel).evaluate((el) => { const tlEl = document.querySelector('[data-testid=timeline]'); const t = tlEl.getBoundingClientRect(), r = el.getBoundingClientRect(); tlEl.scrollTop += r.top - t.top - 40; });
+    const showRow = (sel) => page.locator(sel).evaluate((el) => { const tlEl = document.querySelector('[data-testid=timeline]'); const t = tlEl.getBoundingClientRect(), r = el.getBoundingClientRect(); tlEl.scrollTop += r.top - t.top - Math.max(30, (t.height - r.height) / 2); });
     await showRow('[data-row="overlay:0"]');
     const row = await page.locator('[data-row="overlay:0"]').boundingBox();
     const tlb = await tl.boundingBox();
@@ -1370,6 +1423,16 @@ try {
       const Ix = m ? parseFloat(m[1]) : NaN;
       Math.abs(Ix - pdx.loudness.measured) <= 1.5 ? ok(`Lautheit im Export: ${Ix} LUFS (Mischpult: ${pdx.loudness.measured})`) : fail(`Lautheit im Export ${Ix} statt ${pdx.loudness.measured}`);
     }
+    // Direkt nach dem Export: Posting planen (Video wird übernommen)
+    await page.click('[data-testid=export-plan]');
+    await page.waitForSelector('[data-testid=post-editor]');
+    const hasVid = await page.locator('[data-testid=post-editor] video').count();
+    await page.click('[data-testid=post-save]');
+    await page.waitForSelector('[data-testid=post-card]');
+    const vp = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('seacut'); r.onsuccess = () => { const q = r.result.transaction('posts').objectStore('posts').getAll(); q.onsuccess = () => res(q.result[0]?.videoPath); }; }));
+    hasVid && /^planner\//.test(vp || '') ? ok('Export → „Posting planen“: Video im Planer gespeichert') : fail(`Export → Planer: Video ${hasVid}, Pfad ${vp}`);
+    await page.click('.fixed.inset-0 button[aria-label=Schließen]');
+    await page.waitForFunction(() => !document.querySelector('[data-testid=planner]'));
   }
 
   step('Projektverwaltung');

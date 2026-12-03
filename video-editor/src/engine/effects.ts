@@ -34,7 +34,21 @@ export const TRANSITIONS: { type: TransitionType; label: string; icon: string }[
   { type: 'diamond', label: 'Raute', icon: '◇' },
   { type: 'barn', label: 'Scheunentor', icon: '⫴' },
   { type: 'flashblack', label: 'Schwarzblitz', icon: '◼' },
+  // Social-Media-Übergänge mit Bewegungsunschärfe
+  { type: 'whipleft', label: 'Wisch-Schwenk ←', icon: '⇇' },
+  { type: 'whipright', label: 'Wisch-Schwenk →', icon: '⇉' },
+  { type: 'whipup', label: 'Wisch-Schwenk ↑', icon: '⇈' },
+  { type: 'whipdown', label: 'Wisch-Schwenk ↓', icon: '⇊' },
+  { type: 'zoompunch', label: 'Zoom-Punch', icon: '⊛' },
+  { type: 'shake', label: 'Wackeln', icon: '≈' },
+  { type: 'spin360', label: '360°-Dreh', icon: '⟳' },
+  { type: 'lightleak', label: 'Lichtschein', icon: '☀' },
+  { type: 'stretch', label: 'Dehnen', icon: '↔' },
+  { type: 'strips', label: 'Streifen', icon: '║' },
+  { type: 'flip', label: 'Umdrehen', icon: '⇄' },
 ];
+/** Die beliebtesten Übergänge (oben in der Auswahl) */
+export const POPULAR_TRANSITIONS: TransitionType[] = ['whipleft', 'zoompunch', 'crossfade', 'spin360', 'flashwhite', 'shake', 'lightleak', 'glitch', 'strips', 'flip', 'zoomin', 'rgbsplit'];
 export const TRANSITION_INDEX: Record<TransitionType, number> = Object.fromEntries(
   TRANSITIONS.map((t, i) => [t.type, i]),
 ) as any;

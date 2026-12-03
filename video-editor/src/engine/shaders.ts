@@ -309,6 +309,14 @@ vec2 rot(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - 
 vec4 blurA(vec2 p, float r) { vec4 s = vec4(0.0); for (int x = -3; x <= 3; x++) for (int y = -3; y <= 3; y++) s += A(p + vec2(float(x), float(y)) * r / 3.0 / uRes * vec2(uRes.y / uRes.x, 1.0) * 0.6); return s / 49.0; }
 vec4 blurB(vec2 p, float r) { vec4 s = vec4(0.0); for (int x = -3; x <= 3; x++) for (int y = -3; y <= 3; y++) s += B(p + vec2(float(x), float(y)) * r / 3.0 / uRes * vec2(uRes.y / uRes.x, 1.0) * 0.6); return s / 49.0; }
 
+// Schieben mit Bewegungsunschärfe: A wandert in Richtung dv hinaus, B folgt nach
+vec4 slideAB(vec2 w, vec2 dv) { return outside(w) ? B(w - dv) : A(w); }
+vec4 whip(vec2 dv, float e, float p) {
+  vec4 s = vec4(0.0); float sp = sin(p * 3.14159) * 0.35;
+  for (int i = 0; i < 14; i++) { float k = (float(i) / 13.0 - 0.5) * sp; s += slideAB(q + dv * clamp(e + k, 0.0, 1.0), dv); }
+  return s / 14.0;
+}
+
 void main() {
   float p = clamp(uP, 0.0, 1.0);
   float e = ease(p);
@@ -367,6 +375,51 @@ void main() {
   else if (uType == 28) { float o = sin(p * 3.14159) * 0.06; vec4 a = vec4(A(q + vec2(o, 0.0)).r, A(q).g, A(q - vec2(o, 0.0)).b, 1.0); vec4 b2 = vec4(B(q + vec2(o, 0.0)).r, B(q).g, B(q - vec2(o, 0.0)).b, 1.0); c = mix(a, b2, smoothstep(0.4, 0.6, p)); }
   else if (uType == 29) { vec2 d = abs(q - 0.5) * vec2(asp, 1.0); c = (d.x + d.y) < e * 1.3 ? B(q) : A(q); }
   else if (uType == 30) { c = abs(q.x - 0.5) < e * 0.5 ? B(q) : A(q); }
+  else if (uType == 32) { c = whip(vec2(1.0, 0.0), e, p); }
+  else if (uType == 33) { c = whip(vec2(-1.0, 0.0), e, p); }
+  else if (uType == 34) { c = whip(vec2(0.0, 1.0), e, p); }
+  else if (uType == 35) { c = whip(vec2(0.0, -1.0), e, p); }
+  else if (uType == 36) {
+    // Zoom-Punch: A schießt nach vorn, B kommt aus der Nähe zurück, kurzer Blitz in der Mitte
+    float z = p < 0.5 ? 1.0 + ease(p * 2.0) * 2.5 : 3.5 - ease((p - 0.5) * 2.0) * 2.5;
+    float s = sin(p * 3.14159) * 0.25; vec4 acc = vec4(0.0);
+    for (int i = 0; i < 12; i++) { vec2 pp = 0.5 + (q - 0.5) / z * (1.0 - s * float(i) / 12.0); acc += p < 0.5 ? A(pp) : B(pp); }
+    c = acc / 12.0; c.rgb += vec3(pow(1.0 - abs(p - 0.5) * 2.0, 8.0)) * 0.7;
+  }
+  else if (uType == 37) {
+    float t = floor(p * 28.0); float amp = sin(p * 3.14159) * 0.07;
+    vec2 off = (vec2(rnd(vec2(t, 1.0)), rnd(vec2(t, 2.0))) - 0.5) * amp * 2.0; vec2 pp = 0.5 + (q - 0.5) / 1.12 + off;
+    float k = smoothstep(0.45, 0.55, p); float o = amp * 0.25;
+    vec4 a = vec4(A(pp + vec2(o, 0.0)).r, A(pp).g, A(pp - vec2(o, 0.0)).b, 1.0);
+    vec4 b2 = vec4(B(pp + vec2(o, 0.0)).r, B(pp).g, B(pp - vec2(o, 0.0)).b, 1.0);
+    c = mix(a, b2, k);
+  }
+  else if (uType == 38) {
+    vec2 d = (q - 0.5) * vec2(asp, 1.0); float z = 1.0 + sin(p * 3.14159) * 0.8; float bl = sin(p * 3.14159) * 0.35; vec4 acc = vec4(0.0);
+    for (int i = 0; i < 12; i++) { vec2 pp = rot(d, e * 6.28318 + (float(i) / 11.0 - 0.5) * bl) * z; pp.x /= asp; pp += 0.5; acc += p < 0.5 ? A(fract(pp)) : B(fract(pp)); }
+    c = acc / 12.0;
+  }
+  else if (uType == 39) {
+    c = mix(A(q), B(q), smoothstep(0.3, 0.7, p));
+    float g = sin(p * 3.14159) * smoothstep(1.1, 0.0, length((q - vec2(e * 1.6 - 0.3, 0.35)) * vec2(asp, 1.0)));
+    vec3 leak = vec3(1.0, 0.55, 0.2) * g * 1.3;
+    c.rgb = 1.0 - (1.0 - c.rgb) * (1.0 - clamp(leak, 0.0, 1.0));
+  }
+  else if (uType == 40) {
+    vec2 pa = vec2(0.5 + (q.x - 0.5) / (1.0 + e * 5.0), q.y); vec2 pb = vec2(0.5 + (q.x - 0.5) / (1.0 + (1.0 - e) * 5.0), q.y);
+    c = mix(A(pa), B(pb), smoothstep(0.4, 0.6, p));
+  }
+  else if (uType == 41) {
+    float st = floor(q.x * 3.0); float dir = mod(st, 2.0) < 0.5 ? 1.0 : -1.0;
+    float lp = ease(clamp((p - st * 0.12) / 0.76, 0.0, 1.0)); vec2 w = q + vec2(0.0, dir * lp);
+    c = outside(w) ? B(w - vec2(0.0, dir)) : A(w);
+  }
+  else if (uType == 42) {
+    float sx = cos(p * 3.14159); float x = 0.5 + (q.x - 0.5) / max(abs(sx), 0.001);
+    vec2 pp = vec2(x, q.y);
+    c = outside(pp) ? vec4(0, 0, 0, 1) : (p < 0.5 ? A(pp) : B(vec2(x, q.y)));
+    c.rgb *= 0.55 + 0.45 * abs(sx);
+  }
   else { float f = 1.0 - abs(p - 0.5) * 2.0; c = mix(p < 0.5 ? A(q) : B(q), vec4(0, 0, 0, 1), pow(f, 1.2)); }
   outColor = c;
 }`;

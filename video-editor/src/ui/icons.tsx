@@ -5,7 +5,7 @@ import {
   AudioLines, Sparkles, Diamond, CircleDashed, Eraser, AudioWaveform, Mic, Crop, Snowflake, Copy, Link, BringToFront, SendToBack, Palette,
   Star, Trash, CopyPlus, ChevronLeft, LayoutGrid, PencilRuler, Headphones, Type, Images, Settings, Share, LayoutTemplate, ClipboardPaste,
   Keyboard, ImageDown, Library, Download, FolderInput, Search, SlidersVertical, ChartColumn, Film, Clapperboard, Bot, Layers2, Disc3, Radio,
-  PenTool, Video, Gauge as GaugeIcon,
+  PenTool, Video, Gauge as GaugeIcon, CalendarClock,
 } from 'lucide-react';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -23,7 +23,7 @@ const ICONS: Record<string, LucideIcon> = {
   draw: PenTool, multicam: Video, proxy: GaugeIcon, record: Mic, export: Share, paste: ClipboardPaste, keys: Keyboard, frame: ImageDown, adjustLayer: Layers2, media: Images,
   // Startseite
   'home-templates': LayoutTemplate, 'home-library': Library, 'home-sounds': Disc3, 'home-effects': Sparkles, 'home-fonts': Type, 'home-ai': Bot,
-  'home-downloads': Download, 'home-import': FolderInput, 'home-settings': Settings, film: Film, clapper: Clapperboard, radio: Radio,
+  'home-downloads': Download, 'home-planner': CalendarClock, 'home-import': FolderInput, 'home-settings': Settings, film: Film, clapper: Clapperboard, radio: Radio,
 };
 
 /** Symbol zu einer ID; unbekannt → Text-Ersatz (z. B. altes Zeichen) */

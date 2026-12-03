@@ -65,6 +65,7 @@ export type TransitionType =
   | 'zoomin' | 'zoomout' | 'glitch' | 'blur' | 'circle' | 'pixelate' | 'spin'
   | 'clock' | 'blinds' | 'checker' | 'dissolve' | 'ripple' | 'doorway' | 'squeeze' | 'filmburn'
   | 'swirl' | 'zoomblur' | 'rgbsplit' | 'diamond' | 'barn' | 'flashblack'
+  | 'whipleft' | 'whipright' | 'whipup' | 'whipdown' | 'zoompunch' | 'shake' | 'spin360' | 'lightleak' | 'stretch' | 'strips' | 'flip'
   /** Eigener Übergang aus einer Graustufen-Maske (dunkel = zuerst) */
   | 'luma';
 

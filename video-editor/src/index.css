@@ -83,3 +83,8 @@ body.dragging-media { cursor: grabbing; }
 input[type="checkbox"] { accent-color: rgb(var(--accent)); }
 .scroll-thin::-webkit-scrollbar { height: 6px; width: 6px; }
 .scroll-thin::-webkit-scrollbar-thumb { background: rgb(var(--ui-500)); border-radius: 3px; }
+
+/* Bewegte Übergangs-Vorschau (Bildstreifen) */
+.tr-sprite { background-repeat: no-repeat; background-position: 0% 0; animation-name: tr-sprite; animation-duration: 1.8s; animation-iteration-count: infinite; }
+@keyframes tr-sprite { from { background-position: 0% 0; } to { background-position: 100% 0; } }
+@media (prefers-reduced-motion: reduce) { .tr-sprite { animation: none; background-position: 50% 0; } }

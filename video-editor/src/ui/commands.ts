@@ -6,6 +6,7 @@ import { pasteAtPlayhead } from '../store/editActions';
 import { getAsset } from '../engine/assets';
 import { clipTools } from '../components/editor/clipTools';
 import { usePro } from './proStore';
+import { usePlanner } from '../planner/planner';
 import { COMMAND_INFO, searchCommands as search, type CommandInfo } from './commandList';
 
 export interface Command extends CommandInfo { run: () => void }
@@ -40,6 +41,7 @@ const ACTIONS: Record<string, () => void> = {
   'p-project-proxy': () => { useProject.getState().select(null); ui().setPanel('project'); },
   subs: () => ui().setModal('subtitles'),
   export: () => ui().setModal('export'),
+  planner: () => usePlanner.getState().show(),
   keys: () => ui().setModal('keys'),
   pro: () => usePro.getState().setPro(!usePro.getState().pro),
 };
