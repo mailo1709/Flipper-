@@ -36,7 +36,8 @@ export default function ProEditor() {
         {WORKSPACES.map((w) => (
           <button key={w.id} className={`h-7 px-3 rounded-md text-xs ${p.workspace === w.id ? 'bg-accent text-ink-950 font-semibold' : 'bg-ink-800 text-slate-300'}`} onClick={() => p.setWorkspace(w.id)} data-testid={`ws-${w.id}`}>{w.label}</button>
         ))}
-        <button className="h-7 px-2 rounded-md text-xs text-slate-400 ml-auto" onClick={p.resetSizes} title="Bereichsgrößen zurücksetzen">⟲ Größen</button>
+        <button className="h-7 px-3 rounded-md text-xs bg-ink-800 text-slate-200 ml-auto inline-flex items-center gap-1" onClick={() => useUI.getState().setModal('ki')} data-testid="pro-ki"><Icon id="ki" size={14} />KI-Studio</button>
+        <button className="h-7 px-2 rounded-md text-xs text-slate-400" onClick={p.resetSizes} title="Bereichsgrößen zurücksetzen">⟲ Größen</button>
       </div>
       <div className="flex min-h-0" style={{ flex: '1 1 0' }}>
         <aside className="flex flex-col min-h-0 bg-ink-800" style={{ width: p.left }} data-testid="pro-left">

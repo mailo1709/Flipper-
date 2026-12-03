@@ -66,11 +66,14 @@ export default function BottomBar() {
             <button className="tool !text-hot" onClick={() => { haptic('heavy'); deleteSelected(); setPanel(null); }} data-testid="delete"><I id="delete" />Löschen</button>
           </>
         ) : (
-          MAIN.map((t) => (
+          <>
+          <button className="tool" onClick={() => { haptic('tap'); useUI.getState().setModal('ki'); }} data-testid="main-ki"><I id="ki" />KI</button>
+          {MAIN.map((t) => (
             <button key={t.id} className={`${panel === t.id ? 'tool-on' : 'tool'} flex-1`} onClick={() => open(t.id)} data-testid={`main-${t.id}`}>
               <I id={t.id} />{t.label}
             </button>
-          ))
+          ))}
+          </>
         )}
       </div>
     </nav>

@@ -196,6 +196,8 @@ export interface Clip {
   speedCurve?: SpeedCurve;
   /** Automatisch erzeugter Untertitel (wird beim erneuten Erkennen ersetzt) */
   autoSub?: boolean;
+  /** Von der KI-Regie erzeugt (wird beim erneuten Erstellen ersetzt) */
+  ai?: boolean;
   /** Person freistellen (Hintergrund entfernen, MediaPipe) */
   cutout?: boolean;
   /** Farbkorrektur (manuell oder Auto-Farbe), wirkt zusätzlich zum Filter */

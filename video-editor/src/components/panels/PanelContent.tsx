@@ -40,6 +40,7 @@ function EditPanel() {
   const ui = useUI.getState();
   return (
     <div className="p-3 grid grid-cols-3 sm:grid-cols-4 gap-2 overflow-y-auto h-full content-start">
+      <Tile icon="ki" label="KI-Studio" onClick={() => ui.setModal('ki')} testid="tile-ki" />
       <Tile icon="split" label="Teilen" onClick={splitAtPlayhead} tone="cut" />
       <Tile icon="record" label="Voiceover" onClick={() => ui.setModal('record')} />
       <Tile icon="project" label="Projekt" onClick={() => ui.setPanel('project')} testid="tile-project" />
