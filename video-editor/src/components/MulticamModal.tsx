@@ -74,7 +74,7 @@ export default function MulticamModal({ onClose }: { onClose: () => void }) {
       <div className="flex flex-col gap-3" data-testid="multicam">
         {!angles ? (
           <>
-            <p className="text-sm text-slate-300">Wähle 2–4 Videos derselben Szene (z. B. zwei Handys gleichzeitig gefilmt). SeaCut gleicht sie am <b>Ton</b> automatisch ab.</p>
+            <p className="text-sm text-slate-300">Wähle 2–4 Videos derselben Szene (z. B. zwei Handys gleichzeitig gefilmt). easyCut gleicht sie am <b>Ton</b> automatisch ab.</p>
             {candidates.length < 2 && <p className="text-sm text-warn">Füge zuerst mindestens zwei Videos ins Projekt ein.</p>}
             <div className="flex flex-col gap-1.5">
               {candidates.map((c) => {

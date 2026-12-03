@@ -44,7 +44,7 @@ export default function Home() {
 
   const tiles: { id: Sheet | 'downloads' | 'import' | 'planner'; icon: string; label: string; sub?: string; testid?: string }[] = [
     { id: 'templates', icon: '📝', label: 'Vorlagen', testid: 'from-template' },
-    { id: 'library', icon: '📦', label: 'Medienbibliothek', sub: counts.assets.toLocaleString('de-DE'), testid: 'manage-library' },
+    { id: 'library', icon: '🗂', label: 'Data Center', sub: counts.assets.toLocaleString('de-DE'), testid: 'manage-library' },
     { id: 'sounds', icon: '🎵', label: 'Sounds & Musik', testid: 'home-sounds' },
     { id: 'effects', icon: '✦', label: 'Effekte', testid: 'home-effects' },
     { id: 'fonts', icon: 'T', label: 'Text & Schriften', testid: 'home-fonts' },
@@ -61,7 +61,7 @@ export default function Home() {
         <header className="flex items-center gap-3 justify-between">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-accent text-accent-fg grid place-items-center text-2xl font-black text-ink-950">S</div>
-            <div><h1 className="text-2xl font-extrabold tracking-tight leading-none">SeaCut</h1><p className="text-slate-400 text-xs" data-testid="version">v{APP_VERSION} · offline</p></div>
+            <div><h1 className="text-2xl font-extrabold tracking-tight leading-none">easyCut</h1><p className="text-slate-400 text-xs" data-testid="version">v{APP_VERSION} · offline</p></div>
           </div>
           <StorageBadge compact />
         </header>

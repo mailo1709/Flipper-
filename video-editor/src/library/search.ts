@@ -12,6 +12,26 @@ export interface AssetQuery {
   favOnly?: boolean;
   bpmMin?: number; bpmMax?: number;
   durMin?: number; durMax?: number;
+  /** Sortierung (Standard: Favoriten vorne, dann Name) */
+  sort?: AssetSort;
+}
+export type AssetSort = 'name' | 'new' | 'old' | 'big' | 'long' | 'short';
+export const SORTS: { id: AssetSort; label: string }[] = [
+  { id: 'name', label: 'Name A–Z' }, { id: 'new', label: 'Neueste' }, { id: 'old', label: 'Älteste' },
+  { id: 'big', label: 'Größte' }, { id: 'long', label: 'Längste' }, { id: 'short', label: 'Kürzeste' },
+];
+
+/** Schlüsselliste nach Datum/Größe/Länge sortieren (lädt die Zeilen dafür einmal) */
+export function sortAssets(rows: Pick<Asset, 'id' | 'createdAt' | 'size' | 'duration' | 'title'>[], sort: AssetSort): string[] {
+  const by: Record<AssetSort, (a: any, b: any) => number> = {
+    name: (a, b) => a.title.localeCompare(b.title, 'de'),
+    new: (a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0),
+    old: (a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0),
+    big: (a, b) => (b.size ?? 0) - (a.size ?? 0),
+    long: (a, b) => (b.duration ?? 0) - (a.duration ?? 0),
+    short: (a, b) => (a.duration ?? Infinity) - (b.duration ?? Infinity),
+  };
+  return [...rows].sort((a, b) => by[sort](a, b) || a.title.localeCompare(b.title, 'de')).map((r) => r.id);
 }
 
 const hasRowFilter = (q: AssetQuery) => !!(q.favOnly || q.bpmMin || q.bpmMax || q.durMin || q.durMax);
@@ -30,6 +50,13 @@ function rowMatches(a: Asset, q: AssetQuery, tokens: string[]) {
 }
 
 export async function searchKeys(q: AssetQuery): Promise<string[]> {
+  const keys = await searchKeysDefault(q);
+  if (!q.sort || q.sort === 'name') return keys;
+  const rows = (await db.assets.bulkGet(keys)).filter((r): r is Asset => !!r);
+  return sortAssets(rows, q.sort);
+}
+
+async function searchKeysDefault(q: AssetQuery): Promise<string[]> {
   const tokens = queryTokens(q.text ?? '');
   if (tokens.length) {
     // Seltenstes Wort zuerst wäre ideal; das längste ist eine gute Näherung

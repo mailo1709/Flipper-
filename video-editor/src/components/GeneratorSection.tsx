@@ -1,10 +1,13 @@
-// Download-Center: Pakete, die SeaCut selbst erzeugt (ohne Internet, ohne Lizenzfragen)
+// Download-Center: Pakete, die easyCut selbst erzeugt (ohne Internet, ohne Lizenzfragen)
 import { db } from '../db/db';
 import { useLive } from '../hooks/useLive';
 import { GEN_PACKS, runGenerator, stopGenerator, useGen, type GenPackId } from '../library/generator/run';
 import { useLuts } from '../library/lut';
 import { fmtBytes } from '../storage/persist';
 import { toast } from '../store/uiStore';
+
+/** Probe-Menge: bewegte Videos brauchen länger, davon nur wenige */
+const sampleOf = (id: GenPackId) => (id === 'gen-loops' ? 4 : 12);
 
 export default function GeneratorSection() {
   const gen = useGen();
@@ -22,7 +25,7 @@ export default function GeneratorSection() {
   return (
     <div className="panel p-3 flex flex-col gap-2" data-testid="generator">
       <div className="text-sm font-semibold">🛠 Selbst erzeugen – ohne Internet</div>
-      <p className="text-xs text-slate-400">Diese Pakete berechnet SeaCut direkt auf dem Gerät. Kein Download, keine Lizenzfragen – das geht auch an Bord.</p>
+      <p className="text-xs text-slate-400">Diese Pakete berechnet easyCut direkt auf dem Gerät. Kein Download, keine Lizenzfragen – das geht auch an Bord.</p>
       {GEN_PACKS.map((p) => {
         const total = p.total(), done = have(p.id), active = gen.running === p.id;
         return (
@@ -42,7 +45,7 @@ export default function GeneratorSection() {
               {active ? <button className="opt" onClick={stopGenerator} data-testid={`gen-stop-${p.id}`}>⏸ Anhalten</button> : (
                 <>
                   <button className="opt-on" disabled={!!gen.running || done >= total} onClick={() => start(p.id)} data-testid={`gen-start-${p.id}`}>{done >= total ? '✓ Fertig' : done ? '▶ Weiter erzeugen' : '▶ Alle erzeugen'}</button>
-                  {done < 12 && <button className="opt" disabled={!!gen.running} onClick={() => start(p.id, 12)} data-testid={`gen-sample-${p.id}`}>Probe (12)</button>}
+                  {done < sampleOf(p.id) && <button className="opt" disabled={!!gen.running} onClick={() => start(p.id, sampleOf(p.id))} data-testid={`gen-sample-${p.id}`}>Probe ({sampleOf(p.id)})</button>}
                 </>
               )}
             </div>

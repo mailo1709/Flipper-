@@ -126,8 +126,8 @@ async function check() {
     try {
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         const reg = await navigator.serviceWorker?.getRegistration?.();
-        if (reg) await reg.showNotification('SeaCut', { body: msg, tag: 'post-' + p.id });
-        else new Notification('SeaCut', { body: msg, tag: 'post-' + p.id });
+        if (reg) await reg.showNotification('easyCut', { body: msg, tag: 'post-' + p.id });
+        else new Notification('easyCut', { body: msg, tag: 'post-' + p.id });
       }
     } catch { /* Benachrichtigung nicht möglich */ }
   }

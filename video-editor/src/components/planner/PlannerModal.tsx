@@ -31,7 +31,7 @@ function PostList() {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-slate-300">
-        Hier planst du, wann welches Video wohin soll. Zur geplanten Zeit erinnert dich SeaCut. Mit einem Tipp auf <b>Jetzt posten</b> geht das Video an TikTok oder Instagram, und Text und Hashtags sind schon kopiert.
+        Hier planst du, wann welches Video wohin soll. Zur geplanten Zeit erinnert dich easyCut. Mit einem Tipp auf <b>Jetzt posten</b> geht das Video an TikTok oder Instagram, und Text und Hashtags sind schon kopiert.
       </p>
       <button className="btn-primary !py-3" onClick={() => usePlanner.getState().setDraft(newDraft())} data-testid="post-new">＋ Neuen Beitrag planen</button>
       {notif === 'default' && (
@@ -49,7 +49,7 @@ function PostList() {
         </div>
       ))}
       <p className="text-xs text-slate-500">
-        Gut zu wissen: Solange SeaCut offen ist, meldet es sich zur geplanten Zeit. Damit du auch bei geschlossener App erinnert wirst, tippe bei einem Beitrag auf <b>In Kalender</b>. Dann erinnert dich dein iPhone oder iPad über die Kalender-App.
+        Gut zu wissen: Solange easyCut offen ist, meldet es sich zur geplanten Zeit. Damit du auch bei geschlossener App erinnert wirst, tippe bei einem Beitrag auf <b>In Kalender</b>. Dann erinnert dich dein iPhone oder iPad über die Kalender-App.
       </p>
     </div>
   );

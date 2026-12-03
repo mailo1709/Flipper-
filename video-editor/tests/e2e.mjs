@@ -139,11 +139,69 @@ try {
 
   step('Mediathek: Demo-Paket + ZIP-Import');
   await page.click('[data-testid=manage-library]');
+  await page.click('[data-testid=dc-tab-create]');
+  await page.waitForSelector('[data-testid=gen-gen-sfx]');
   await page.click('[data-testid=demo-pack]');
   await page.waitForFunction(() => document.body.innerText.includes('Demo-Paket installiert'), null, { timeout: 60000 });
   await page.setInputFiles('[data-testid=zip-input]', fx('testpack.zip'));
   await page.waitForFunction(() => /\d+ Medien aus testpack\.zip importiert/.test(document.body.innerText), null, { timeout: 60000 });
   ok('Demo-Paket + Testpaket importiert');
+
+  step('Data Center: Material erzeugen');
+  for (const id of ['gen-sfx', 'gen-music', 'gen-stickers', 'gen-loops']) {
+    await page.click(`[data-testid=gen-sample-${id}]`);
+    const want = id === 'gen-loops' ? 4 : 12;
+    await page.waitForFunction(([id, want]) => !document.querySelector(`[data-testid=gen-stop-${id}]`) && (document.querySelector(`[data-testid=gen-count-${id}]`)?.innerText || '').startsWith(want + ' /'), [id, want], { timeout: 240000 }).catch(() => {});
+    const got = (await page.locator(`[data-testid=gen-count-${id}]`).innerText()).split('\n')[0];
+    got.startsWith(want + ' /') ? ok(`${id}: ${got}`) : fail(`${id}: nur ${got}`);
+  }
+
+  step('Data Center: Medien verwalten');
+  const assetCount = (cat) => page.evaluate((cat) => new Promise((res) => { const r = indexedDB.open('seacut'); r.onsuccess = () => { const db = r.result; const q = db.transaction('assets').objectStore('assets').getAll(); q.onsuccess = () => { res(q.result.filter((a) => a.category === cat).length); db.close(); }; }; }), cat);
+  await page.click('[data-testid=dc-tab-manage]');
+  await page.click('[data-testid=dc-cat-sfx]');
+  await page.waitForSelector('[data-testid=dc-browser] [data-testid=add-asset]');
+  await page.selectOption('[data-testid=dc-browser] [data-testid=lib-sort]', 'new');
+  ok('Sortieren nach „neueste“');
+  const sfx0 = await assetCount('sfx');
+  await page.click('[data-testid=dc-browser] [data-testid=lib-select]');
+  const picks = page.locator('[data-testid=dc-browser] [data-testid=pick-asset]');
+  await picks.nth(0).click(); await picks.nth(1).click();
+  (await page.locator('[data-testid=sel-count]').innerText()).includes('2') ? ok('2 Medien ausgewählt') : fail('Auswahl zählt falsch');
+  page.once('dialog', (d) => d.accept());
+  await page.click('[data-testid=sel-delete]');
+  for (let i = 0; i < 40 && (await assetCount('sfx')) !== sfx0 - 2; i++) await page.waitForTimeout(250);
+  (await assetCount('sfx')) === sfx0 - 2 ? ok(`Mehrfach-Löschen: ${sfx0} → ${sfx0 - 2}`) : fail('Mehrfach-Löschen hat nicht geklappt');
+  await page.click('[data-testid=sel-done]');
+  await page.locator('[data-testid=dc-browser] [data-testid=asset-more]').first().click();
+  await page.waitForSelector('[data-testid=item-sheet]');
+  await page.fill('[data-testid=item-name]', 'Mein Lieblingswhoosh');
+  await page.click('[data-testid=item-rename]');
+  await page.waitForFunction(() => document.body.innerText.includes('Umbenannt'));
+  ok('Einzeln umbenannt');
+  await page.click('[data-testid=item-play]');
+  await page.waitForSelector('[data-testid=item-play]:has-text("stoppen")');
+  ok('Sound im Bearbeiten-Fenster anhörbar');
+  const music0 = await assetCount('music');
+  await page.click('[data-testid=item-move]');
+  await page.click('[data-testid=move-picker] [data-testid=move-cat-music]');
+  await page.click('[data-testid=move-picker] [data-testid=move-sub-chill]');
+  await page.waitForFunction(() => /verschoben nach Musik · chill/.test(document.body.innerText));
+  (await assetCount('music')) === music0 + 1 ? ok('Sound zu Musik (Stimmung chill) verschoben') : fail('Verschieben einzeln');
+  await page.locator('.fixed.inset-0 button[aria-label=Schließen]').last().click();
+  await page.click('[data-testid=dc-browser] [data-testid=lib-select]');
+  const sfxPrev = await assetCount('sfx');
+  const picks2 = page.locator('[data-testid=dc-browser] [data-testid=pick-asset]');
+  await picks2.nth(0).click(); await picks2.nth(1).click();
+  await page.click('[data-testid=sel-move]');
+  await page.click('[data-testid=move-picker] [data-testid=move-cat-sfx]');
+  await page.click('[data-testid=move-picker] [data-testid=move-sub-whoosh]');
+  await page.waitForFunction(() => /2 verschoben nach Soundeffekte · whoosh/.test(document.body.innerText));
+  const whoosh = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('seacut'); r.onsuccess = () => { const db = r.result; const q = db.transaction('assets').objectStore('assets').getAll(); q.onsuccess = () => { res(q.result.filter((a) => a.category === 'sfx' && a.sub === 'whoosh').length); db.close(); }; }; }));
+  whoosh >= 2 && (await assetCount('sfx')) === sfxPrev ? ok(`Mehrere Sounds auf einmal zur Art „whoosh“ verschoben (${whoosh} whoosh)`) : fail('Mehrfach-Verschieben');
+  await page.click('[data-testid=sel-done]');
+  await page.click('[data-testid=dc-tab-import]');
+  (await page.locator('[data-testid=dc-recommended] > div').count()) >= 8 ? ok('Empfohlene Quellen mit Links sichtbar') : fail('Empfehlungsliste fehlt');
   await page.click('.fixed.inset-0 button[aria-label=Schließen]');
 
   step('Startseite: Bereiche');
@@ -552,7 +610,7 @@ try {
   step('Eigener Übergang (Luma-Maske) und erzeugter Look');
   pd = await saved();
   const trClip = pd.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start).find((c) => c.transitionIn);
-  await selectClip(page.locator(`[data-clip="${trClip.id}"]`));
+  await selectClip(page.locator(`[data-testid^="clip-"][data-clip="${trClip.id}"]`));
   await tool('clip-transition');
   await page.locator('[data-testid=luma-thumb]').nth(3).click();
   await page.locator('[data-testid=luma-soft]').fill('0.2');
@@ -632,11 +690,11 @@ try {
   for (let i = 0; i < Math.round((sc0.start + 0.05) * 30); i++) await page.keyboard.press('ArrowRight');
   const ovBefore2 = pd.clips.filter((c) => c.track === 'overlay').map((c) => c.id);
   await openPanel('library'); await page.click('[data-testid=tab-overlay]');
-  await page.locator('[data-testid=thumb] [data-testid=add-asset]').first().click();
+  await page.locator('[data-testid=thumb][data-kind=image] [data-testid=add-asset]').first().click();
   await closePanel();
   pd = await saved();
   const ov = pd.clips.find((c) => c.track === 'overlay' && !ovBefore2.includes(c.id));
-  await selectClip(page.locator(`[data-clip="${ov.id}"]`));
+  await selectClip(page.locator(`[data-testid^="clip-"][data-clip="${ov.id}"]`));
   await tool('clip-ai'); await page.click('[data-testid=ai-track]');
   await waitToast(/Verfolgt: \d+/);
   pd = await saved();
@@ -697,7 +755,7 @@ try {
   const mains = pd.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start);
   const slipC = mains.find((c) => c.assetId === scenesId && c.inPoint > 0.5) ?? mains.find((c) => c.assetId === scenesId);
   await page.click('[data-testid=tool-mode-slip]');
-  const slipLoc = page.locator(`[data-clip="${slipC.id}"]`);
+  const slipLoc = page.locator(`[data-testid^="clip-"][data-clip="${slipC.id}"]`);
   await slipLoc.scrollIntoViewIfNeeded();
   let p0 = await center(slipLoc);
   await page.mouse.move(p0.x, p0.y); await page.mouse.down(); await page.mouse.move(p0.x + 20, p0.y, { steps: 6 }); await page.mouse.move(p0.x + 40, p0.y, { steps: 6 }); await page.mouse.up();
@@ -707,9 +765,9 @@ try {
   // Roll: Schnitt zwischen zwei Hauptspur-Clips verschieben
   const rA = mains.find((c, i) => i < mains.length - 1 && !c.freeze && pd.clips.find((x) => x.id === c.id)); const rB = mains.at(mains.indexOf(rA) + 1);
   await page.click('[data-testid=tool-mode-select]');
-  await selectClip(page.locator(`[data-clip="${rA.id}"]`));
+  await selectClip(page.locator(`[data-testid^="clip-"][data-clip="${rA.id}"]`));
   await page.click('[data-testid=tool-mode-roll]');
-  const hr = page.locator(`[data-clip="${rA.id}"] [data-testid=handle-r]`);
+  const hr = page.locator(`[data-testid^="clip-"][data-clip="${rA.id}"] [data-testid=handle-r]`);
   await hr.scrollIntoViewIfNeeded();
   const hb = await hr.boundingBox();
   await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await page.mouse.down(); await page.mouse.move(hb.x + hb.width / 2 - 25, hb.y + hb.height / 2, { steps: 8 }); await page.mouse.up();
@@ -776,7 +834,7 @@ try {
     pd = await saved();
     const c0 = pd.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start)[0];
     const c1 = pd.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start)[1];
-    const loc0 = page.locator(`[data-clip="${c0.id}"]`);
+    const loc0 = page.locator(`[data-testid^="clip-"][data-clip="${c0.id}"]`);
     await page.keyboard.press('Home'); for (let i = 0; i < Math.round((c0.start + Math.min(0.5, c0.duration / 3)) * 30); i++) await page.keyboard.press('ArrowRight');
     await selectClip(loc0);
     await tool('clip-color');
@@ -851,7 +909,7 @@ try {
 
     await page.click('[data-testid=color-copy]');
     await closePanel();
-    await selectClip(page.locator(`[data-clip="${c1.id}"]`));
+    await selectClip(page.locator(`[data-testid^="clip-"][data-clip="${c1.id}"]`));
     await tool('clip-color');
     await page.click('[data-testid=color-paste]');
     pd = await saved();
@@ -1024,7 +1082,7 @@ try {
     adj && adj.filter === 'noir' && sat < 8 ? ok(`Effekt-Ebene (Noir) färbt alles darunter schwarz-weiß (Buntheit ${sat.toFixed(1)})`) : fail(`Effekt-Ebene: ${JSON.stringify(adj && { f: adj.filter })} Buntheit ${sat}`);
     await back();
     // 5) Animation: eingebaute „Aufploppen“, eigene speichern und auf einen Text legen
-    const ovClip = page.locator(`[data-clip="${newest.id}"]`);
+    const ovClip = page.locator(`[data-testid^="clip-"][data-clip="${newest.id}"]`);
     await selectClip(ovClip);
     await tool('clip-presets');
     await page.click('[data-testid=anim-pop]');
@@ -1041,16 +1099,35 @@ try {
     await selectClip(page.locator('[data-testid=clip-text]').first());
     const textId = await page.locator('[data-testid=clip-text]').first().getAttribute('data-clip');
     await tool('clip-presets');
+    (await page.locator('[data-testid=anim-preview]').count()) > 5 ? ok('Animationen mit bewegter Vorschau') : fail('keine Animations-Vorschau');
+    await page.click('[data-testid=anim-group-loop]');
+    await page.waitForSelector('[data-testid=anim-heartbeat]');
+    await page.click('[data-testid=anim-group-mine]');
     await page.locator('[data-testid=anim-mine]').first().click();
     pd = await saved();
     const tk = pd.clips.find((c) => c.id === textId);
     tk.keyframes?.length === 2 && Math.abs(tk.keyframes[1].x - tk.text.x) < 1e-6 ? ok('Eigene Animation „Mein Plopp“ gespeichert und auf einen Text gelegt') : fail('Eigene Animation ' + JSON.stringify(tk.keyframes));
+    // Baukasten: „Raus“-Animation nach links mit Feder, ausprobieren und speichern
+    await page.click('[data-testid=anim-build-open]');
+    await page.waitForSelector('[data-testid=anim-builder]');
+    await page.click('[data-testid=ab-kind-out]');
+    await page.click('[data-testid=ab-dir-l]');
+    await page.click('[data-testid=ab-ease-spring]');
+    await page.click('[data-testid=ab-try]');
+    pd = await saved();
+    const tbc = pd.clips.find((c) => c.id === textId);
+    const lastK = tbc.keyframes?.[tbc.keyframes.length - 1];
+    lastK && lastK.opacity === 0 && lastK.x < tbc.text.x - 0.5 && lastK.ease === 'spring' && Math.abs(lastK.t - tbc.duration) < 1e-3 ? ok('Baukasten: Raus-Animation (nach links, Feder) am Text ausprobiert') : fail('Baukasten ' + JSON.stringify(tbc.keyframes));
+    await page.fill('[data-testid=ab-name]', 'Mein Abgang');
+    await page.click('[data-testid=ab-save]');
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-testid=anim-mine]')].some((e) => e.textContent.includes('Mein Abgang')));
+    ok('Eigene Animation aus dem Baukasten gespeichert');
     await closePanel(); await back();
     // 6) Preset: Look eines Videos speichern und auf ein anderes übertragen
     const vids = pd.clips.filter((c) => c.track === 'video' && c.filter && c.filter !== 'none').sort((a, b) => a.start - b.start);
     const srcV = vids[0];
     const dstV = pd.clips.filter((c) => c.track === 'video' && c.id !== srcV.id && c.filter !== srcV.filter)[0];
-    await selectClip(page.locator(`[data-clip="${srcV.id}"]`));
+    await selectClip(page.locator(`[data-testid^="clip-"][data-clip="${srcV.id}"]`));
     await tool('clip-presets');
     await page.click('[data-testid=preset-save-open]');
     const colorOn = /opt-on/.test(await page.locator('[data-testid=pg-color]').getAttribute('class'));
@@ -1058,7 +1135,7 @@ try {
     await page.click('[data-testid=preset-save]');
     await page.waitForSelector('[data-testid=preset-mine]');
     await closePanel(); await back();
-    await selectClip(page.locator(`[data-clip="${dstV.id}"]`));
+    await selectClip(page.locator(`[data-testid^="clip-"][data-clip="${dstV.id}"]`));
     await tool('clip-presets');
     await page.locator('[data-testid=preset-mine]').first().click();
     pd = await saved();
@@ -1312,8 +1389,12 @@ try {
     let lvl = -Infinity;
     for (let i = 0; i < 20 && !(lvl > -60); i++) { await sleep(150); lvl = parseFloat(await page.locator('[data-meter=master]').getAttribute('data-level')); }
     const t1 = await page.locator('[data-testid=timeline]').evaluate((el) => +el.dataset.time);
-    await page.mouse.move(fb.x + fb.width / 2, y0 + fb.height * 0.3); await page.mouse.down();
-    await page.mouse.move(fb.x + fb.width / 2, y0 + fb.height * 0.1, { steps: 4 }); await page.mouse.up();
+    // Bei vielen Kanalzügen kann die Leiste durch die Stumm-Klicks verrutscht sein → Fader neu suchen
+    await fader.scrollIntoViewIfNeeded();
+    const fb2 = await fader.boundingBox();
+    const y2 = fb2.y + fb2.height * 0.25;
+    await page.mouse.move(fb2.x + fb2.width / 2, y2 + fb2.height * 0.3); await page.mouse.down();
+    await page.mouse.move(fb2.x + fb2.width / 2, y2 + fb2.height * 0.1, { steps: 4 }); await page.mouse.up();
     await sleep(600);
     const t2 = await page.locator('[data-testid=timeline]').evaluate((el) => +el.dataset.time);
     const stillPlaying = (await page.locator('[data-testid=mix-play]').innerText()).includes('Pause');

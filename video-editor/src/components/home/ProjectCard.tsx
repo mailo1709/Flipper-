@@ -14,7 +14,7 @@ function Versions({ p, onClose }: { p: Project; onClose: () => void }) {
   return (
     <Modal title={`🕘 Sicherungsstände – ${p.name}`} onClose={onClose}>
       <div className="flex flex-col gap-2" data-testid="versions">
-        <p className="text-xs text-slate-400">SeaCut speichert beim Arbeiten alle paar Minuten automatisch einen Stand (max. 20). Tippe auf „Zurückholen“, um zu einem älteren Stand zu springen – der aktuelle wird vorher gesichert.</p>
+        <p className="text-xs text-slate-400">easyCut speichert beim Arbeiten alle paar Minuten automatisch einen Stand (max. 20). Tippe auf „Zurückholen“, um zu einem älteren Stand zu springen – der aktuelle wird vorher gesichert.</p>
         {list?.length === 0 && <div className="text-sm text-slate-400">Noch keine Sicherungsstände.</div>}
         {list?.map((v) => (
           <div key={v.id} className="panel px-3 py-2 flex items-center justify-between gap-2">

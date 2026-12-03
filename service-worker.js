@@ -27,7 +27,7 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
-  // SeaCut (/seacut/) hat einen eigenen Service Worker – nicht abfangen
+  // easyCut (/seacut/) hat einen eigenen Service Worker – nicht abfangen
   if (new URL(e.request.url).pathname.includes('/seacut/')) return;
   e.respondWith(
     caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {

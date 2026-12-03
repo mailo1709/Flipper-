@@ -98,19 +98,19 @@ export function groupByDay(list: PlannedPost[], now = Date.now()): { key: string
 const icsDate = (t: number) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 const icsText = (s: string) => s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/[,;]/g, (m) => '\\' + m);
 
-/** Kalender-Eintrag (.ics) mit Erinnerung – das iPhone/iPad erinnert dann auch, wenn SeaCut geschlossen ist */
+/** Kalender-Eintrag (.ics) mit Erinnerung – das iPhone/iPad erinnert dann auch, wenn easyCut geschlossen ist */
 export function icsFor(p: PlannedPost, remindMinutes = 10): string {
   const names = p.platforms.map((x) => PLATFORMS[x].label).join(', ');
   const summary = `Posten: ${p.title || p.videoName || 'Video'} (${names})`;
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SeaCut//Planer//DE', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//easyCut//Planer//DE', 'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
     `UID:${p.id}@seacut`,
     `DTSTAMP:${icsDate(p.createdAt)}`,
     `DTSTART:${icsDate(p.at)}`,
     `DTEND:${icsDate(p.at + 15 * 60_000)}`,
     `SUMMARY:${icsText(summary)}`,
-    `DESCRIPTION:${icsText('Öffne SeaCut → Planer → „Jetzt posten“.\n\n' + buildPostText(p))}`,
+    `DESCRIPTION:${icsText('Öffne easyCut → Planer → „Jetzt posten“.\n\n' + buildPostText(p))}`,
     'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(summary)}`, `TRIGGER:-PT${Math.max(0, Math.round(remindMinutes))}M`, 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR', '',
   ].join('\r\n');

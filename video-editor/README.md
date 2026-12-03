@@ -1,6 +1,6 @@
-# 🎬 SeaCut – Offline-Video-Editor fürs Handy
+# 🎬 easyCut – Offline-Video-Editor fürs Handy
 
-SeaCut ist ein Video-Editor im Stil von CapCut, der **komplett ohne Internet** funktioniert.
+easyCut ist ein Video-Editor im Stil von CapCut, der **komplett ohne Internet** funktioniert.
 Gemacht für TikTok-Storytelling mit Voiceover – zum Beispiel wochenlang auf einem Kreuzfahrtschiff.
 
 - 📱 **Handy zuerst** (iPhone, Safari): Hochformat, Daumenbedienung, große Knöpfe. Aufs iPad passt dasselbe Layout, nur breiter mit Seitenleiste.
@@ -16,7 +16,7 @@ Gemacht für TikTok-Storytelling mit Voiceover – zum Beispiel wochenlang auf e
 ## Inhalt
 
 1. [Auf dem Handy installieren](#1-auf-dem-handy-installieren)
-2. [Was kann SeaCut?](#2-was-kann-seacut)
+2. [Was kann easyCut?](#2-was-kann-seacut)
 3. [Bedienung](#3-bedienung)
 4. [Mediathek füllen (zu Hause im WLAN)](#4-mediathek-füllen-zu-hause-im-wlan)
 5. [Speicher, Backup & Wiederherstellung](#5-speicher-backup--wiederherstellung)
@@ -31,7 +31,7 @@ Gemacht für TikTok-Storytelling mit Voiceover – zum Beispiel wochenlang auf e
 
 1. Den Link **https://mailo1709.github.io/easycut.com/seacut/** in **Safari** öffnen (nicht Chrome – nur Safari kann Web-Apps installieren).
 2. Unten auf **Teilen** (Quadrat mit Pfeil) → **„Zum Home-Bildschirm“** → **„Hinzufügen“**.
-3. SeaCut **vom Home-Bildschirm** öffnen. Warten, bis auf der Startseite **„✈️ offline bereit“** steht (einmalig ca. 70 MB).
+3. easyCut **vom Home-Bildschirm** öffnen. Warten, bis auf der Startseite **„✈️ offline bereit“** steht (einmalig ca. 70 MB).
 4. Auf **„⚠️ nicht dauerhaft“** tippen, falls angezeigt – dann darf iOS die Daten nicht automatisch löschen.
 
 > ⚠️ **Immer über das Icon auf dem Home-Bildschirm öffnen.** Safari-Tab und Home-Bildschirm-App haben getrennte Speicher.
@@ -40,11 +40,11 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 
 ---
 
-## 2. Was kann SeaCut?
+## 2. Was kann easyCut?
 
 | Bereich | Funktionen |
 | --- | --- |
-| **Startseite** | Neues Projekt (ohne Format-Frage – Format **9:16, 16:9, 1:1, 4:5, 3:4, 21:9** jederzeit im Editor änderbar) · Letzte/Alle Projekte mit **Archiv**, Suche, Sortierung · Vorlagen · Medienbibliothek · Sounds · Effekt-Galerie mit Live-Vorschau · Text & Schriften · KI-Werkzeuge · Download-Center · Projekt importieren · Einstellungen |
+| **Startseite** | Neues Projekt (ohne Format-Frage – Format **9:16, 16:9, 1:1, 4:5, 3:4, 21:9** jederzeit im Editor änderbar) · Letzte/Alle Projekte mit **Archiv**, Suche, Sortierung · Vorlagen · **Data Center** (Medien verwalten, erzeugen, importieren, sichern) · Sounds · Effekt-Galerie mit Live-Vorschau · Text & Schriften · KI-Werkzeuge · Download-Center · Projekt importieren · Einstellungen |
 | **Projekte** | umbenennen, duplizieren, archivieren, löschen · **Projektpaket (.seacut)** exportieren/importieren · **Autosave** · **automatische Sicherungsstände** (zurückholbar) · **„Weiter bearbeiten“ nach Absturz** |
 | **Vorlagen** | **27 Vorlagen in 10 Kategorien** (Storytelling, Horror & Mystery, Reise & Vlog, Wissen, Humor, Liebe, Werbung, Intro/Outro, Sport, Untertitel & Lauftext) |
 | **Timeline** | **Beliebig viele Spuren** je Art (Text, Overlay, Video/Bild, Voiceover, Musik, Sounds) · Spurkopf antippen: **sperren, ausblenden, stumm, umbenennen, Spur hinzufügen/entfernen** · höhere Overlay-/Textspur liegt vorne · **Mehrfachauswahl** (☑ oder ⇧/⌘-Klick) · **Löschen mit Lücke schließen** · Werkzeuge **Roll, Slip, Slide** · **Marker** · **In/Out-Punkte** (Export nur des Bereichs) · Abspielkopf fest in der Mitte, **Wischen = Spulen** · **lange drücken** = verschieben bzw. Menü · **zwei Finger** = Zoom · Einrasten mit Vibration |
@@ -88,12 +88,14 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 - **Drag & Drop:** Bild, Video oder Sound in der Mediathek **festhalten und auf eine Spur der Timeline ziehen** (Finger: kurz halten, dann ziehen · Maus/Pencil: direkt ziehen). Eine orange Linie zeigt Spur und Zeit; Kanten und Abspielkopf rasten ein. Am Handy blendet sich das Medien-Fenster beim Ziehen aus. Dateien aus der App „Dateien“ (oder vom Computer) lassen sich direkt in die Timeline fallen lassen.
 - **Effekt-Ebene** (wie „Einstellungsebene“ in Premiere): *Effekte* → *✦ Effekt-Ebene hinzufügen*. Filter, Farbe (Farbseite), Look und Effekt der Ebene wirken auf **alles darunter** (Videos, Bilder, Sticker) für genau ihre Zeit; *Stärke* regelt, wie stark. Die Effekt-Spur erscheint erst, wenn sie benutzt wird (im Profi-Modus immer).
 - **⭐ Meine** (Werkzeug an jedem Clip, *Bearbeiten → ⭐ Meine Sachen*, im Profi-Modus links):
-  - *Animationen:* 10 eingebaute (Aufploppen, Reinzoomen, Von links/rechts/unten, Reindrehen, Wegzoomen, Pulsieren, Langsam heran, Wackeln) – Antippen genügt. **Eigene:** Keyframes setzen, dann „＋ Eigene speichern“ (am Anfang / am Ende / ganze Länge). Gespeichert wird die Bewegung **relativ** – sie passt auf jeden Clip, Sticker oder Text.
+  - *Animationen:* **über 35 eingebaute**, sortiert in **Rein** (z. B. Aufploppen, Federnd rein, Hochhüpfen, Reinfallen, Reinschwingen, Aufblasen, Reinwischen, Reinkippen), **Raus** (Ausblenden, Nach links/rechts/oben weg, Runterfallen, Wegdrehen, Durchzoomen, Zerplatzen) und **Dauerhaft** (Pulsieren, Herzschlag, Schweben, Schaukeln, Schwenk, Wackelpudding, Durchschütteln, Blinken …). Jede Kachel zeigt eine **bewegte Vorschau** – du siehst vorher, was passiert. Antippen genügt.
+    - **✦ Erstellen (Baukasten):** eigene Animation zusammenklicken: *Wann?* (Rein / Raus / Dauerhaft), *Richtung*, *Größe*, *Drehung*, *Dauer*, *Bewegungsgefühl* (Gleichmäßig, Weich, Abbremsen, Federn, Elastisch, Feder sanft, Schnell & weich, Ausholen, Butterweich) und Ein-/Ausblenden. Die Vorschau bewegt sich sofort mit. **„Am Clip ausprobieren“** legt sie probeweise auf den Clip, **„Speichern“** legt sie unter **Meine** ab.
+    - **＋ Aus Keyframes:** eine selbst mit Keyframes gebaute Bewegung speichern (am Anfang / am Ende / ganze Länge). Gespeichert wird die Bewegung **relativ** – sie passt auf jeden Clip, Sticker oder Text.
   - *Keyframe-Bewegung:* je Keyframe Gleichmäßig, Weich, Beschleunigen, Abbremsen, Federn, Elastisch oder Sprung.
   - *Presets:* Einstellungen eines Clips speichern (Farbe & Look, Effekt, Bewegung, Übergang, Klang, Tempo, Maske & Green Screen, Text-Stil – auswählbar) und per Tippen auf einen oder **mehrere markierte** Clips übertragen.
   - *Vorlagen:* markierte Clips (Sequenz) oder das ganze Projekt speichern; am Abspielkopf einfügen oder auf der Startseite unter *Vorlagen → ⭐ Meine* ein neues Projekt daraus machen.
   - *✎ Verwalten:* umbenennen und löschen.
-- **Mehr Medien speichern:** Beim Import bittet SeaCut um dauerhaften Speicher. Ein Tippen auf „nicht dauerhaft“/„dauerhaft“ auf der Startseite erklärt, wie du mehr Platz bekommst (als App auf den Home-Bildschirm, Platz am iPad schaffen, Aufräumen, ZIP-Sicherung). Neu importierbar: HEIC/HEIF, BMP, AIFF, CAF, 3GP – und unter *Eigene* ganze **Ordner** (am Computer). Große Videos bekommen am iPad bis 2 GB ihren Ton (iPhone bis 600 MB).
+- **Mehr Medien speichern:** Beim Import bittet easyCut um dauerhaften Speicher. Ein Tippen auf „nicht dauerhaft“/„dauerhaft“ auf der Startseite erklärt, wie du mehr Platz bekommst (als App auf den Home-Bildschirm, Platz am iPad schaffen, Aufräumen, ZIP-Sicherung). Neu importierbar: HEIC/HEIF, BMP, AIFF, CAF, 3GP – und unter *Eigene* ganze **Ordner** (am Computer). Große Videos bekommen am iPad bis 2 GB ihren Ton (iPhone bis 600 MB).
 - **Mischpult:** *Audio* → *🎚 Mischpult* (Profi-Modus: Arbeitsbereich *Audio*, oder ⌥M). Je Tonspur ein Fader (doppelt tippen = 0 dB), Balance, **M** = stumm, **S** = nur diese Spur. Die Balken zeigen beim Abspielen den Pegel. *Gesamt* hat einen Begrenzer (LIMIT leuchtet, wenn er eingreift). **„Lautstärke automatisch angleichen“** misst das ganze Video wie beim Export und stellt es auf die Lautheit von TikTok/Reels/YouTube (−14 LUFS).
 - **Zuschneiden/Spiegeln/Drehen:** Clip → *Zuschneiden*. **Standbild:** Video-Clip → *Standbild* (friert das Bild am Abspielkopf 3 s ein).
 - **Klang:** Ton-Clip → *Klang* (Equalizer, Hall, Echo …). **Lautstärke-Verlauf:** *Lautstärke* → „◆ Punkt am Abspielkopf“.
@@ -146,10 +148,14 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 4. **Untertitel-Modell** (45 MB) im selben Fenster laden.
 5. **Starten.** Handy ans Ladegerät, App offen lassen. *Pause* jederzeit; wird die App geschlossen, fragt sie beim nächsten Öffnen „Downloads fortsetzen?“.
 
-**Selbst erzeugen (ohne Internet):** Im selben Fenster unter „🛠 Selbst erzeugen“ berechnet SeaCut drei Pakete direkt auf dem Gerät – das geht auch an Bord:
+**Selbst erzeugen (ohne Internet):** Im **🗂 Data Center → Erzeugen** (oder im Download-Center unter „🛠 Selbst erzeugen“) berechnet easyCut Pakete direkt auf dem Gerät – das geht auch an Bord, und alles gehört dir (keine Lizenzfragen). Mit **„Probe“** siehst du erst ein paar Beispiele, mit **„Alle erzeugen“** kommt das ganze Paket:
 
 | Paket | Menge | ca. Größe |
 | --- | --- | --- |
+| Soundeffekte (Whoosh, Swipe, Hit, Riser, Drop, Klick, Pop, Ding, Erfolg, Fehler, Tippen, Kamera, Münze, Sprung, Power-up, Laser, Glitch, Herzschlag, Wind, Meer, Regen, Gewitter, Vögel, Raumklang …) | über 170 in 36 Arten | ~0,1 GB |
+| Hintergrundmusik in 7 Stimmungen (chill, lustig, episch, spannend, traurig, horror, elektronisch) | 35 Stücke | ~0,1 GB |
+| Sticker (Pfeile, Sprechblasen, Schilder, Markierungen, Formen, Gesichter, Symbole, Social-Buttons wie „Folgen“ und Glocke) | über 200 | ~0,1 GB |
+| Bewegte Overlays (Schnee, Regen, Funkeln, Bokeh, Lichtleck, Film-Korn, Konfetti, Herzen, Blasen, Glut, Sterne, Lens Flare, Glitch, VHS) und bewegte Video-Hintergründe (Verläufe, Sternenfeld, Tunnel, Formen, Linien, Netz, Meer) – nahtlos geloopt | ca. 50 | ~0,3 GB |
 | Übergänge (Graustufen-Masken: Wisch, Formen, Uhr, Jalousie, Kacheln, Tinte, Brand, Spirale, Wellen, Waben …) | 816 | ~0,3 GB |
 | Hintergründe & Texturen (Verläufe in 40 Farbwelten, Bokeh, Lichtstrahlen, Lichtlecks, Papier, Beton, Marmor, Holz …) | 1.050 | ~0,5 GB |
 | Looks (12 Looks × Wärme × Kontrast × Sättigung als .cube-Dateien) | 540 | ~0,5 GB |
@@ -176,22 +182,46 @@ Geladen wird **nur CC0** (Freesound, Openverse) bzw. **Pixabay Content License**
 
 ### Variante B – PC-Downloader (schneller, für große Mengen)
 
-Ein Node-Skript auf dem PC/Mac lädt dieselben Pakete und packt sie als ZIP (je max. 2 GB) mit `library.json`. Die ZIPs kommen per AirDrop, USB-Stick oder Dateien-App aufs Handy. In SeaCut dann: **📦 Mediathek → ZIP-Paket importieren** – die App entpackt streamend direkt in den Speicher, ohne alles in den RAM zu laden. → Anleitung: [`../downloader/README.md`](../downloader/README.md)
+Ein Node-Skript auf dem PC/Mac lädt dieselben Pakete und packt sie als ZIP (je max. 2 GB) mit `library.json`. Die ZIPs kommen per AirDrop, USB-Stick oder Dateien-App aufs Handy. In easyCut dann: **🗂 Data Center → Importieren → ZIP-Paket** – die App entpackt streamend direkt in den Speicher, ohne alles in den RAM zu laden. → Anleitung: [`../downloader/README.md`](../downloader/README.md)
 
 Dort gibt es auch `npm run model`. Das erzeugt das Untertitel-Modell als ZIP, das du im Download-Center unter „Aus ZIP“ übernimmst.
+
+### Variante C – Empfohlene kostenlose Quellen (selbst herunterladen)
+
+Diese Seiten sind kostenlos und rechtlich sicher, auch für TikTok. Am besten zu Hause im WLAN auf dem iPad/iPhone herunterladen (landet in der Dateien-App unter „Downloads“) und dann in easyCut importieren. Die Liste steht auch in der App: **🗂 Data Center → Importieren**.
+
+| Quelle | Was gibt es dort? | Lizenz | Wohin in easyCut? |
+| --- | --- | --- | --- |
+| [Pixabay API-Schlüssel](https://pixabay.com/api/docs/) | Schaltet tausende Videos/Bilder im Download-Center frei | Pixabay-Lizenz | Download-Center → Schlüssel |
+| [Freesound API-Schlüssel](https://freesound.org/apiv2/apply) | Riesige Geräusch-Sammlung im Download-Center | nur CC0 wird geladen | Download-Center → Schlüssel |
+| [Pixabay Musik](https://pixabay.com/music/) | Hintergrundmusik nach Stimmung (MP3) | Pixabay-Lizenz | Data Center → Importieren → Dateien |
+| [Pixabay Soundeffekte](https://pixabay.com/sound-effects/) | Übergangs-, Bewegungs-, Klick-Geräusche | Pixabay-Lizenz | Data Center → Importieren → Dateien |
+| [Mixkit Soundeffekte](https://mixkit.co/free-sound-effects/) | Sehr saubere Whooshes, Swipes, UI-Klicks | Mixkit-Lizenz (ohne Namensnennung) | Data Center → Importieren → Dateien |
+| [Mixkit Musik](https://mixkit.co/free-stock-music/) | Kurze moderne Stücke für Reels/TikToks | Mixkit-Lizenz | Data Center → Importieren → Dateien |
+| [Mixkit Videos](https://mixkit.co/free-stock-video/) | Hochkant- und Querformat-Clips | Mixkit-Lizenz | Data Center → Importieren → Dateien |
+| [Kenney Audio](https://kenney.nl/assets/category:Audio) | Hunderte Klick-/Interface-/Spiel-Geräusche als ZIP | CC0 | Data Center → Importieren → ZIP-Paket |
+| [Coverr](https://coverr.co) | Stimmungsvolle Video-Hintergründe | Coverr-Lizenz | Data Center → Importieren → Dateien |
+| [Google Fonts](https://fonts.google.com) | Über 1.500 Schriftarten | SIL Open Font License | Startseite → Text & Schriften → Schrift importieren |
+
+> Hinweis: Kenney liefert Geräusche als `.ogg`. Ältere iOS-Versionen spielen das nicht ab – dann die Dateien am PC in `.mp3`/`.wav` umwandeln oder lieber Mixkit/Pixabay nehmen.
 
 ---
 
 ## 5. Speicher, Backup & Wiederherstellung
 
 - **⚙️ Einstellungen → 📊 Was belegt wie viel Platz?** zeigt Mediathek (je Kategorie), Exporte, Vorschaubilder, Schriften/LUTs, Projekte, Sicherungsstände, KI-Modell und die Offline-Kopie der App. Export-Kopien und alte Sicherungsstände lassen sich dort direkt löschen.
-- **📦 Mediathek** zeigt die **Belegung pro Kategorie** und alle **Pakete** – einzeln löschbar.
+- **🗂 Data Center** (Startseite) ist die Zentrale für alle Materialien. Fünf Bereiche:
+  - **Übersicht:** Belegung pro Kategorie und alle Pakete (einzeln löschbar). Antippen einer Kategorie springt direkt zum Verwalten.
+  - **Verwalten:** alle Medien nach Kategorie. **Sortieren** nach Name, neueste, älteste, Größe oder Länge. **Auswählen** antippen → mehrere Medien markieren → gemeinsam **löschen**, **umbenennen** oder **ersetzen**. Mit **⋯** an einem Medium: umbenennen, Datei ersetzen (z. B. bessere Version), löschen, Favorit, Ausschnitt. **Sounds und Musik** kannst du dort direkt **anhören** und ihre **Art/Stimmung ändern** (z. B. ein Geräusch zu „whoosh“ oder ein Lied von „episch“ zu „chill“). Mit **Auswählen → Verschieben** geht das auch für viele auf einmal – so sortierst du eigene Downloads schnell ein. Vor dem Löschen warnt easyCut, wenn ein Projekt das Medium noch benutzt.
+  - **Erzeugen:** Sounds, Musik, Sticker, bewegte Overlays, Hintergründe, Übergänge und Looks direkt auf dem Gerät berechnen (siehe oben).
+  - **Importieren:** einzelne **Dateien**, einen **ganzen Ordner** oder ein **ZIP-Paket** – easyCut erkennt selbst, ob es Musik, Geräusch, Video oder Bild ist. Dazu eine Liste **empfohlener kostenloser Quellen** mit Links (siehe unten).
+  - **Sicherung:** sichern, wiederherstellen, Dateien prüfen.
 - **Projektpaket:** Startseite → ⋯ an einem Projekt → *Als Projektpaket exportieren* – eine `.seacut`-Datei mit Projekt und deinen eigenen Aufnahmen. Auf einem anderen Gerät: *Projekt importieren*.
 - **💾 Sichern:** Projekte und Mediathek-Daten (Titel, Tags, Lizenzen …) als ZIP in die Dateien-App. **„Sichern + eigene Medien“** packt zusätzlich deine Aufnahmen und Importe mit hinein.
 - **♻️ Wiederherstellen:** Sicherung auswählen – Projekte und Einträge kommen zurück.
 - **🔍 Dateien prüfen:** findet Einträge, deren Datei fehlt (z. B. wenn iOS Speicher freigegeben hat) und räumt sie auf. Pakete danach einfach erneut importieren/laden.
 
-> Tipp: Vor der Reise einmal sichern. Wenn du SeaCut vom Home-Bildschirm löschst, sind alle Daten weg.
+> Tipp: Vor der Reise einmal sichern. Wenn du easyCut vom Home-Bildschirm löschst, sind alle Daten weg.
 
 ---
 
@@ -199,10 +229,10 @@ Dort gibt es auch `npm run model`. Das erzeugt das Untertitel-Modell als ZIP, da
 
 Zu Hause durchspielen, bevor es losgeht:
 
-1. [ ] SeaCut mit Internet öffnen, warten bis **„✈️ offline bereit“**. Im Download-Center: einige Pakete + **Untertitel-Modell** geladen.
+1. [ ] easyCut mit Internet öffnen, warten bis **„✈️ offline bereit“**. Im Download-Center: einige Pakete + **Untertitel-Modell** geladen.
 2. [ ] App komplett schließen (in der App-Übersicht nach oben wischen).
 3. [ ] **Flugmodus an** – auch WLAN aus.
-4. [ ] SeaCut vom Home-Bildschirm öffnen → Startseite erscheint.
+4. [ ] easyCut vom Home-Bildschirm öffnen → Startseite erscheint.
 5. [ ] **„📝 Aus Vorlage“ → „Mystery-Story“** (oder „＋ Neues Projekt“).
 6. [ ] **Mediathek** → Bilder/Videos antippen, bis die Timeline ca. **60 Sekunden** lang ist.
 7. [ ] **Audio** → **Musik** (z. B. Stimmung „spannend“) hinzufügen.
@@ -273,7 +303,7 @@ WHISPER_DIR=… node tests/subtitles-e2e.mjs         # Untertitel offline (brauc
 
 **Deployment (GitHub Pages):** `.github/workflows/pages.yml` baut bei jedem Push auf den Standard-Branch (oder `main`) und veröffentlicht
 - `https://<nutzer>.github.io/<repo>/` → NOVA ARCADE
-- `https://<nutzer>.github.io/<repo>/seacut/` → SeaCut (Vite `BASE_PATH`, Service Worker gilt nur für diesen Pfad)
+- `https://<nutzer>.github.io/<repo>/seacut/` → easyCut (Vite `BASE_PATH`, Service Worker gilt nur für diesen Pfad)
 
 Einmalig im Repo: *Settings → Pages → Source: GitHub Actions*. `.github/workflows/tests.yml` prüft jeden PR (Typecheck, Vitest, Build, Downloader-Test). Vercel geht weiterhin (`vercel.json`, Root Directory `video-editor`).
 

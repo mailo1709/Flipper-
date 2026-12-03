@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SeaCut Asset-Downloader – lädt nur CC0-/Pixabay-lizenzierte Medien über offizielle APIs
+// easyCut Asset-Downloader – lädt nur CC0-/Pixabay-lizenzierte Medien über offizielle APIs
 import { resolve } from 'node:path';
 import { loadEnv, loadConfig, ROOT, readJson, fmtBytes } from './util.mjs';
 import { runDownload } from './download.mjs';
@@ -29,7 +29,7 @@ function status() {
 
 switch (cmd) {
   case 'download':
-    console.log(`SeaCut Asset-Downloader · ffmpeg: ${FFMPEG}`);
+    console.log(`easyCut Asset-Downloader · ffmpeg: ${FFMPEG}`);
     console.log(`Schlüssel: Pixabay ${process.env.PIXABAY_API_KEY ? '✓' : '✗'} · Freesound ${process.env.FREESOUND_API_KEY ? '✓' : '✗'} · Openverse ${process.env.OPENVERSE_CLIENT_ID ? '✓ (Login)' : '○ (anonym)'}`);
     await runDownload(cfg, outDir, { only: args.only });
     status();

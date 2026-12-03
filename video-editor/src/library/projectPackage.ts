@@ -63,7 +63,7 @@ export async function importProjectPackage(file: File, onProgress?: (s: string) 
   }
   await chain;
   const j = JSON.parse(json || '{}');
-  if (j.format !== 'seacut-project') throw new Error('Keine SeaCut-Projektdatei');
+  if (j.format !== 'seacut-project') throw new Error('Keine easyCut-Projektdatei');
   const peaks = new Map<string, number[]>((j.peaks || []).map((x: any) => [x.id, x.peaks]));
   // Nur fehlende Mediathek-Einträge ergänzen
   const incoming: Asset[] = j.assets || [];

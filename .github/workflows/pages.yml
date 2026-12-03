@@ -1,8 +1,8 @@
-name: Deploy NOVA ARCADE + SeaCut to GitHub Pages
+name: Deploy NOVA ARCADE + easyCut to GitHub Pages
 
 # Bei jedem Push auf den Standard-Branch (oder main) wird automatisch veröffentlicht:
 #   https://<nutzer>.github.io/<repo>/          → NOVA ARCADE
-#   https://<nutzer>.github.io/<repo>/seacut/   → SeaCut Video-Editor (PWA)
+#   https://<nutzer>.github.io/<repo>/seacut/   → easyCut Video-Editor (PWA)
 on:
   push:
     branches: ["main", "claude/moderne-easycut-app-7zv3hi", "claude/moderne-flipper-app-7zv3hi"]
@@ -32,7 +32,7 @@ jobs:
       - name: Setup Pages
         id: pages
         uses: actions/configure-pages@v5
-      - name: SeaCut bauen
+      - name: easyCut bauen
         working-directory: video-editor
         env:
           # z. B. /Flipper-/seacut/ – Service Worker und Manifest gelten dann genau für diesen Pfad

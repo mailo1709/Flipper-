@@ -52,7 +52,7 @@ export async function fetchRetry(url, opts = {}, { limiter, tries = 5, label = '
     try {
       const ctl = new AbortController();
       const to = setTimeout(() => ctl.abort(), opts.timeout ?? 120000);
-      const res = await fetch(url, { ...opts, signal: ctl.signal, headers: { 'User-Agent': 'SeaCut-Asset-Downloader/1.0', ...(opts.headers || {}) } });
+      const res = await fetch(url, { ...opts, signal: ctl.signal, headers: { 'User-Agent': 'easyCut-Asset-Downloader/1.0', ...(opts.headers || {}) } });
       clearTimeout(to);
       if (res.status === 429 || res.status === 503) {
         const ra = Number(res.headers.get('retry-after')) || delay / 1000;

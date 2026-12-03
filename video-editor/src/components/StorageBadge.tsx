@@ -45,12 +45,12 @@ function StorageHelp({ info, onClose }: { info: StorageInfo; onClose: () => void
     <Modal title="💾 Mehr Platz für Medien" onClose={onClose}>
       <div className="flex flex-col gap-3 text-sm" data-testid="storage-help">
         <p>{info.persisted ? <>✅ Der Speicher ist <b>dauerhaft</b> – das iPad löscht deine Medien nicht von selbst.</> : <>⚠️ Der Speicher ist noch <b>nicht dauerhaft</b>. Bei sehr wenig freiem Platz dürfte Safari Medien entfernen.</>}</p>
-        <p>Platz für SeaCut gerade: <b>{fmtBytes(Math.max(0, info.quota - info.usage))}</b> frei von {fmtBytes(info.quota)}. Wie viel möglich ist, entscheidet iPadOS nach dem freien Speicher deines Geräts.</p>
+        <p>Platz für easyCut gerade: <b>{fmtBytes(Math.max(0, info.quota - info.usage))}</b> frei von {fmtBytes(info.quota)}. Wie viel möglich ist, entscheidet iPadOS nach dem freien Speicher deines Geräts.</p>
         <ol className="list-decimal pl-5 flex flex-col gap-1.5 text-slate-300">
-          <li><b>Als App installieren:</b> In Safari auf <b>Teilen → Zum Home-Bildschirm</b>. Installiert bekommt SeaCut deutlich mehr Platz und dauerhaften Speicher.</li>
-          <li><b>Platz auf dem iPad schaffen:</b> Einstellungen → Allgemein → iPad-Speicher. Je mehr dort frei ist, desto mehr darf SeaCut speichern.</li>
-          <li><b>Aufräumen in SeaCut:</b> Einstellungen → „Was belegt wie viel Platz?“ – alte Export-Kopien und Sicherungsstände löschen.</li>
-          <li><b>Sichern:</b> Medienbibliothek → Sicherung als ZIP in die Dateien-App. So kannst du Pakete auch auslagern und später wieder importieren.</li>
+          <li><b>Als App installieren:</b> In Safari auf <b>Teilen → Zum Home-Bildschirm</b>. Installiert bekommt easyCut deutlich mehr Platz und dauerhaften Speicher.</li>
+          <li><b>Platz auf dem iPad schaffen:</b> Einstellungen → Allgemein → iPad-Speicher. Je mehr dort frei ist, desto mehr darf easyCut speichern.</li>
+          <li><b>Aufräumen in easyCut:</b> Einstellungen → „Was belegt wie viel Platz?“ – alte Export-Kopien und Sicherungsstände löschen.</li>
+          <li><b>Sichern:</b> Data Center → Sicherung → Sicherung als ZIP in die Dateien-App. So kannst du Pakete auch auslagern und später wieder importieren.</li>
         </ol>
         <button className="btn-primary self-end" onClick={onClose}>Verstanden</button>
       </div>
