@@ -12,6 +12,7 @@ import { startReminders } from './planner/planner';
 import { useEffect, useState } from 'react';
 import { interruptedDownloads } from './downloads/center';
 import CameraStudio from './components/camera/CameraStudio';
+import PlanBar from './components/ai/PlanBar';
 import { storageInfo, fmtBytes } from './storage/persist';
 import { toast } from './store/uiStore';
 
@@ -57,6 +58,7 @@ export default function App() {
       <PlannerModal />
       {modal === 'camera' && <CameraStudio code={camCode} onClose={() => { setCamCode(undefined); useUI.getState().setModal(null); }} />}
       <ItemSheet />
+      <PlanBar />
       {modal === 'downloads' && <DownloadCenter autoResume={resumeNow} onClose={() => { setResumeNow(undefined); useUI.getState().setModal(null); }} />}
       <div className="fixed left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 items-center pointer-events-none" style={{ top: "calc(env(safe-area-inset-top) + 56px)" }}>
         {toasts.map((t) => (

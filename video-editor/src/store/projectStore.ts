@@ -210,16 +210,19 @@ export function lastOpenProject(): string | null {
 }
 
 let saveTimer: any = null;
+/** Während eine KI-Vorschau läuft, nicht automatisch speichern (sonst landet ein unbestätigter Stand in der Datenbank) */
+let saveHold = false;
+export function holdSave(on: boolean) { saveHold = on; if (on) clearTimeout(saveTimer); }
 /** Autosave: 800 ms nach der letzten Änderung speichern; alle paar Minuten ein Sicherungsstand */
 useProject.subscribe((s, prev) => {
   if (s.project?.id !== prev.project?.id) {
     markOpen(s.project?.id ?? null);
     if (s.project) { lastVersionJson = ''; lastVersionAt = 0; snapshotVersion(true).catch(console.error); }
   }
-  if (s.project && s.dirty && (s.project !== prev.project)) {
+  if (s.project && s.dirty && !saveHold && (s.project !== prev.project)) {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => { saveNow().catch(console.error); snapshotVersion().catch(console.error); }, 800);
   }
 });
-window.addEventListener('pagehide', () => { if (useProject.getState().dirty) saveNow(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && useProject.getState().dirty) saveNow(); });
+window.addEventListener('pagehide', () => { if (!saveHold && useProject.getState().dirty) saveNow(); });
+document.addEventListener('visibilitychange', () => { if (!saveHold && document.hidden && useProject.getState().dirty) saveNow(); });

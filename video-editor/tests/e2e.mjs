@@ -1516,9 +1516,37 @@ try {
       const n = await page.locator('[data-testid=cmd-answer]').count();
       await page.fill('[data-testid=cmd-input]', q); await page.click('[data-testid=cmd-send]');
       await page.waitForFunction((n) => document.querySelectorAll('[data-testid=cmd-answer]').length > n, n, { timeout: 120000 });
-      return page.locator('[data-testid=cmd-answer]').first().innerText();
+      const a = await page.locator('[data-testid=cmd-answer]').first().innerText();
+      if (await page.locator('[data-testid=plan-bar]').count()) { await page.click('[data-testid=plan-apply]'); await page.waitForSelector('[data-testid=plan-bar]', { state: 'detached' }); }
+      return a;
     };
     await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-befehl]');
+    // Vorschau: Verwerfen ändert nichts, „Als neue Version“ legt ein neues Projekt an, nur gewählte Spuren
+    const pv0 = await saved();
+    await page.fill('[data-testid=cmd-input]', 'Mach das Video 20 Sekunden lang und die Musik leiser'); await page.click('[data-testid=cmd-send]');
+    await page.waitForSelector('[data-testid=plan-bar]', { timeout: 120000 });
+    await page.click('[data-testid=plan-details]');
+    const pItems = await page.locator('[data-testid=plan-list] li').count();
+    await page.click('[data-testid=plan-before]'); await page.click('[data-testid=plan-after]');
+    await page.click('[data-testid=plan-discard]'); await page.waitForSelector('[data-testid=plan-bar]', { state: 'detached' });
+    const pv1 = await saved();
+    pItems > 0 && JSON.stringify(pv1.clips) === JSON.stringify(pv0.clips) ? ok(`Vorschau zeigt ${pItems} Änderungen; Verwerfen lässt das Projekt unverändert`) : fail('Vorschau/Verwerfen');
+    const nProj = await page.evaluate(async () => (await new Promise((r) => { const q = indexedDB.open('seacut'); q.onsuccess = () => { const t = q.result.transaction('projects').objectStore('projects').count(); t.onsuccess = () => r(t.result); }; })));
+    await page.fill('[data-testid=cmd-input]', 'Mach das Video 20 Sekunden lang und die Musik leiser'); await page.click('[data-testid=cmd-send]');
+    await page.waitForSelector('[data-testid=plan-bar]', { timeout: 120000 });
+    await page.click('[data-testid=plan-new]'); await page.waitForSelector('[data-testid=plan-bar]', { state: 'detached' });
+    // neue Version prüfen und wieder entfernen (damit die folgenden Tests das geöffnete Projekt lesen)
+    const nv = await page.evaluate(async () => (await new Promise((r) => { const q = indexedDB.open('seacut'); q.onsuccess = () => { const st = q.result.transaction('projects', 'readwrite').objectStore('projects'); const g = st.getAll(); g.onsuccess = () => { const all = g.result.sort((a, b) => b.updatedAt - a.updatedAt); st.delete(all[0].id); r({ n: all.length, name: all[0].name, clips: all[0].data.clips.length }); }; }; })));
+    const nProj2 = nv.n;
+    const pv2 = await saved();
+    nProj2 === nProj + 1 && /–/.test(nv.name) && nv.clips !== pv0.clips.length && JSON.stringify(pv2.clips) === JSON.stringify(pv0.clips) ? ok('„Als neue Version“: neues Projekt angelegt, aktuelles unverändert') : fail(`Neue Version: ${nProj} → ${nProj2}, Clips ${pv0.clips.length} → ${pv2.clips.length}, diff ${pv2.clips.filter((c) => JSON.stringify(c) !== JSON.stringify(pv0.clips.find((x) => x.id === c.id))).map((c) => c.track + ':' + JSON.stringify(c).slice(0, 200)).join(' | ')}`);
+    await page.fill('[data-testid=cmd-input]', 'Mach das Video 20 Sekunden lang und die Musik leiser'); await page.click('[data-testid=cmd-send]');
+    await page.waitForSelector('[data-testid=plan-bar]', { timeout: 120000 });
+    await page.click('[data-testid=plan-scope-video]'); await page.click('[data-testid=plan-apply]'); await page.waitForSelector('[data-testid=plan-bar]', { state: 'detached' });
+    const pv3 = await saved();
+    JSON.stringify(pv3.clips.filter((c) => c.track === 'video')) === JSON.stringify(pv0.clips.filter((c) => c.track === 'video')) && pv3.clips.some((c) => c.track === 'music' && c.ai) && !pv0.clips.some((c) => c.track === 'music' && c.ai) ? ok('Nur gewählte Spuren übernommen (Musik ja, Video nein)') : fail('Spur-Auswahl');
+    await page.click('[data-testid=cmd-undo]');
+    JSON.stringify((await saved()).clips) === JSON.stringify(pv0.clips) ? ok('Übernommene Vorschau mit einem ↶ zurückgenommen') : fail('Plan-Undo');
     const a1 = await ask('Mach das Video 20 Sekunden lang und die Musik leiser');
     pd = await saved();
     const v20 = pd.clips.filter((c) => c.track === 'video').reduce((t, c) => t + c.duration, 0);
@@ -1637,6 +1665,7 @@ try {
     const hook = page.locator('[data-testid=assist-hook] [data-testid=assist-apply]');
     if (await hook.count()) {
       await hook.click();
+      await page.waitForSelector('[data-testid=plan-bar]', { timeout: 20000 }); await page.click('[data-testid=plan-apply]');
       await page.waitForSelector('[data-testid=assist-hook] .text-ok', { timeout: 20000 });
       pd = await saved();
       pd.clips.length === clipsBefore + 1 ? ok('Vorschlag „Titel in den ersten Sekunden“ angewendet') : fail('Assistent-Anwenden');
@@ -1651,7 +1680,8 @@ try {
     const tr = page.locator('[data-testid=assist-trans] [data-testid=assist-apply]');
     if (await tr.count()) {
       const before = (await saved()).clips.filter((c) => c.transitionIn).length;
-      await tr.click(); await page.waitForSelector('[data-testid=assist-trans] .text-ok', { timeout: 20000 });
+      await tr.click(); await page.waitForSelector('[data-testid=plan-bar]', { timeout: 20000 }); await page.click('[data-testid=plan-apply]');
+      await page.waitForSelector('[data-testid=assist-trans] .text-ok', { timeout: 20000 });
       const after = (await saved()).clips.filter((c) => c.transitionIn).length;
       after > before ? ok(`Assistent: Übergänge an harten Schnitten gesetzt (${before} → ${after})`) : fail('Übergänge-Vorschlag');
       await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click();

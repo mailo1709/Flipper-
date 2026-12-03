@@ -1,0 +1,125 @@
+# Creator Suite – Bestandsanalyse und Entwicklungsplan
+
+Stand: Dezember 2026. Dies ist der Plan, noch keine Umsetzung. Er wurde ehrlich am vorhandenen Code geprüft.
+
+## Wichtige Vorbemerkung: Was die App technisch ist
+
+easyCut ist **keine native iPad-App (Swift)**, sondern eine **Web-App (PWA)**, die in Safari läuft. Daraus folgt:
+
+- **Core ML und Vision (Apple) sind nicht nutzbar.** Für KI-Aufgaben stehen nur WebGL/WebGPU, WebAssembly und ONNX-Modelle im Browser zur Verfügung. Bereits im Einsatz sind:
+  - Whisper für Untertitel
+  - Freistellen von Personen
+  - CLIP-Bild-KI
+  - Piper für die Vorlesestimme
+- **Dynamisch ausführbarer Code aus einem „Marketplace“** ist auf iPadOS für native Apps verboten. Für eine Web-App ist er ein Sicherheitsrisiko. Erweiterungen sind deshalb nur als **Datenpakete** möglich, nicht als Programmcode. Beispiele: LUTs, Schriften, Sounds, Vorlagen, Presets, Modelle.
+- **Externe SSDs** sind nur über „Teilen → In Dateien sichern“ und ZIP-Import nutzbar (siehe `STATUS.md`).
+- **Ein großes Sprachmodell lokal** (z. B. für frei formulierte Anweisungen) bräuchte 1–4 GB und WebGPU. Auf dem iPad ist das möglich, aber langsam. Auf dem iPhone ist es instabil. Die vorhandene Lösung ist regelbasiert: Deutsch, 0 MB, sofort.
+
+Mit einem Umbau auf eine native App wären Core ML, Vision und der direkte SSD-Zugriff möglich. Das wäre aber ein **Neubau**, und du hast ausdrücklich gesagt, dass die App nicht neu gebaut werden soll. Dafür bräuchte es außerdem einen Mac mit Xcode und ein Apple-Entwicklerkonto.
+
+## Phase A – Was schon da ist (Wiederverwendung statt Neubau)
+
+| Baustein im Code | Was er kann | Nutzen für |
+| --- | --- | --- |
+| `ai/analyze.ts`, `library/ai/analysis.ts` | Bildproben, Bewegung, Szenenwechsel, Stille. Ergebnisse werden **zwischengespeichert**. | 01, 02, 05, 13 |
+| `ai/director.ts`, `store/directorActions.ts` | Auto-Schnitt auf Ziellänge, Stile, Takt, Zooms, Musik, SFX. Erzeugt nur neue Clips. | 01, 04, 13 |
+| `ai/commands.ts`, `store/commandActions.ts` | Deutsche Anweisungen, regelbasiert, ohne Internet | 01, 11 |
+| `store/assistActions.ts` | Vorschläge mit Haken. Jede Änderung ist ein normaler Rückgängig-Schritt. | 08, 11, 12 |
+| `vision/clipModel.ts`, `vision/tagger.ts` | CLIP-Bild-KI (Download-Paket): Bilder mit Text beschreiben bzw. vergleichen | 02 |
+| `library/search.ts`, `library/duplicates.ts` | Schnelle Suche über Stichwörter und Indizes, Duplikate per SHA-256 | 02, 08 |
+| `library/bpm.ts`, Beat-Sync | Tempo, Beats | 05 |
+| Whisper (`subtitles/`) | Gesprochenes erkennen, mit Wortzeiten | 01, 04, 13 |
+| Freistellen, Masken, Tracking | Person freistellen, Bewegung verfolgen | 03, 09 |
+| `library/projectCheck.ts`, `storageReport.ts` | Fehlende Medien, Speicher | 08 |
+| `components/editor/formatMath.ts`, Export-Profile | Freies Format, Füllen/Ganz zeigen, Profile | 09 |
+| Teleprompter, Kamera-Studio | Takes, Szenenliste aufgenommen/fehlt, Pegel/Clipping | 07 |
+| Vorlagen, Presets, eigene Animationen | Speichern von Stilen | 06 |
+| Generatoren und Download-Center | Pakete installieren und löschen | 10 |
+
+**Schwächen, die heute schon bekannt sind:**
+- Die Analyse sieht nur Helligkeit, Farbe, Bewegung und Ton. **Objekte und Personen werden nur mit dem CLIP-Paket erkannt.**
+- Es gibt keine gemeinsame „AI Engine“-Schicht. Jede Funktion ruft ihre Analyse selbst auf (der Cache ist aber gemeinsam).
+- Anweisungen verstehen nur bekannte Satzmuster.
+
+## Phase B – Machbarkeit der 13 Funktionen
+
+Legende: **Offline** = ✅ / 🟡 (nur nach einmaligem Modell-Download). **Kosten** = laufende Kosten (keine Cloud → 0 €). **Aufwand** = S / M / L / XL.
+
+| # | Funktion | Machbar im Browser | Aufwand | Offline | Mehrwert | Bemerkung |
+| --- | --- | --- | --- | --- | --- | --- |
+| 01 | AI Director | ✅ größtenteils vorhanden | M | ✅ | hoch | Fehlt noch: „beste Takes“ über Whisper-Text, Hook am Anfang / Überraschung am Ende, Ergebnis immer als **neue Projektversion** statt Überschreiben |
+| 02 | Smart Asset Finder | 🟡 | M | 🟡 CLIP (~90 MB) | sehr hoch | Satzsuche per CLIP-Text-Bild-Vergleich, ähnliche Aufnahmen, gemeinsamer Index. „Nacht + Regen + Autos“ ist mit CLIP realistisch. Personen werden **nicht** per Gesicht identifiziert. |
+| 11 | Timeline Copilot | ✅ | M | ✅ | sehr hoch | Vorhandene Anweisungen ausbauen: **Vorschau als Liste der Änderungen, auf Spuren beschränken, Bestätigen, ein Rückgängig-Schritt, „zweite Version“ = Kopie des Projekts** |
+| 06 | Creator Memory | ✅ | S–M | ✅ | hoch | Zählt, welche Untertitelstile, Schriften, Übergänge usw. benutzt werden. Bei neuen Projekten gibt es Vorschläge. Eigene Seite zum Ansehen und Löschen. |
+| 05 | Audio DNA | ✅ | M | ✅ | hoch | Vorhanden: Beats und BPM. Neu: Lautstärkeverlauf → Drops, Aufbau, Abschnitte; Musik an Abschnittsgrenzen kürzen (das Original bleibt). Schnitte auf Beats gibt es schon. |
+| 08 | Project Doctor | ✅ | S–M | ✅ | hoch | Bündelt die vorhandenen Prüfungen, dazu Clipping, fps-Mischung, Lücken, Exportgrenzen. Reparatur nur nach Freigabe. |
+| 09 | Multi-Format Factory | ✅ | M–L | ✅ | hoch | Fehlt noch: **Bildausschnitt je Format folgt der Person** (Freistellmaske bzw. Tracking), Texte in sichere Zonen, Batch-Export mehrerer Formate nacheinander |
+| 12 | Editing Simulator | ✅ | S–M | ✅ | mittel | Vorschau klein, ohne Ton, mit Plattform-Rand. Prüft Textgröße, Kontrast, Lautheit und Bitrate. Bericht mit Vorschlägen. |
+| 13 | Content Repurposing | ✅ | M | ✅ | hoch | Nutzt Director und Whisper: Highlights nach Sprache, Bewegung und Lautstärke, Teaser, Zitatgrafik aus Untertitelsätzen |
+| 04 | Viral Hook Lab | ✅ | M | ✅ | mittel | 3–5 Varianten des Anfangs als eigene Projektversionen, Vergleich nebeneinander, Varianten-Export. Performance-Daten nur als **CSV-Import** (TikTok-Statistik). Keine Versprechen. |
+| 07 | Live Edit Companion | 🟡 | M | ✅ | mittel | Schärfe (Kantenmaß), Belichtung (Histogramm) und Pegel/Clipping in der Live-Vorschau sind möglich. Teleprompter-Szenenliste und Takes gibt es schon. Manuelle Kamerasteuerung ist in Safari ⛔. |
+| 03 | Scene Rebuilder | 🟡 | XL | 🟡 | mittel | Freistellen und Hintergrund tauschen gibt es schon. Himmel tauschen ist machbar (Himmelsmaske). **Objekte entfernen und Bild erweitern** bräuchten Inpainting-Modelle (≥ 200 MB, auf dem iPad sehr langsam, bei Video kaum stabil). Machbar wären nur einzelne Bilder, als Experiment. |
+| 10 | Marketplace | 🟡 | M | ✅ | mittel | Nur als **Datenpakete** (siehe oben) mit Version, Kompatibilität, Installieren, Aktualisieren, Deinstallieren und eigenen `.ecpack`-Paketen. Kein Online-Shop ohne Server. |
+
+## Phase C – Architektur (gemeinsame Bausteine)
+
+1. **`ai/engine.ts` – gemeinsame KI-Schicht**
+   - Eine Funktion `analyzeAsset(id, needs[])` liefert Bild-, Ton-, Sprach- und CLIP-Ergebnisse.
+   - Jede Datei wird **einmal** analysiert. Das Ergebnis kommt in die Datenbank-Tabelle `analysis`, versioniert.
+   - Es gibt eine Warteschlange mit Fortschritt, Abbrechen und Fortsetzen nach Neustart.
+   - Die Qualität ist einstellbar: schnell / gründlich.
+2. **Model Manager**
+   - Baut auf dem vorhandenen Download-Center auf (Whisper, CLIP, Piper, Freistellen).
+   - Neu ist eine Kompatibilitätsprüfung: WebGPU, freier Speicher, Gerät.
+3. **Änderungs-Plan (`EditPlan`)**
+   - Director, Copilot, Doctor, Hook Lab und Repurposing liefern alle eine **Liste geplanter Änderungen**. Diese Liste wird angezeigt, kann auf Spuren eingeschränkt und bestätigt werden.
+   - Danach wird sie als **ein** Rückgängig-Schritt angewendet oder als **neue Projektversion** gespeichert.
+   - Bestehende Projekte werden nie stillschweigend überschrieben.
+4. **Creator Memory**
+   - Neue Tabelle `prefs` mit Zählern und Einstellungen. Sie wird nur lokal gespeichert, ist abschaltbar und löschbar.
+5. **Datenbank**
+   - Dexie-Version +1 mit den Tabellen `analysis`, `prefs` und `packs` (Versionen).
+   - Die Migration ist rein additiv, vorhandene Daten bleiben unverändert.
+6. **UI**
+   - Keine neuen Menü-Ebenen. Alles kommt in das vorhandene **KI-Studio** (Tabs) und die **Befehlspalette** (⌘K, Magic Keyboard).
+   - Ein Fortschrittsbalken für KI-Aufgaben steht in der Kopfzeile.
+7. **Tests**
+   - Unit-Tests für jede Rechenlogik (Plan, Memory, Audio-Abschnitte, Format-Ausschnitt).
+   - Ein e2e-Schritt je Funktion im vorhandenen Browser-Test.
+
+**Cloud:** Optional ist das nur später sinnvoll, z. B. für frei formulierte Anweisungen über eine Sprach-API. Dann gäbe es eine Kostenanzeige und einen eigenen API-Schlüssel. Standard bleibt: **alles lokal, 0 €.**
+
+## Phase D – Reihenfolge
+
+| Schritt | Inhalt | Grund |
+| --- | --- | --- |
+| 1 | Gemeinsame KI-Schicht + EditPlan (Vorschau / Bestätigen / Undo / neue Version) | Alles Weitere baut darauf auf |
+| 2 | **Timeline Copilot** | Größter Alltagsnutzen, Grundlage ist schon da |
+| 3 | **AI Director 2** (beste Takes, Hook, Ende, Textanweisung, neue Version) | Nutzt 1 und 2 |
+| 4 | **Smart Asset Finder** (CLIP-Satzsuche, ähnliche Aufnahmen, Timeline-Drag) | Gemeinsamer Index aus 1 |
+| 5 | **Creator Memory** | Klein, fließt danach in alles ein |
+| 6 | **Audio DNA** | Wird von Director, Hook Lab und Repurposing genutzt |
+| 7 | **Project Doctor** + Editing Simulator | Fast nur Bündelung vorhandener Prüfungen |
+| 8 | **Multi-Format Factory** | Braucht Tracking bzw. Freistellung |
+| 9 | Repurposing, Hook Lab | Kombinieren 3, 6 und 8 |
+| 10 | Live Companion, Marketplace (Datenpakete) | Unabhängig |
+| 11 | Scene Rebuilder: Himmel tauschen; Objekt entfernen nur als Bild-Experiment | Größtes Risiko, kleinster Ertrag |
+
+## Grobe Größenordnung
+
+- **Schritte 1–7:** etwa 4–6 Arbeitsetappen im bisherigen Umfang.
+- **Schritte 8–11:** noch einmal etwa 4–5.
+- Jede Etappe endet mit Build, Tests (Unit + Browser-Test Handy/Tablet), einem Update dieser Datei und deinem „Ja, merge“.
+
+## Fortschritt
+
+- **Schritt 1 erledigt (Grundlage):** Änderungen aus „Anweisungen“ und „Assistent“ erscheinen zuerst als **Vorschau**. Die Vorschau bietet:
+  - Vorher/Nachher umschalten und abspielen
+  - eine Liste „Was ändert sich?“
+  - Spuren abwählen
+  - Übernehmen (= ein ↶-Schritt), **Als neue Version** (neues Projekt, das aktuelle bleibt unverändert) oder Verwerfen
+  - Bedienung per Tastatur: Enter, Esc, Tab, Leertaste
+
+  Während die Vorschau offen ist, wird nichts automatisch gespeichert. Die Timeline ist in dieser Zeit gesperrt.
+  Code: `ai/editPlan.ts` (getestet), `store/planActions.ts`, `components/ai/PlanBar.tsx`.
+  Der Auto-Schnitt (KI-Regie) bekommt die Vorschau erst in Schritt 3.

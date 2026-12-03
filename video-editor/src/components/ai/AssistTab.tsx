@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { analyzeProject, type Suggestion } from '../../store/assistActions';
 import { toast, useUI } from '../../store/uiStore';
+import { stagePlan } from '../../store/planActions';
 
 export default function AssistTab({ onAutopilot, onClose }: { onAutopilot: () => void; onClose: () => void }) {
   const [list, setList] = useState<Suggestion[] | null>(null);
@@ -16,14 +17,19 @@ export default function AssistTab({ onAutopilot, onClose }: { onAutopilot: () =>
     setBusy(null);
   };
   const run = async (items: Suggestion[]) => {
-    for (const s of items) {
-      if (done[s.id]) continue;
-      setBusy(s.title + ' …');
-      try { const r = await s.apply(); setDone((x) => ({ ...x, [s.id]: r || '✓' })); }
-      catch (e: any) { setDone((x) => ({ ...x, [s.id]: 'Fehler: ' + (e?.message || e) })); }
-    }
+    const res: Record<string, string> = {};
+    try {
+      const plan = await stagePlan(items.length === 1 ? items[0].title : `${items.length} Vorschläge`, async () => {
+        for (const s of items) {
+          if (done[s.id]) continue;
+          setBusy(s.title + ' …');
+          try { res[s.id] = (await s.apply()) || '✓'; } catch (e: any) { res[s.id] = 'Fehler: ' + (e?.message || e); }
+        }
+      });
+      setDone((x) => ({ ...x, ...res }));
+      if (!plan) toast('Keine Änderung nötig', 'ok');
+    } catch (e: any) { toast(String(e?.message || e), 'error'); }
     setBusy(null);
-    toast('Erledigt – jeder Schritt einzeln mit ↶ rückgängig', 'ok');
   };
 
   return (
@@ -49,7 +55,7 @@ export default function AssistTab({ onAutopilot, onClose }: { onAutopilot: () =>
           <button className="opt-on !py-2.5" disabled={!!busy || ![...sel].some((id) => !done[id])} onClick={() => run(list.filter((s) => sel.has(s.id)))} data-testid="assist-apply-sel">☑️ Ausgewählte anwenden ({[...sel].filter((id) => !done[id]).length})</button>
         </div>
       )}
-      <p className="text-[11px] text-slate-500">Die KI ändert nie deine Originaldateien. Jede Änderung landet als normaler Bearbeitungsschritt in der Timeline.</p>
+      <p className="text-[11px] text-slate-500">Die KI ändert nie deine Originaldateien. Du siehst alles zuerst als Vorschau und entscheidest dann, was übernommen wird.</p>
     </div>
   );
 }

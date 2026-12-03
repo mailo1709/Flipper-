@@ -5,13 +5,17 @@ import DirectorTab from './DirectorTab';
 import CommandTab from './CommandTab';
 import VoiceTab from './VoiceTab';
 import AssistTab from './AssistTab';
+import { usePlan } from '../../store/planActions';
 
 type Tab = 'assist' | 'regie' | 'voice' | 'befehl';
 const TABS: [Tab, string][] = [['assist', '🧭 Assistent'], ['regie', '🎬 Auto-Schnitt'], ['voice', '🎙 Voiceover & Skript'], ['befehl', '💬 Anweisungen']];
 
 export default function KiStudioModal({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<Tab>('regie');
+  // Während eine Vorschau läuft, Studio ausblenden (bleibt geöffnet, damit Eingaben erhalten bleiben)
+  const staged = usePlan((s) => !!s.plan);
   return (
+    <div style={{ display: staged ? 'none' : undefined }}>
     <Modal title="✨ KI-Studio (offline)" onClose={onClose} wide>
       <div className="flex flex-col gap-3" data-testid="ki-studio">
         {TABS.length > 1 && (
@@ -23,5 +27,6 @@ export default function KiStudioModal({ onClose }: { onClose: () => void }) {
         {tab === 'befehl' && <CommandTab />}
       </div>
     </Modal>
+    </div>
   );
 }
