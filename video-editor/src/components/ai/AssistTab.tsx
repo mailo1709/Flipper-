@@ -11,7 +11,7 @@ export default function AssistTab({ onAutopilot, onClose }: { onAutopilot: () =>
 
   const scan = async () => {
     setBusy('Projekt wird geprüft …');
-    try { const l = await analyzeProject((_, label) => setBusy(label)); setList(l); setSel(new Set(l.filter((s) => s.id !== 'subs' && s.id !== 'format').map((s) => s.id))); setDone({}); }
+    try { const l = await analyzeProject((_, label) => setBusy(label)); setList(l); setSel(new Set(l.filter((s) => s.id !== 'subs' && s.id !== 'format' && s.id !== 'missing').map((s) => s.id))); setDone({}); }
     catch (e: any) { toast(String(e?.message || e), 'error'); }
     setBusy(null);
   };

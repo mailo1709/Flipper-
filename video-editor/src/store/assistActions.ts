@@ -11,6 +11,7 @@ import { speechSegments } from '../library/ai/analysis';
 import { monoSamples } from '../library/ai/sources';
 import { setFormat } from '../components/editor/FormatMenu';
 import { voiceRanges } from '../engine/audio';
+import { missingMedia } from '../library/projectCheck';
 
 export interface Suggestion { id: string; title: string; detail: string; apply: () => Promise<string> }
 
@@ -32,6 +33,10 @@ export async function analyzeProject(onP?: (p: number, label: string) => void): 
   const dur = projectDuration(d);
   await loadAssets(d.clips.map((c) => c.assetId).filter(Boolean) as string[]);
   if (!d.clips.length) return out;
+
+  // 0) Fehlende Medien (würden im Export schwarz/stumm bleiben)
+  const miss = await missingMedia(d).catch(() => []);
+  if (miss.length) out.push({ id: 'missing', title: `${miss.length} Medium/Medien fehlen`, detail: `${miss.slice(0, 3).map((m) => m.title).join(', ')}${miss.length > 3 ? ' …' : ''} – diese Clips bleiben schwarz/stumm. Entfernen, oder Datei im Data Center erneut importieren und im Clip „Ersetzen“.`, apply: async () => { const ids = new Set(miss.map((m) => m.assetId)); proj().commit((x) => { x.clips = x.clips.filter((c) => !c.assetId || !ids.has(c.assetId)); }); return `${miss.reduce((t, m) => t + m.clips, 0)} Clips ohne Datei entfernt`; } });
 
   // 1) Format für TikTok/Reels
   if (d.width > d.height) out.push({ id: 'format', title: 'Hochformat 9:16 für TikTok', detail: `Das Projekt ist ${d.width}×${d.height} (quer). TikTok/Reels zeigen Hochformat bildschirmfüllend.`, apply: async () => { setFormat(1080, 1920); return 'Auf 9:16 umgestellt'; } });
@@ -64,6 +69,11 @@ export async function analyzeProject(onP?: (p: number, label: string) => void): 
   // 5) Lange Einstellungen
   const long = d.clips.filter((c) => c.track === 'video' && c.assetId && getAsset(c.assetId)?.kind === 'video' && c.duration > 10);
   if (long.length) out.push({ id: 'scenes', title: `Lange Clips an Szenenwechseln teilen (${long.length})`, detail: `Clips über 10 s wirken auf TikTok schnell langatmig. Geteilt kannst du langweilige Stellen leicht löschen.`, apply: async () => { let n = 0; for (const c of long) { const y = clipById(c.id); if (y) n += await splitScenes(y, 0.5).catch(() => 0); } return n ? `${n} Schnitte gesetzt` : 'Keine klaren Szenenwechsel gefunden'; } });
+
+  // 5b) Harte Schnitte → sanfte Übergänge
+  const vids = d.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start);
+  const hard = vids.slice(1).filter((c) => !c.transitionIn && c.duration > 1);
+  if (hard.length >= 2) out.push({ id: 'trans', title: `Übergänge an ${hard.length} harten Schnitten`, detail: 'Kurze Überblendung (0,4 s) zwischen den Clips. Einzeln änderbar oder entfernbar.', apply: async () => { const ids = new Set(hard.map((c) => c.id)); proj().commit((x) => { for (const c of x.clips) if (ids.has(c.id) && !c.transitionIn) c.transitionIn = { type: 'crossfade', duration: 0.4, ease: 'smooth' }; }); return `${hard.length} Übergänge gesetzt`; } });
 
   // 6) Musik
   if (!d.clips.some((c) => c.track === 'music') && dur > 4) out.push({ id: 'music', title: 'Hintergrundmusik hinzufügen', detail: voice.length ? 'Passende Musik aus deiner Bibliothek, automatisch leiser unter dem Voiceover.' : 'Passende Musik aus deiner Bibliothek, auf Videolänge.', apply: async () => {

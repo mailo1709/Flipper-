@@ -12,6 +12,8 @@ import { startReminders } from './planner/planner';
 import { useEffect, useState } from 'react';
 import { interruptedDownloads } from './downloads/center';
 import CameraStudio from './components/camera/CameraStudio';
+import { storageInfo, fmtBytes } from './storage/persist';
+import { toast } from './store/uiStore';
 
 export default function App() {
   const project = useProject((s) => s.project);
@@ -20,6 +22,20 @@ export default function App() {
   const [resume, setResume] = useState<string[] | null>(null);
   const [resumeNow, setResumeNow] = useState<string[] | undefined>();
   useEffect(() => { startReminders(); }, []);
+  // Reise-Modus: rechtzeitig warnen, bevor der Speicher voll ist (Aufnahmen/Export würden sonst scheitern)
+  useEffect(() => {
+    let warned = 0;
+    const check = async () => {
+      const s = await storageInfo();
+      if (!s.quota) return;
+      const free = s.quota - s.usage;
+      const level = free < 512 * 2 ** 20 ? 2 : free < 2 * 2 ** 30 ? 1 : 0;
+      if (level > warned) { warned = level; toast(`${level === 2 ? '⚠️ Speicher fast voll' : 'Speicher wird knapp'}: noch ${fmtBytes(free)} frei. Alte Projekte sichern/archivieren oder Medien im Data Center löschen.`, level === 2 ? 'error' : 'info'); }
+    };
+    check();
+    const iv = setInterval(check, 5 * 60_000);
+    return () => clearInterval(iv);
+  }, []);
   // QR-Link vom iPad (…#cam=CODE) öffnet direkt das Kamera-Studio als Kamera
   const [camCode, setCamCode] = useState<string | undefined>(() => (location.hash.startsWith('#cam=') ? location.hash.slice(5) : undefined));
   useEffect(() => { if (camCode) useUI.getState().setModal('camera'); }, [camCode]);

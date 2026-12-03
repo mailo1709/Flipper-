@@ -1645,6 +1645,19 @@ try {
       pd = await saved();
       pd.clips.length === clipsBefore ? ok('Assistent-Änderung rückgängig gemacht') : fail('Assistent-Undo');
     } else { ok('(kein Titel-Vorschlag nötig)'); await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click(); }
+    // Übergänge an harten Schnitten (falls vorgeschlagen) anwenden und rückgängig machen
+    await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-assist]'); await page.click('[data-testid=assist-scan]');
+    await page.waitForSelector('[data-testid=assist-list], [data-testid=assist-none]', { timeout: 60000 });
+    const tr = page.locator('[data-testid=assist-trans] [data-testid=assist-apply]');
+    if (await tr.count()) {
+      const before = (await saved()).clips.filter((c) => c.transitionIn).length;
+      await tr.click(); await page.waitForSelector('[data-testid=assist-trans] .text-ok', { timeout: 20000 });
+      const after = (await saved()).clips.filter((c) => c.transitionIn).length;
+      after > before ? ok(`Assistent: Übergänge an harten Schnitten gesetzt (${before} → ${after})`) : fail('Übergänge-Vorschlag');
+      await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click();
+      await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+      (await saved()).clips.filter((c) => c.transitionIn).length === before ? ok('Übergänge rückgängig') : fail('Übergänge-Undo');
+    } else { ok('(keine harten Schnitte)'); await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click(); }
     await closePanel(); await page.click('[data-testid=export]');
     await page.waitForSelector('[data-testid=stems]');
     (await page.locator('[data-testid=export-format]').count()) ? ok('Format lässt sich auch noch im Export wählen') : fail('Format-Auswahl im Export fehlt');
