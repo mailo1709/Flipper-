@@ -20,6 +20,8 @@ export interface DirectorRun extends DirectorOpts {
   seed?: number;
   /** Feste Quellen (z. B. aus dem Data Center); sonst die Clips der Hauptspur */
   assetIds?: string[];
+  /** Diese Musik nicht nochmal nehmen („andere Musik“) */
+  avoidMusic?: string;
 }
 
 export const AUTO_MOODS: Record<Style, string[]> = {
@@ -43,13 +45,13 @@ export function directorSources(d: ProjectData): string[] {
 const rng = (seed: number) => { let r = seed % 2147483647 || 1; return () => ((r = (r * 16807) % 2147483647) / 2147483647); };
 
 /** Passende Musik aus der eigenen Mediathek (Data Center) suchen */
-export async function pickMusic(choice: MusicChoice, style: Style, videoDur: number, seed = 1): Promise<Asset | undefined> {
+export async function pickMusic(choice: MusicChoice, style: Style, videoDur: number, seed = 1, avoid?: string): Promise<Asset | undefined> {
   if (choice === 'none' || choice === 'keep') return;
   if (choice.startsWith('id:')) return db.assets.get(choice.slice(3));
   const moods = choice === 'auto' ? AUTO_MOODS[style] : [choice];
   const rnd = rng(seed);
   for (const m of moods) {
-    const list = await db.assets.where('[category+sub]').equals(['music', m]).toArray();
+    const list = (await db.assets.where('[category+sub]').equals(['music', m]).toArray()).filter((a) => a.id !== avoid);
     if (!list.length) continue;
     // lange genug bevorzugen, sonst die längsten
     const long = list.filter((a) => (a.duration ?? 0) >= videoDur * 0.9);
@@ -57,7 +59,7 @@ export async function pickMusic(choice: MusicChoice, style: Style, videoDur: num
     return pool[Math.floor(rnd() * pool.length)];
   }
   if (choice !== 'auto') return;
-  const any = await db.assets.where('category').equals('music').toArray();
+  const any = (await db.assets.where('category').equals('music').toArray()).filter((a) => a.id !== avoid);
   return any.length ? any[Math.floor(rnd() * any.length)] : undefined;
 }
 
@@ -80,7 +82,7 @@ async function musicBeats(a: Asset): Promise<number[] | undefined> {
 
 export interface DirectorResult { clips: number; duration: number; music?: string; sources: number }
 
-export async function runDirector(o: DirectorRun, onP?: Progress, signal?: AbortSignal): Promise<DirectorResult> {
+export async function runDirector(o: DirectorRun, onP?: Progress, signal?: AbortSignal, post?: (d: ProjectData) => void): Promise<DirectorResult> {
   const st = useProject.getState();
   if (!st.project) throw new Error('Kein Projekt geöffnet');
   const ids = o.assetIds?.length ? o.assetIds : directorSources(st.project.data);
@@ -103,7 +105,7 @@ export async function runDirector(o: DirectorRun, onP?: Progress, signal?: Abort
   const roughDur = shots.reduce((t, s) => t + s.dur, 0);
 
   onP?.(0.78, 'Musik wird ausgesucht …');
-  const music = await pickMusic(o.music, o.style, roughDur, o.seed ?? 1);
+  const music = await pickMusic(o.music, o.style, roughDur, o.seed ?? 1, o.avoidMusic);
   if (music) {
     putAsset(music);
     if (o.beatSync) {
@@ -135,6 +137,9 @@ export async function runDirector(o: DirectorRun, onP?: Progress, signal?: Abort
       if (c.ai && (c.track !== 'music' || replaceMusic)) return false; // alte KI-Teile ersetzen
       return true;
     }).concat(out);
+    const { avoidMusic: _a, ...keep } = o;
+    d.aiDirector = { ...keep, assetIds: ids, music: o.music === 'keep' ? 'keep' : music ? 'id:' + music.id : o.music } as Record<string, unknown>;
+    post?.(d);
   });
   useProject.getState().setTime(0);
   onP?.(1, 'Fertig');

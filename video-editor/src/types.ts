@@ -255,6 +255,8 @@ export interface ProjectData {
   markers?: Marker[];
   /** In- und Out-Punkt (z. B. für Export eines Bereichs) */
   range?: { in?: number; out?: number };
+  /** Zuletzt benutzte Einstellungen der KI-Regie (für Anweisungen wie „kürzer“) */
+  aiDirector?: Record<string, unknown>;
 }
 
 export interface Project {

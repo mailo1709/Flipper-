@@ -1437,6 +1437,53 @@ try {
     pageErrors.length === mixErr0 ? ok('Mischpult ohne Fehler') : fail('Fehler im Mischpult: ' + pageErrors.slice(mixErr0).join(' | '));
   }
 
+  {
+    step('KI-Studio: automatischer Schnitt mit Musik, Takt, Zooms, Sounds');
+    const kErr0 = pageErrors.length;
+    if (await page.locator('[data-testid=tool-back]').isVisible()) await page.click('[data-testid=tool-back]');
+    const before = await saved();
+    const vBefore = before.clips.filter((c) => c.track === 'video').map((c) => c.id).sort().join();
+    await page.click('[data-testid=main-ki]');
+    await page.waitForSelector('[data-testid=director]');
+    await page.click('[data-testid=dir-style-dynamisch]');
+    await page.click('[data-testid=dir-len-15]');
+    await page.fill('[data-testid=dir-title]', 'Kreuzfahrt');
+    const t0 = Date.now();
+    await page.click('[data-testid=dir-run]');
+    await page.waitForSelector('[data-testid=ki-studio]', { state: 'detached', timeout: 300000 });
+    const secs = ((Date.now() - t0) / 1000).toFixed(1);
+    let pd = await saved();
+    const vids = pd.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start);
+    const len = vids.reduce((t, c) => t + c.duration, 0);
+    const gapless = vids.every((c, i) => !i || Math.abs(c.start - (vids[i - 1].start + vids[i - 1].duration)) < 0.01);
+    const music = pd.clips.find((c) => c.track === 'music' && c.ai);
+    const title = pd.clips.find((c) => c.track === 'text' && c.ai);
+    const sfx = pd.clips.filter((c) => c.track === 'sfx' && c.ai).length;
+    const moving = vids.filter((c) => c.keyframes?.length || c.kenBurns).length;
+    const trans = vids.filter((c) => c.transitionIn).length;
+    vids.length >= 3 && vids.every((c) => c.ai) && gapless && len > 10 && len < 17 ? ok(`KI-Schnitt in ${secs} s: ${vids.length} Szenen lückenlos, ${len.toFixed(1)} s (Ziel 15 s)`) : fail(`KI-Schnitt: ${vids.length} Szenen, ${len.toFixed(1)} s, lückenlos ${gapless}`);
+    music && title?.text?.content === 'Kreuzfahrt' ? ok(`Musik „${music.assetId.slice(0, 8)}…“ ${music.duration.toFixed(1)} s, Titel, ${sfx} Whoosh-Sounds`) : fail(`KI-Musik ${!!music}, Titel ${title?.text?.content}`);
+    moving >= 2 && trans >= 1 ? ok(`${moving} Szenen mit Zoom/Kamerafahrt, ${trans} Übergänge`) : fail(`Bewegung ${moving}, Übergänge ${trans}`);
+    await page.screenshot({ path: out + `${DEVICE}-ki-regie.png` });
+    // Zweiter Durchlauf nutzt die gespeicherte Analyse (schnell) und ersetzt den alten KI-Schnitt
+    await page.click('[data-testid=main-ki]');
+    const t1 = Date.now();
+    await page.click('[data-testid=dir-again]');
+    await page.waitForSelector('[data-testid=ki-studio]', { state: 'detached', timeout: 300000 });
+    const secs2 = ((Date.now() - t1) / 1000).toFixed(1);
+    pd = await saved();
+    const musics = pd.clips.filter((c) => c.track === 'music' && c.ai).length, titles = pd.clips.filter((c) => c.track === 'text' && c.ai).length;
+    musics === 1 && titles === 1 ? ok(`Andere Variante in ${secs2} s – alter KI-Schnitt ersetzt, nichts doppelt`) : fail(`Variante: Musik ${musics}, Titel ${titles}`);
+    // Zweimal rückgängig → ursprüngliche Timeline wieder da
+    await page.click('[data-testid=main-ki]');
+    await page.click('[data-testid=dir-undo]'); await page.click('[data-testid=dir-undo]');
+    await page.locator('[data-testid=ki-studio]').locator('..').locator('..').locator('button[aria-label=Schließen]').first().click();
+    pd = await saved();
+    const vAfter = pd.clips.filter((c) => c.track === 'video').map((c) => c.id).sort().join();
+    vAfter === vBefore && !pd.clips.some((c) => c.ai) ? ok('Rückgängig stellt die ursprüngliche Timeline exakt wieder her') : fail('KI-Undo: Timeline nicht wie vorher');
+    pageErrors.length === kErr0 ? ok('KI-Studio ohne Fehler') : fail('Fehler im KI-Studio: ' + pageErrors.slice(kErr0).join(' | '));
+  }
+
   if (DEVICE === 'tablet') {
     step('Profi-Modus (Desktop-Layout)');
     await page.click('[data-testid=mode-pro]');
