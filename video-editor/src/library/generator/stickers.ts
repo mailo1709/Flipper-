@@ -61,13 +61,28 @@ async function iconImage(name: string, color: string, stroke: number): Promise<H
   const Comp = (ICONS as any)[name];
   const div = document.createElement('div');
   const root = createRoot(div);
-  flushSync(() => root.render(createElement(Comp, { size: 24, color, strokeWidth: stroke })));
+  flushSync(() => root.render(createElement(Comp, { size: 512, color, strokeWidth: stroke })));
   const svg = div.innerHTML.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
   root.unmount();
-  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-  try {
-    const img = new Image(); img.src = url; await img.decode(); return img;
-  } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  // Safari lehnt SVG-Blob-URLs mit decode() manchmal ab („Loading error“) → Data-URL + onload, 2 Versuche
+  const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  let last: unknown;
+  for (let i = 0; i < 2; i++) {
+    try {
+      return await new Promise<HTMLImageElement>((res, rej) => {
+        const img = new Image(64, 64);
+        img.onload = () => res(img);
+        img.onerror = () => rej(new Error('Symbol nicht ladbar: ' + name));
+        img.src = src;
+      });
+    } catch (e) { last = e; }
+  }
+  throw last;
+}
+
+/** Symbol zeichnen – fehlt es, bleibt der Sticker ohne Symbol (statt das ganze Paket abzubrechen) */
+async function tryIcon(name: string, color: string, stroke: number): Promise<HTMLImageElement | null> {
+  try { return await iconImage(name, color, stroke); } catch { return null; }
 }
 
 /** Einen Sticker auf eine 512×512-Fläche zeichnen */
@@ -144,8 +159,10 @@ export async function drawSticker(g: CanvasRenderingContext2D, s: StickerSpec) {
       break;
     }
     case 'icon': {
-      const [black, col] = await Promise.all([iconImage(s.text!, '#000000', 4.2), iconImage(s.text!, c, 2.2)]);
-      shadow(g); g.drawImage(black, 36, 36, 440, 440); noShadow(g); g.drawImage(col, 36, 36, 440, 440);
+      const [black, col] = await Promise.all([tryIcon(s.text!, '#000000', 4.2), tryIcon(s.text!, c, 2.2)]);
+      if (!col) throw new Error('SKIP');
+      if (black) { shadow(g); g.drawImage(black, 36, 36, 440, 440); noShadow(g); }
+      g.drawImage(col, 36, 36, 440, 440);
       break;
     }
     case 'subscribe': case 'follow': {
@@ -155,7 +172,7 @@ export async function drawSticker(g: CanvasRenderingContext2D, s: StickerSpec) {
       break;
     }
     case 'like': shadow(g); g.beginPath(); g.arc(256, 256, 200, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); noShadow(g); heart(g, 256, 270, 120); g.fillStyle = c; g.fill(); break;
-    case 'bellbtn': { shadow(g); g.beginPath(); g.arc(256, 256, 200, 0, Math.PI * 2); g.fillStyle = '#222'; g.fill(); noShadow(g); const b = await iconImage('Glocke', '#ffffff', 2.4); g.drawImage(b, 136, 136, 240, 240); break; }
+    case 'bellbtn': { shadow(g); g.beginPath(); g.arc(256, 256, 200, 0, Math.PI * 2); g.fillStyle = '#222'; g.fill(); noShadow(g); const b = await tryIcon('Glocke', '#ffffff', 2.4); if (b) g.drawImage(b, 136, 136, 240, 240); break; }
   }
   g.restore();
 }
