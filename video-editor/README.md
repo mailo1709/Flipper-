@@ -19,6 +19,7 @@ Gemacht für TikTok-Storytelling mit Voiceover – zum Beispiel wochenlang auf e
 2. [Was kann easyCut?](#2-was-kann-seacut)
 3. [Bedienung](#3-bedienung)
 4. [Mediathek füllen (zu Hause im WLAN)](#4-mediathek-füllen-zu-hause-im-wlan)
+   - [KI-Studio und KI-Modelle](#4a-ki-studio-und-ki-modelle)
 5. [Speicher, Backup & Wiederherstellung](#5-speicher-backup--wiederherstellung)
 6. [Offline-Test-Checkliste](#6-offline-test-checkliste)
 7. [Updates](#7-updates)
@@ -54,6 +55,7 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 | **Text** | 21 Text-Vorlagen, eigene **Schriften importieren** (.ttf/.otf/.woff) · Kontur, Schatten, Box · **16 Ein-/Ausblendungen** (u. a. Wort für Wort, Hüpfen, Glitch) · **8 Dauer-Animationen** (Pulsieren, Welle, Schaukeln …) · **Lauftext** |
 | **Untertitel** | **Automatisch aus dem Voiceover – offline** (Whisper), Wort-für-Wort-Highlight, editierbar |
 | **Audio** | Voiceover mit Pegelanzeige · Rauschen entfernen & Lautheit angleichen · Stimm-Effekte · Musik-Ducking · **Mischpult** (Fader, Balance, Stumm/Solo, Pegel je Spur, Limiter, Lautheit auf −14 LUFS angleichen) · Ton aus Videos trennen · **Klang:** 5-Band-Equalizer, Bass, Höhen, Echo, Hall, Verzerrung, Stereo-Position, Mono, 9 Schnellwahlen · **Lautstärke-Verlauf (Keyframes)** |
+| **KI-Studio (offline)** | **Auto-Schnitt:** sucht in deinen Clips die besten Stellen (scharf, gut belichtet, nicht verwackelt), lässt Leerlauf weg, schneidet im Takt der Musik, mit Zooms, Übergängen, Whoosh-Sounds und Titel · **Video aus Voiceover oder Skript:** zu jedem Satz ein passender Clip, Untertitel, Musik leiser unter der Stimme · **Skript vorlesen lassen** (Offline-Stimme) · **Anweisungen auf Deutsch** („Musik tauschen“, „Szene 2 länger“, „Anfang dynamischer“) · **Bild-KI** vergibt Stichwörter für eigene Clips · alles ein Rückgängig-Schritt, Originale bleiben unverändert → [Abschnitt 4a](#4a-ki-studio-und-ki-modelle) |
 | **KI (offline)** | **Person freistellen** · **Stille entfernen** · **Szenen teilen** · **Im Takt schneiden (Beat-Sync)** · **Auto-Farbe** · **Bewegung verfolgen** · Auto-Untertitel · BPM-Erkennung |
 | **Mediathek** | Videos, Musik (Stimmung + BPM), Sounds, Bilder, Sticker, Overlays, eigene Medien · Suche · Favoriten · Vorhören · **eigene Ordner** (Medium einfach auf einen Ordner ziehen) · schnell auch mit 30.000+ Einträgen |
 | **Download-Center** | Lädt CC0-/Pixabay-Medien direkt aufs Gerät (49 Pakete, Schnellwahl **50-GB-Plan** oder alles ≈ 170 GB), Warteschlange, Pause/Fortsetzen · **Selbst erzeugen ohne Internet:** 816 Übergänge, 1.050 Hintergründe, 540 Looks |
@@ -208,6 +210,45 @@ Diese Seiten sind kostenlos und rechtlich sicher, auch für TikTok. Am besten zu
 > Hinweis: Kenney liefert Geräusche als `.ogg`. Ältere iOS-Versionen spielen das nicht ab – dann die Dateien am PC in `.mp3`/`.wav` umwandeln oder lieber Mixkit/Pixabay nehmen.
 
 ---
+
+## 4a. KI-Studio und KI-Modelle
+
+Im Editor unten auf **✨ KI** tippen (oder Bearbeiten → „KI-Studio“, im Profi-Modus oben rechts). Alles läuft **auf dem Gerät** – keine Cloud, kein Konto, keine Kosten.
+
+| Reiter | Was passiert | Braucht |
+| --- | --- | --- |
+| 🎬 **Auto-Schnitt** | Stil (ruhig / ausgewogen / dynamisch), Länge (auto, 15–60 s), Musik-Stimmung wählen → fertiger Schnitt aus den Clips der Timeline. „Andere Variante“ würfelt neu. | nichts extra (Musik und Whoosh-Sounds aus deinem Data Center) |
+| 🎙 **Voiceover & Skript** | Eigenes Voiceover oder Skript → Sätze → zu jedem Satz ein passendes Bild/Video (nach Stichwörtern), Untertitel, Musik unter der Stimme. Optional: Skript von einer Offline-Stimme vorlesen lassen. | am besten: Untertitel-Modell; für Vorlesen: eine Stimme; für bessere Treffer: Bild-KI |
+| 💬 **Anweisungen** | Deutsch tippen oder per Tastatur-Mikrofon diktieren: „Mach das Video 30 Sekunden lang“, „tausch die Musik“, „den Anfang dynamischer“, „Szene 3 um 2 Sekunden länger“, „Musik leiser“, „keine Zooms“, „Untertitel an“, „Titel: Unsere Reise“ … | nichts extra |
+
+**Sicherheit:** Die KI legt nur neue Clips in die Timeline. Deine Original-Dateien werden nie verändert. Jede KI-Aktion ist **ein** Rückgängig-Schritt (↶), zusätzlich wird vorher ein Sicherungsstand angelegt. Alle KI-Clips sind danach ganz normal bearbeitbar.
+
+### Download-Liste KI-Modelle (einmal zu Hause im WLAN)
+
+Im App-**Download-Center** jeweils auf „Laden“ tippen – oder am PC mit dem PC-Downloader (`npm run model -- …`) und per „Aus ZIP“ übernehmen.
+
+| Modell | Wofür | Größe | Quelle (Lizenz) |
+| --- | --- | --- | --- |
+| Whisper tiny (8-bit) | Spracherkennung: Untertitel, Voiceover → Sätze | ~45 MB | [Xenova/whisper-tiny](https://huggingface.co/Xenova/whisper-tiny) (MIT/Apache) |
+| Piper „Thorsten“ medium | Vorlesestimme männlich (empfohlen) | ~63 MB | [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/v1.0.0/de/de_DE) (CC0 / freie Stimmen) |
+| Piper „Kerstin“ / „Ramona“ low | Vorlesestimme weiblich | je ~63 MB | wie oben |
+| Piper „Eva“ x_low | kleine Stimme (spart Speicher) | ~21 MB | wie oben |
+| CLIP ViT-B/32 (8-bit) | Bild-KI: Stichwörter für eigene Clips | ~152 MB | [Xenova/clip-vit-base-patch32](https://huggingface.co/Xenova/clip-vit-base-patch32) (MIT) |
+| *schon in der App* | Aussprache für Vorlesen (espeak-ng/Piper, WASM) | 19 MB | [@diffusionstudio/piper-wasm](https://www.npmjs.com/package/@diffusionstudio/piper-wasm) |
+| *schon in der App* | Szenen, Schärfe, Bewegung, Sprache, Takt, Auto-Farbe, Freistellen | – | eigene Analyse + MediaPipe |
+
+Empfehlung fürs iPad Pro / iPhone 14 Pro Max: **Whisper + Thorsten + CLIP ≈ 260 MB**. Danach geht alles im Flugmodus.
+
+### Welche lokalen KI-Bausteine geprüft wurden
+
+| Aufgabe | Gewählt | Warum | Geprüft, aber nicht genommen |
+| --- | --- | --- | --- |
+| Spracherkennung | Whisper tiny q8 (transformers.js, WASM) | läuft in Safari ohne Server, Deutsch gut genug, klein | Whisper base/small (zu groß/langsam auf dem iPhone), Vosk (schlechtere Satzzeichen) |
+| Vorlesen (TTS) | Piper (VITS, ONNX) | natürlich klingend, deutsch, 20–65 MB, schnell auf der CPU | Coqui XTTS (GB-groß, braucht GPU), Kokoro (kein Deutsch), Safari-Sprachausgabe (lässt sich nicht als Datei speichern) |
+| Szenen/Objekte | eigene Bildanalyse + CLIP | Szenenwechsel, Schärfe, Helligkeit, Bewegung ohne Modell; CLIP nur für Stichwörter | YOLO/DETR (erkennt Dinge, aber keine Orte/Stimmungen wie „Sonnenuntergang“) |
+| Auto-Schnitt | eigener Regel-Regisseur | nachvollziehbar, sofort, keine Downloads, jedes Ergebnis bearbeitbar | Highlight-Modelle (groß, nur Englisch/Sport) |
+| Musik/Audio | eigene Analyse (Takt/BPM, Sprache, Lautheit) | genau genug für Schnitt im Takt und Ducking | Essentia.js (sehr groß), MusicGen (GB-groß, zu langsam auf dem Gerät) |
+| Steuerung per Sprache | deutscher Befehls-Erkenner (Regeln) | versteht die typischen Wünsche zuverlässig, 0 MB, sofort | WebLLM/Llama/Qwen im Browser: 1–4 GB Download, braucht WebGPU und viel Arbeitsspeicher – auf dem iPhone instabil. Kann später als Zusatz kommen. |
 
 ## 5. Speicher, Backup & Wiederherstellung
 

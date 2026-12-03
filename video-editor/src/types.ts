@@ -32,6 +32,8 @@ export interface Asset {
   /** Such-Index (Wörter aus Titel, Tags, Stimmung …) */
   words?: string[];
   bpm?: number;
+  /** Von der Bild-KI vergebene Stichwörter (stehen auch in tags) */
+  aiTags?: string[];
   genre?: string;
   source?: string;
   sourceUrl?: string;

@@ -8,6 +8,11 @@ import { STYLES, type Style } from '../../ai/director';
 import { produceFromVoice } from '../../store/voiceActions';
 import type { MusicChoice } from '../../store/directorActions';
 import { readyVoices, type Voice } from '../../tts/voices';
+import { clipStatus } from '../../vision/clipModel';
+import { autoTag } from '../../vision/tagger';
+import { db } from '../../db/db';
+import { getAsset } from '../../engine/assets';
+import { directorSources } from '../../store/directorActions';
 
 const SUBS = ['Karaoke-Untertitel', 'Untertitel', 'Gelb TikTok', 'Minimal'];
 
@@ -25,9 +30,11 @@ export default function VoiceTab({ onDone }: { onDone?: () => void }) {
   const [voices, setVoices] = useState<Voice[]>([]);
   const [voiceId, setVoiceId] = useState<string>('');
   const [speed, setSpeed] = useState(1);
+  const [vision, setVision] = useState(false);
   useEffect(() => {
     modelStatus().then((s) => setWhisper(s.ready)).catch(() => setWhisper(false));
     readyVoices().then(setVoices).catch(() => {});
+    clipStatus().then((s) => setVision(s.ready)).catch(() => {});
   }, []);
   const ui = useUI.getState();
 
@@ -39,6 +46,19 @@ export default function VoiceTab({ onDone }: { onDone?: () => void }) {
       toast(`Fertig: ${r.sentences} Sätze → ${r.shots} Bilder (${r.matched} passend zum Text) · ${r.source}`, 'ok');
       onDone?.();
     } catch (e: any) { toast(String(e?.message || e), 'error'); }
+    finally { setBusy(null); }
+  };
+
+  const tagAll = async () => {
+    setBusy({ p: 0, label: 'Bilder werden angesehen …' });
+    try {
+      const d = useProject.getState().project?.data;
+      const ids = new Set<string>([...((d?.aiDirector?.assetIds as string[] | undefined) ?? []), ...(d ? directorSources(d) : [])]);
+      const own = await db.assets.where('category').equals('user').toArray();
+      const list = [...[...ids].map((id) => getAsset(id)).filter((a): a is NonNullable<typeof a> => !!a), ...own.filter((a) => !ids.has(a.id) && !a.aiTags)].slice(0, 120);
+      const r = await autoTag(list, (p, label) => setBusy({ p, label }));
+      toast(`${r.tagged} Medien verschlagwortet (z. B. ${Object.values(r.tags)[0]?.join(', ') ?? '–'})`, 'ok');
+    } catch (e: any) { toast('Bild-KI: ' + String(e?.message || e), 'error'); }
     finally { setBusy(null); }
   };
 
@@ -57,6 +77,7 @@ export default function VoiceTab({ onDone }: { onDone?: () => void }) {
           {whisper ? '✓ Spracherkennung bereit' : whisper === false ? <>Spracherkennung nicht geladen – <button className="underline" onClick={() => ui.setModal('downloads')}>Download-Center</button> (oder Skript eintippen)</> : '…'}
         </div>
       </div>
+      {vision && !busy && <button className="opt self-start" onClick={tagAll} data-testid="vo-autotag">🏷 Meine Clips automatisch erkennen (Bild-KI)</button>}
       <label className="flex flex-col gap-1">
         <span className="text-xs text-slate-400">Skript {voice ? '(optional – hilft ohne Spracherkennung)' : '(Pflicht ohne Voiceover)'}</span>
         <textarea className="field min-h-[110px]" value={script} onChange={(e) => setScript(e.target.value)} placeholder={'Unser Schiff legt im Hafen ab.\nDraußen nur noch Meer und Wellen.\nAbends gibt es ein riesiges Buffet.'} data-testid="vo-script" />

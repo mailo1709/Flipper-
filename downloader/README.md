@@ -100,6 +100,15 @@ seacut-videos-1.zip … seacut-videos-42.zip
 
 **Untertitel-Modell:** `npm run model` lädt Whisper tiny (~45 MB) und legt `seacut-untertitel-modell.zip` in `output/packs/`. In easyCut: Download-Center → Untertitel-Modell → „Aus ZIP“.
 
+**Weitere KI-Modelle** (alle landen als ZIP in `output/packs/`, Import im Download-Center unter „Aus ZIP“):
+
+| Befehl | Was | Größe |
+| --- | --- | --- |
+| `npm run model -- stimme` | Vorlesestimme „Thorsten“ (männlich, beste Qualität) | ~63 MB |
+| `npm run model -- kerstin` / `ramona` / `eva` | weitere deutsche Stimmen (eva = klein) | ~63 / 63 / 21 MB |
+| `npm run model -- bildki` | Bild-KI CLIP (erkennt Meer, Schiff, Strand … in eigenen Clips) | ~152 MB |
+| `npm run model -- alle` | Untertitel + Thorsten + Bild-KI | ~260 MB |
+
 Außerdem `output/CREDITS.csv` mit Titel, Urheber, Quelle und Lizenz jeder Datei (öffnet sich in Excel/Numbers).
 Speicherbedarf mit den Standardmengen: ca. **100 GB** (die Mengen in `config.json` kannst du beliebig verkleinern).
 
