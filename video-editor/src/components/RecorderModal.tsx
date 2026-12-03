@@ -11,7 +11,7 @@ import { fmtTime } from './format';
 import { processVoice } from '../library/audioTools';
 import { putAsset } from '../engine/assets';
 
-type Phase = 'setup' | 'countdown' | 'recording' | 'saving';
+type Phase = 'setup' | 'countdown' | 'recording' | 'paused' | 'saving';
 
 function pickMime() {
   const MR: any = (window as any).MediaRecorder;
@@ -36,6 +36,8 @@ export default function RecorderModal({ onClose }: { onClose: () => void }) {
   const startAt = useRef(0);
   const t0 = useRef(0);
   const clipping = useRef(0);
+  const pausedMs = useRef(0);
+  const pausedAt = useRef(0);
 
   useEffect(() => {
     let raf = 0;
@@ -75,7 +77,7 @@ export default function RecorderModal({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     if (phase !== 'recording') return;
-    const iv = setInterval(() => setElapsed((performance.now() - t0.current) / 1000), 100);
+    const iv = setInterval(() => setElapsed((performance.now() - t0.current - pausedMs.current) / 1000), 100);
     return () => clearInterval(iv);
   }, [phase]);
 
@@ -92,6 +94,7 @@ export default function RecorderModal({ onClose }: { onClose: () => void }) {
     startAt.current = useProject.getState().time;
     rec.start(250);
     t0.current = performance.now();
+    pausedMs.current = 0;
     setPhase('recording');
     if (withPlayback) play({ skipTrack: 'voice', from: startAt.current });
   };
@@ -107,7 +110,24 @@ export default function RecorderModal({ onClose }: { onClose: () => void }) {
     }, 1000);
   };
 
+  /** Pause: Aufnahme und Wiedergabe anhalten; Weiter: an derselben Stelle fortsetzen */
+  const pauseRec = () => {
+    if (recRef.current?.state !== 'recording') return;
+    recRef.current.pause();
+    pausedAt.current = performance.now();
+    pause();
+    setPhase('paused');
+  };
+  const resumeRec = () => {
+    if (recRef.current?.state !== 'paused') return;
+    pausedMs.current += performance.now() - pausedAt.current;
+    recRef.current.resume();
+    setPhase('recording');
+    if (withPlayback) play({ skipTrack: 'voice', from: startAt.current + (performance.now() - t0.current - pausedMs.current) / 1000 });
+  };
+
   const stop = () => {
+    if (recRef.current?.state === 'paused') recRef.current.resume();
     recRef.current?.stop();
     pause();
     setPhase('saving');
@@ -118,7 +138,7 @@ export default function RecorderModal({ onClose }: { onClose: () => void }) {
       const type = recRef.current?.mimeType || 'audio/mp4';
       const blob = new Blob(chunks.current, { type });
       const ext = type.includes('webm') ? '.webm' : '.m4a';
-      let duration = (performance.now() - t0.current) / 1000, peaks: number[] | undefined;
+      let duration = (performance.now() - t0.current - pausedMs.current) / 1000, peaks: number[] | undefined;
       try { const p = await probeAudio(blob); duration = p.duration; peaks = p.peaks; } catch {}
       const n = new Date();
       let asset = await saveBlobAsset(blob, { title: `Voiceover ${n.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`, category: 'voice', ext, duration, peaks });
@@ -158,10 +178,19 @@ export default function RecorderModal({ onClose }: { onClose: () => void }) {
           </>
         )}
         {phase === 'countdown' && <div className="text-7xl font-black text-center py-6 text-warn">{count}</div>}
-        {phase === 'recording' && (
+        {(phase === 'recording' || phase === 'paused') && (
           <>
-            <div className="text-center"><span className="inline-block w-3 h-3 rounded-full bg-hot animate-pulse mr-2" /><span className="text-3xl font-bold tabular-nums">{fmtTime(elapsed, true)}</span></div>
-            <button className="btn !py-4 !text-lg" onClick={stop} data-testid="rec-stop">■ Stopp & speichern</button>
+            <div className="text-center">
+              <span className={`inline-block w-3 h-3 rounded-full mr-2 ${phase === 'paused' ? 'bg-warn' : 'bg-hot animate-pulse'}`} />
+              <span className="text-3xl font-bold tabular-nums">{fmtTime(elapsed, true)}</span>
+              {phase === 'paused' && <div className="text-warn text-sm mt-1" data-testid="rec-paused">Pausiert – „Weiter“ setzt die Aufnahme fort</div>}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {phase === 'recording'
+                ? <button className="btn !py-4 !text-lg" onClick={pauseRec} data-testid="rec-pause">❚❚ Pause</button>
+                : <button className="btn !py-4 !text-lg" onClick={resumeRec} data-testid="rec-resume">● Weiter</button>}
+              <button className="btn !py-4 !text-lg" onClick={stop} data-testid="rec-stop">■ Stopp & speichern</button>
+            </div>
           </>
         )}
         {phase === 'saving' && <div className="text-center text-slate-300">Speichere …</div>}

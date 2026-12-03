@@ -28,8 +28,8 @@ const fail = (s) => { console.log('  ✗', s); failed = true; };
 
 const LAUNCH_ARGS = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader'];
 const ctxOpts = DEVICE === 'phone'
-  ? { ...devices['iPhone 14'], deviceScaleFactor: 1, permissions: ['microphone'] }
-  : { viewport: { width: 1366, height: 1024 }, deviceScaleFactor: 1, hasTouch: true, permissions: ['microphone'] };
+  ? { ...devices['iPhone 14'], deviceScaleFactor: 1, permissions: ['microphone', 'camera'] }
+  : { viewport: { width: 1366, height: 1024 }, deviceScaleFactor: 1, hasTouch: true, permissions: ['microphone', 'camera'] };
 // Echtes Browser-Profil auf der Festplatte (wie auf dem Gerät): In einem flüchtigen Kontext hält Chromium
 // den Dateispeicher (OPFS) nur im Arbeitsspeicher und verliert ihn bei langen Exporten.
 const profileDir = mkdtempSync(join(tmpdir(), 'seacut-e2e-'));
@@ -1530,6 +1530,50 @@ try {
     pd = await saved();
     pd.clips.filter((c) => c.track === 'video').map((c) => c.id).sort().join() === vBefore && !pd.clips.some((c) => c.ai) ? ok('Skript-Video rückgängig gemacht') : fail('Skript-Undo');
     pageErrors.length === kErr0 ? ok('KI-Studio ohne Fehler') : fail('Fehler im KI-Studio: ' + pageErrors.slice(kErr0).join(' | '));
+  }
+
+  {
+    step('Teleprompter & Aufnahme-Studio: Abschnitte, Pause/Weiter, Kamera, Versuche, Timeline');
+    const pErr0 = pageErrors.length;
+    if (await page.locator('[data-testid=tool-back]').isVisible()) await page.click('[data-testid=tool-back]');
+    await openPanel('edit'); await page.click('[data-testid=tile-prompter]');
+    await page.waitForSelector('[data-testid=prompter]');
+    await page.fill('[data-testid=prompter-script]', 'Im Jahr 1912 stach ein Schiff in See.\n\nNiemand ahnte, was in der Nacht geschehen würde.');
+    await page.click('[data-testid=prompter-save]');
+    await page.waitForSelector('[data-testid=prompter-rec]:not([disabled])', { timeout: 15000 });
+    const recOne = async (pauseIt) => {
+      await page.click('[data-testid=prompter-rec]');
+      await page.waitForSelector('[data-testid=prompter-stop]', { timeout: 10000 });
+      await page.waitForTimeout(1200);
+      if (pauseIt) { await page.click('[data-testid=prompter-pause]'); await page.waitForTimeout(500); await page.click('[data-testid=prompter-resume]'); await page.waitForTimeout(700); }
+      await page.click('[data-testid=prompter-stop]');
+      await page.waitForSelector('[data-testid=prompter-rec]', { timeout: 30000 });
+    };
+    await recOne(true);
+    let prog = await page.locator('[data-testid=prompter-progress]').innerText();
+    /^1\/2/.test(prog) ? ok(`Abschnitt 1 aufgenommen (mit Pause/Weiter): ${prog}`) : fail('Teleprompter-Fortschritt: ' + prog);
+    // Abschnitt 2 mit Kamera, zweimal (zwei Versuche)
+    await page.check('[data-testid=prompter-camera]');
+    await page.waitForFunction(() => { const v = document.querySelector('[data-testid=prompter-cam]'); return v && v.videoWidth > 0; }, null, { timeout: 15000 }).catch(() => {});
+    const camOn = await page.locator('[data-testid=prompter-cam]').evaluate((v) => v.videoWidth > 0).catch(() => false);
+    camOn ? ok('Kamera-Vorschau im Teleprompter') : fail('Kamera-Vorschau fehlt');
+    await recOne(false);
+    await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent === '‹'); b?.click(); });
+    await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent === '›'); b?.click(); });
+    await recOne(false);
+    prog = await page.locator('[data-testid=prompter-progress]').innerText();
+    let pd = await saved();
+    const secs = pd.prompter?.sections ?? [];
+    /^2\/2/.test(prog) && secs[1]?.takes.length === 2 && secs[1].takes[0].kind === 'video' ? ok(`2/2 Abschnitte, Abschnitt 2 mit ${secs[1].takes.length} Kamera-Versuchen`) : fail(`Takes: ${prog} ${JSON.stringify(secs.map((s) => s.takes.map((t) => t.kind)))}`);
+    await page.click('[data-testid=prompter-place]');
+    await page.waitForSelector('[data-testid=prompter]', { state: 'detached', timeout: 60000 });
+    pd = await saved();
+    const tk = pd.clips.filter((c) => c.take);
+    tk.length === 2 && tk.some((c) => c.track === 'voice') && tk.some((c) => c.track === 'video') ? ok('Aufnahmen in der Timeline: Ton auf Voiceover-Spur, Kamera-Aufnahme im Bild') : fail('Takes in Timeline: ' + JSON.stringify(tk.map((c) => c.track)));
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+    pd = await saved();
+    !pd.clips.some((c) => c.take) ? ok('Rückgängig entfernt die Teleprompter-Clips (Aufnahmen bleiben gespeichert)') : fail('Teleprompter-Undo');
+    pageErrors.length === pErr0 ? ok('Teleprompter ohne Fehler') : fail('Fehler im Teleprompter: ' + pageErrors.slice(pErr0).join(' | '));
   }
 
   if (DEVICE === 'tablet') {

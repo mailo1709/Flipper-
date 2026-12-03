@@ -22,6 +22,8 @@ import { usePro } from '../ui/proStore';
 import ExportModal from './ExportModal';
 import SubtitlesModal from './SubtitlesModal';
 import KiStudioModal from './ai/KiStudioModal';
+import PrompterModal from './prompter/PrompterModal';
+import StoryFactory from './story/StoryFactory';
 import './inspector/AdvancedSections'; // registriert Effekte/Keyframes/Chroma/Maske/Tempo
 import './inspector/AudioSections'; // Ton trennen, Ausschnitt speichern, Stimm-Effekte
 import './inspector/EditSections';
@@ -52,6 +54,8 @@ export default function Editor() {
         {modal === 'draw' && <DrawModal onClose={() => setModal(null)} />}
         {modal === 'multicam' && <MulticamModal onClose={() => setModal(null)} />}
         {modal === 'ki' && <KiStudioModal onClose={() => setModal(null)} />}
+        {modal === 'prompter' && <PrompterModal onClose={() => setModal(null)} />}
+        {modal === 'story' && <StoryFactory onClose={() => setModal(null)} />}
       </>
     );
   }
@@ -95,6 +99,8 @@ export default function Editor() {
       {modal === 'draw' && <DrawModal onClose={() => setModal(null)} />}
       {modal === 'multicam' && <MulticamModal onClose={() => setModal(null)} />}
         {modal === 'ki' && <KiStudioModal onClose={() => setModal(null)} />}
+        {modal === 'prompter' && <PrompterModal onClose={() => setModal(null)} />}
+        {modal === 'story' && <StoryFactory onClose={() => setModal(null)} />}
     </div>
   );
 }
