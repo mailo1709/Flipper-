@@ -123,3 +123,15 @@ Legende: **Offline** = ✅ / 🟡 (nur nach einmaligem Modell-Download). **Koste
   Während die Vorschau offen ist, wird nichts automatisch gespeichert. Die Timeline ist in dieser Zeit gesperrt.
   Code: `ai/editPlan.ts` (getestet), `store/planActions.ts`, `components/ai/PlanBar.tsx`.
   Der Auto-Schnitt (KI-Regie) bekommt die Vorschau erst in Schritt 3.
+- **Schritt 2 erledigt (Timeline Copilot):** Unter „💬 Anweisungen“ gibt es jetzt diese neuen Anweisungen. Alle erscheinen erst als Vorschau.
+  - „Kürze die ersten / letzten N Sekunden“: schneidet auf allen Spuren, der Rest rückt nach.
+  - „den zweiten / letzten Übergang weicher / knackiger / entfernen“
+  - „Untertitel etwas / deutlich nach oben / unten“
+  - „Entferne alle längeren Pausen“: Stille über 0,7 s im Voiceover, sonst im Originalton.
+  - „Diese Szene dynamischer / ruhiger“: gemeint ist die ausgewählte Szene bzw. die Szene am Abspielkopf.
+  - „Zweite Version mit …“: „Als neue Version“ ist dann vorausgewählt.
+  - „nur die Musik / Video / Text …“: Nur diese Spur ist vorausgewählt.
+
+  Code: `ai/copilot.ts` (getestet), Erweiterungen in `ai/commands.ts` und `store/commandActions.ts`.
+
+  Grenze: Die Anweisungen werden über feste Satzmuster erkannt, ohne Sprachmodell. Frei formulierte Sätze außerhalb dieser Muster werden nicht verstanden. Die App sagt dann „Nicht verstanden“.
