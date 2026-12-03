@@ -1,6 +1,7 @@
 // Editor im CapCut-Stil. Handy: Vorschau oben, Timeline, Werkzeugleiste unten, Bottom-Sheets.
 // Tablet (breit): gleiches Layout, die Sheets erscheinen als Seitenleiste links.
 import { useUI } from '../store/uiStore';
+import CommandPalette from './CommandPalette';
 import { useShortcuts } from '../hooks/useShortcuts';
 import { useLayout } from '../ui/useLayout';
 import Preview from './Preview';
@@ -43,6 +44,8 @@ export default function Editor() {
         {modal === 'export' && <ExportModal onClose={() => setModal(null)} />}
         {modal === 'subtitles' && <SubtitlesModal onClose={() => setModal(null)} />}
         {modal === 'keys' && <KeyboardModal onClose={() => setModal(null)} />}
+      {modal === 'search' && <CommandPalette onClose={() => setModal(null)} />}
+        {modal === 'search' && <CommandPalette onClose={() => setModal(null)} />}
       </>
     );
   }

@@ -30,6 +30,7 @@
     "@tanstack/react-virtual": "^3.14.28",
     "dexie": "^4.4.7",
     "fflate": "^0.8.3",
+    "lucide-react": "1.74.0",
     "mp4-muxer": "^5.2.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

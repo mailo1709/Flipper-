@@ -1,5 +1,7 @@
 // Rechter Bereich im Profi-Modus: Werkzeuge des ausgewählten Clips, sonst Projekt-Einstellungen
 import { useEffect } from 'react';
+import { Icon } from '../../ui/icons';
+import { groupedTools } from '../editor/toolGroups';
 import { useProject } from '../../store/projectStore';
 import { useUI, type PanelId } from '../../store/uiStore';
 import { getAsset } from '../../engine/assets';
@@ -12,7 +14,7 @@ export default function Inspector() {
   const clip = useProject((s) => s.project?.data.clips.find((c) => c.id === s.selectedId));
   const ids = useProject((s) => s.selectedIds);
   const panel = useUI((s) => s.panel);
-  const tools = clip ? clipTools(clip, getAsset(clip.assetId)?.kind) : [];
+  const tools = clip ? groupedTools(clipTools(clip, getAsset(clip.assetId)?.kind)).flatMap((g) => g.tools) : [];
   const toolIds = tools.filter((t) => !t.action).map((t) => t.id);
   // Beim Wechsel des Clips das erste passende Werkzeug zeigen
   useEffect(() => {
@@ -45,13 +47,13 @@ export default function Inspector() {
       <div className="flex flex-wrap gap-1 p-2 border-b border-ink-700 shrink-0">
         {tools.map((t) => (
           <button key={t.id} title={t.label} data-testid={`insp-${t.id}`}
-            className={`h-8 px-2 rounded-lg text-xs whitespace-nowrap ${current === t.id ? 'bg-accent text-ink-950 font-semibold' : `bg-ink-700 text-slate-200 ${toneClass(t.tone) || 'emoji-mono'}`}`}
-            onClick={() => (t.action ? t.action(clip) : useUI.getState().setPanel(t.id as PanelId))}>{t.icon} {t.label}</button>
+            className={`h-8 px-2 rounded-lg text-xs whitespace-nowrap ${current === t.id ? 'bg-accent text-ink-950 font-semibold' : `bg-ink-700 text-slate-200 ${toneClass(t.tone)}`}`}
+            onClick={() => (t.action ? t.action(clip) : useUI.getState().setPanel(t.id as PanelId))}><span className="inline-flex items-center gap-1"><Icon id={t.id} size={14} fallback={t.icon} />{t.label}</span></button>
         ))}
         <span className="w-full h-0" />
-        <button className="h-8 px-2 rounded-lg text-xs bg-ink-700 text-cut" onClick={splitAtPlayhead}>✂︎ Teilen</button>
-        <button className="h-8 px-2 rounded-lg text-xs bg-ink-700" onClick={duplicateSelected}>⧉ Kopie</button>
-        <button className="h-8 px-2 rounded-lg text-xs bg-ink-700 text-hot" onClick={() => deleteSelected(false)}>🗑 Löschen</button>
+        <button className="h-8 px-2 rounded-lg text-xs bg-ink-700 text-cut inline-flex items-center gap-1" onClick={splitAtPlayhead}><Icon id="split" size={14} />Teilen</button>
+        <button className="h-8 px-2 rounded-lg text-xs bg-ink-700 inline-flex items-center gap-1" onClick={duplicateSelected}><Icon id="duplicate" size={14} />Kopie</button>
+        <button className="h-8 px-2 rounded-lg text-xs bg-ink-700 text-hot inline-flex items-center gap-1" onClick={() => deleteSelected(false)}><Icon id="delete" size={14} />Löschen</button>
       </div>
       {current && <div className="px-3 pt-2 text-xs font-semibold text-slate-400 shrink-0">{panelTitle(current)}</div>}
       <div className="flex-1 min-h-0 overflow-y-auto">{current && <PanelContent panel={current} />}</div>

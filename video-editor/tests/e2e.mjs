@@ -75,7 +75,13 @@ async function closePanel() {
   // Fokus von Reglern nehmen, sonst landen spätere Pfeiltasten im Regler (Tablet: Seitenleiste bleibt offen)
   await page.evaluate(() => document.activeElement?.blur?.());
 }
-async function tool(id) { await page.locator(`[data-testid=tool-${id}]`).click(); }
+// Clip-Werkzeug öffnen: direkt in der Leiste, sonst über „Alle“ (gruppiert) – wie ein Nutzer mit höchstens 2 Tippern
+async function tool(id) {
+  const direct = page.locator(`[data-testid=tool-${id}]`);
+  if (await direct.isVisible().catch(() => false)) { await direct.click(); return; }
+  await page.locator('[data-testid=tool-all]').click();
+  await page.locator(`[data-testid=all-${id}]`).click();
+}
 async function center(loc) { const { b, x } = await visibleX(loc); return { x: b.x + x, y: b.y + b.height / 2 }; }
 const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p.x, y: p.y, id: i })) });
 async function longPress(p, holdMs = 600) { await touch('touchStart', [p]); await sleep(holdMs); }
@@ -394,12 +400,12 @@ try {
   ok('Kopieren + Einfügen');
   await closePanel();
   // Gruppe: eingefügtes Overlay mit überlappenden Clips verbinden
-  await page.locator('[data-testid=tool-group]').click();
+  await tool('group');
   await page.waitForFunction(() => /gruppiert|Keine überlappenden/.test(document.body.innerText), null, { timeout: 5000 }).catch(() => {});
   pd = await saved();
   const grp = pd.clips.filter((c) => c.group);
   grp.length >= 2 && new Set(grp.map((c) => c.group)).size === 1 ? ok(`Gruppe aus ${grp.length} Clips`) : fail('Gruppieren: ' + grp.length);
-  await page.locator('[data-testid=tool-layer-front]').click();
+  await tool('layer-front');
   // Format 16:9 → Vorschau im Querformat, dann zurück
   await openPanel('edit'); await page.click('[data-testid=tile-project]');
   await page.click('[data-testid=aspect-16\\:9]');
@@ -1023,6 +1029,45 @@ try {
     await page.click('[data-testid=mine-manage]');
     await closePanel();
     pageErrors.length === fErr0 ? ok('Etappe F ohne Fehler') : fail('Fehler in Etappe F: ' + pageErrors.slice(fErr0).join(' | '));
+  }
+
+  step('Schneller ans Ziel: wichtigste Werkzeuge, „Alle“, Suche');
+  {
+    const nErr0 = pageErrors.length;
+    await page.locator('[data-testid=tool-back]').isVisible().then((v) => v && page.locator('[data-testid=tool-back]').click());
+    await page.locator('[data-testid=timeline]').evaluate((el) => { el.scrollTop = 0; });
+    await selectClip(page.locator('[data-testid=clip-video]').first());
+    const direct = await page.locator('[data-testid=bottombar] [data-testid^=tool-clip-]').count();
+    await page.click('[data-testid=tool-all]');
+    await page.waitForSelector('[data-testid=all-tools]');
+    const groups = await page.locator('[data-testid=all-tools] .label').allInnerTexts();
+    const allN = await page.locator('[data-testid=all-tools] [data-testid^=all-clip-]').count();
+    await page.screenshot({ path: out + `${DEVICE}-alltools.png` });
+    await page.click('[data-testid=all-clip-color]');
+    await page.waitForSelector('[data-testid=color-panel]');
+    direct <= (DEVICE === 'phone' ? 4 : 8) && allN > direct && groups.length >= 3 ? ok(`Leiste: ${direct} wichtigste Werkzeuge direkt, „Alle“: ${allN} in ${groups.length} Gruppen (${groups.join(', ')}) → Farbseite in 2 Tippern`) : fail(`Werkzeuge: direkt ${direct}, alle ${allN}, Gruppen ${groups}`);
+    await closePanel();
+    // Suche: „Mischpult“ tippen → Enter
+    await page.click('[data-testid=search-btn]');
+    await page.waitForSelector('[data-testid=palette]');
+    await page.fill('[data-testid=palette-input]', 'Mischpult');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('[data-testid=mixer]', { timeout: 5000 }).then(() => ok('Suche „Mischpult“ + Enter öffnet das Mischpult')).catch(() => fail('Suche → Mischpult'));
+    await closePanel();
+    // Tastatur ⌘K, Alltagswort „Zeitlupe“ → Tempo des Clips
+    await page.keyboard.press('Control+k');
+    await page.waitForSelector('[data-testid=palette]');
+    await page.fill('[data-testid=palette-input]', 'zeitlupe');
+    const firstCmd = await page.locator('[data-testid^=cmd-]').first().getAttribute('data-testid');
+    await page.keyboard.press('Enter');
+    await sleep(300);
+    const panelTitle = await page.evaluate(() => document.body.innerText.includes('Tempo'));
+    firstCmd === 'cmd-clip-speed' && panelTitle ? ok('⌘K + „Zeitlupe“ → Tempo-Werkzeug') : fail(`⌘K Zeitlupe: ${firstCmd}`);
+    await closePanel();
+    await page.locator('[data-testid=tool-back]').isVisible().then((v) => v && page.locator('[data-testid=tool-back]').click());
+    const emojiTiles = await page.locator('[data-testid=bottombar] .ico svg').count();
+    emojiTiles >= 5 ? ok(`Leiste mit Linien-Symbolen (${emojiTiles} Symbole)`) : fail('Symbole in der Leiste: ' + emojiTiles);
+    pageErrors.length === nErr0 ? ok('Navigation ohne Fehler') : fail('Fehler bei der Navigation: ' + pageErrors.slice(nErr0).join(' | '));
   }
 
   step('Format jederzeit ändern (oben im Editor)');
