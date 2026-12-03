@@ -274,11 +274,11 @@ export class Renderer {
     }
   }
 
-  /** Farbe an einer Stelle der Vorschau messen (x/y 0..1), ohne Farbkorrektur */
-  pick(d: ProjectData, t: number, x: number, y: number): [number, number, number] {
+  /** Farbe an einer Stelle der Vorschau messen (x/y 0..1); raw = ohne Farbkorrektur (für die Farbauswahl der Farbseite) */
+  pick(d: ProjectData, t: number, x: number, y: number, raw = true): [number, number, number] {
     const gl = this.gl;
     const split = this.split;
-    this.skipGrade = true; this.split = -1;
+    this.skipGrade = raw; this.split = -1;
     try { this.render(d, t, true); } finally { this.skipGrade = false; this.split = split; }
     const px = new Uint8Array(4 * 9);
     const X = Math.max(0, Math.min(this.W - 3, Math.round(x * this.W) - 1)), Y = Math.max(0, Math.min(this.H - 3, Math.round((1 - y) * this.H) - 1));

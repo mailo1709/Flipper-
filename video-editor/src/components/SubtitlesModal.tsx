@@ -43,7 +43,7 @@ export default function SubtitlesModal({ onClose }: { onClose: () => void }) {
     <Modal title="🗣 Auto-Untertitel (offline)" onClose={status ? undefined : onClose}>
       <div className="flex flex-col gap-4" data-testid="subtitles">
         {ready === false && (
-          <div className="rounded-xl bg-amber-500/15 text-amber-200 p-3 text-sm">
+          <div className="rounded-xl bg-warn/15 text-warn p-3 text-sm">
             Das Spracherkennungs-Modell (Whisper tiny, ca. 45 MB) ist noch nicht geladen. Lade es einmalig zu Hause im
             <button className="underline ml-1" onClick={() => { onClose(); useUI.getState().setModal('downloads'); }}>Download-Center</button>.
           </div>

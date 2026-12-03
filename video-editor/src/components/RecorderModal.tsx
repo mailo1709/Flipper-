@@ -157,7 +157,7 @@ export default function RecorderModal({ onClose }: { onClose: () => void }) {
             <button className="btn-danger !py-4 !text-lg" onClick={start} disabled={!!err && !streamRef.current} data-testid="rec-start">● Aufnahme starten</button>
           </>
         )}
-        {phase === 'countdown' && <div className="text-7xl font-black text-center py-6 text-amber-300">{count}</div>}
+        {phase === 'countdown' && <div className="text-7xl font-black text-center py-6 text-warn">{count}</div>}
         {phase === 'recording' && (
           <>
             <div className="text-center"><span className="inline-block w-3 h-3 rounded-full bg-hot animate-pulse mr-2" /><span className="text-3xl font-bold tabular-nums">{fmtTime(elapsed, true)}</span></div>

@@ -24,7 +24,7 @@ export default function ClipMenu() {
   return (
     <div className="fixed inset-0 z-50" onClick={(e) => { if (e.target === e.currentTarget && !fresh()) close(); }} data-testid="clip-menu">
       <div className="absolute panel shadow-2xl p-1.5 flex flex-col" style={{ left: x, top: y, width: W }}>
-        <button className="opt !justify-start bg-transparent" onClick={run(splitAtPlayhead)}>✂︎ Teilen am Abspielkopf</button>
+        <button className="opt !justify-start bg-transparent !text-cut" onClick={run(splitAtPlayhead)}>✂︎ Teilen am Abspielkopf</button>
         <button className="opt !justify-start bg-transparent" onClick={run(duplicateSelected)}>⧉ Duplizieren</button>
         {tools.map((t) => (
           <button key={t.id} className="opt !justify-start bg-transparent" onClick={run(() => (t.action ? t.action(clip) : useUI.getState().setPanel(t.id as PanelId)))}>{t.icon} {t.label}</button>

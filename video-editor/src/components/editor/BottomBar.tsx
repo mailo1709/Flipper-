@@ -4,7 +4,7 @@ import { useUI, type PanelId } from '../../store/uiStore';
 import { splitAtPlayhead, deleteSelected, duplicateSelected } from '../../store/actions';
 import { getAsset } from '../../engine/assets';
 import { haptic } from '../../ui/haptics';
-import { clipTools } from './clipTools';
+import { clipTools, toneClass } from './clipTools';
 import { copySelected, groupSelection } from '../../store/editActions';
 
 const MAIN: { id: PanelId; icon: string; label: string }[] = [
@@ -41,9 +41,9 @@ export default function BottomBar() {
           <>
             <button className="tool !min-w-[48px]" onClick={() => { useProject.getState().select(null); setPanel(null); }} aria-label="Zurück" data-testid="tool-back"><span className="ico">‹</span>Zurück</button>
             <div className="w-px h-8 bg-ink-600 mx-1 shrink-0" />
-            <button className="tool" onClick={() => { haptic('tap'); splitAtPlayhead(); }} data-testid="split"><span className="ico">✂︎</span>Teilen</button>
+            <button className="tool !text-cut" onClick={() => { haptic('tap'); splitAtPlayhead(); }} data-testid="split"><span className="ico">✂︎</span>Teilen</button>
             {clipTools(clip, getAsset(clip.assetId)?.kind).map((t) => (
-              <button key={t.id} className={panel === t.id ? 'tool-on' : 'tool'} onClick={() => (t.action ? t.action(clip) : open(t.id as PanelId))} data-testid={`tool-${t.id}`}>
+              <button key={t.id} className={`${panel === t.id ? 'tool-on' : 'tool'} ${panel === t.id ? '' : toneClass(t.tone)}`} onClick={() => (t.action ? t.action(clip) : open(t.id as PanelId))} data-testid={`tool-${t.id}`}>
                 <span className="ico">{t.icon}</span>{t.label}
               </button>
             ))}

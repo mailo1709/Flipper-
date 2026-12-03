@@ -1,4 +1,5 @@
 import { useProject } from '../../store/projectStore';
+import ColorField from '../color/ColorPicker';
 import { Row, Slider, Section, pct } from './controls';
 import { ASPECTS } from '../../types';
 
@@ -25,7 +26,7 @@ export default function ProjectSettings() {
         </>
       )}
       <Row label="Gesamtlautstärke"><Slider value={d.masterVolume} min={0} max={1.5} step={0.01} onChange={(v) => live((x) => { x.masterVolume = v; })} fmt={pct} /></Row>
-      <Row label="Hintergrundfarbe"><input type="color" value={d.background} onChange={(e) => commit((x) => { x.background = e.target.value; })} className="w-full h-11 rounded bg-transparent" /></Row>
+      <Row label="Hintergrundfarbe"><ColorField label="Hintergrundfarbe" alpha={false} value={d.background} onChange={(v, l) => (l ? live : commit)((x) => { x.background = v; })} testid="color-background" /></Row>
       <Row label="Format (Seitenverhältnis)">
         <div className="flex flex-wrap gap-1.5">
           {ASPECTS.map((a) => (

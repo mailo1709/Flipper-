@@ -62,7 +62,7 @@ function TrimmerInner({ a, onClose }: { a: Asset; onClose: () => void }) {
         <div className="relative h-20 rounded-lg bg-ink-900 overflow-hidden">
           {n > 0 && (
             <svg viewBox={`0 0 ${n} 20`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full">
-              {peaks!.map((p, i) => { const t = (i / n) * dur; return <rect key={i} x={i} width={0.8} y={10 - p * 9} height={Math.max(0.4, p * 18)} fill={t >= from && t <= to ? '#22d3ee' : '#3a4766'} />; })}
+              {peaks!.map((p, i) => { const t = (i / n) * dur; return <rect key={i} x={i} width={0.8} y={10 - p * 9} height={Math.max(0.4, p * 18)} fill={t >= from && t <= to ? 'rgb(var(--accent))' : 'rgb(var(--ui-500))'} />; })}
             </svg>
           )}
           {dur > 0 && <div className="absolute top-0 bottom-0 w-0.5 bg-white" style={{ left: `${(pos / dur) * 100}%` }} />}

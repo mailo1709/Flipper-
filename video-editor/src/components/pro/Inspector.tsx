@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { useProject } from '../../store/projectStore';
 import { useUI, type PanelId } from '../../store/uiStore';
 import { getAsset } from '../../engine/assets';
-import { clipTools } from '../editor/clipTools';
+import { clipTools, toneClass } from '../editor/clipTools';
 import PanelContent, { panelTitle } from '../panels/PanelContent';
 import { copySelected, groupSelection } from '../../store/editActions';
 import { deleteSelected, splitAtPlayhead, duplicateSelected } from '../../store/actions';
@@ -44,11 +44,11 @@ export default function Inspector() {
       <div className="flex flex-wrap gap-1 p-2 border-b border-ink-700 shrink-0">
         {tools.map((t) => (
           <button key={t.id} title={t.label} data-testid={`insp-${t.id}`}
-            className={`h-8 px-2 rounded-lg text-xs whitespace-nowrap ${current === t.id ? 'bg-accent text-ink-950 font-semibold' : 'bg-ink-700 text-slate-200'}`}
+            className={`h-8 px-2 rounded-lg text-xs whitespace-nowrap ${current === t.id ? 'bg-accent text-ink-950 font-semibold' : `bg-ink-700 text-slate-200 ${toneClass(t.tone) || 'emoji-mono'}`}`}
             onClick={() => (t.action ? t.action(clip) : useUI.getState().setPanel(t.id as PanelId))}>{t.icon} {t.label}</button>
         ))}
         <span className="w-full h-0" />
-        <button className="h-8 px-2 rounded-lg text-xs bg-ink-700" onClick={splitAtPlayhead}>✂︎ Teilen</button>
+        <button className="h-8 px-2 rounded-lg text-xs bg-ink-700 text-cut" onClick={splitAtPlayhead}>✂︎ Teilen</button>
         <button className="h-8 px-2 rounded-lg text-xs bg-ink-700" onClick={duplicateSelected}>⧉ Kopie</button>
         <button className="h-8 px-2 rounded-lg text-xs bg-ink-700 text-hot" onClick={() => deleteSelected(false)}>🗑 Löschen</button>
       </div>

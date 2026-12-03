@@ -26,7 +26,7 @@ export default function StorageOverview({ onClose }: { onClose: () => void }) {
             <div className="flex flex-col gap-1.5">
               {r.areas.map((a) => (
                 <div key={a.id} className="panel px-3 py-2 flex items-center gap-3" data-testid={`area-${a.id}`}>
-                  <span className="w-3 h-3 rounded-full shrink-0" style={{ background: a.bytes > 0 ? COLORS[shown.indexOf(a) % COLORS.length] : '#334155' }} />
+                  <span className="w-3 h-3 rounded-full shrink-0" style={{ background: a.bytes > 0 ? COLORS[shown.indexOf(a) % COLORS.length] : 'rgb(var(--ui-600))' }} />
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-semibold truncate">{a.label}</div>
                     <div className="text-[11px] text-slate-400 truncate">{a.count !== undefined ? `${a.count.toLocaleString('de-DE')} ${a.unit ?? 'Dateien'} · ` : ''}{a.hint}</div>

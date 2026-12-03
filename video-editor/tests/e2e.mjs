@@ -2,8 +2,10 @@
 // Aufruf: node tests/e2e.mjs [phone|tablet] [all|noexport]
 // Startet `vite preview`, testet Offline-Start, Import, Touch-Timeline, Aufnahme und Export.
 import { createRequire } from 'node:module';
-import { spawn, execFileSync } from 'node:child_process';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { spawn, spawnSync, execFileSync } from 'node:child_process';
+import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
@@ -24,18 +26,39 @@ const ok = (s) => console.log('  ✓', s);
 let failed = false;
 const fail = (s) => { console.log('  ✗', s); failed = true; };
 
-const browser = await chromium.launch({
-  args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader'],
-});
+const LAUNCH_ARGS = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--enable-unsafe-swiftshader'];
 const ctxOpts = DEVICE === 'phone'
   ? { ...devices['iPhone 14'], deviceScaleFactor: 1, permissions: ['microphone'] }
   : { viewport: { width: 1366, height: 1024 }, deviceScaleFactor: 1, hasTouch: true, permissions: ['microphone'] };
-const ctx = await browser.newContext(ctxOpts);
-const page = await ctx.newPage();
+// Echtes Browser-Profil auf der Festplatte (wie auf dem Gerät): In einem flüchtigen Kontext hält Chromium
+// den Dateispeicher (OPFS) nur im Arbeitsspeicher und verliert ihn bei langen Exporten.
+const profileDir = mkdtempSync(join(tmpdir(), 'seacut-e2e-'));
+const ctx = await chromium.launchPersistentContext(profileDir, { ...ctxOpts, args: LAUNCH_ARGS });
+const page = ctx.pages()[0] ?? (await ctx.newPage());
 const cdp = await ctx.newCDPSession(page);
 const external = [];
 page.on('request', (r) => { const u = r.url(); if (!u.startsWith(BASE) && !u.startsWith('blob:') && !u.startsWith('data:')) external.push(u); });
-page.on('console', (m) => { if (m.type() === 'error') console.log('   [console]', m.text().slice(0, 300)); });
+page.on('console', (m) => { if (m.type() === 'error' || /\[media\]/.test(m.text())) console.log('   [console]', m.text().slice(0, 300)); });
+let rqFails = 0;
+page.on('requestfailed', async (r) => {
+  if (++rqFails > 3) return;
+  const u = r.url();
+  const info = await page.evaluate(async (u) => {
+    const vids = [...document.querySelectorAll('video')].filter((v) => v.src === u).map((v) => ({ asset: v.dataset.asset, clip: v.dataset.clip, rs: v.readyState, err: v.error?.code }));
+    const names = await new Promise((res) => { const q = indexedDB.open('seacut'); q.onsuccess = () => { try { const g = q.result.transaction('assets').objectStore('assets').getAll(); g.onsuccess = () => res(g.result.filter((a) => vids.some((v) => v.asset === a.id)).map((a) => (a.title ?? a.name) + ' ' + a.path)); } catch (e) { res(String(e)); } }; });
+    // Was liegt gerade noch im Speicher? (Dateien je Ordner + Belegung)
+    const counts = {};
+    try {
+      const root = await navigator.storage.getDirectory();
+      async function walk(d, p) { for await (const [n, h] of d.entries()) { if (h.kind === 'directory') await walk(h, p + n + '/'); else counts[p] = (counts[p] || 0) + 1; } }
+      await walk(root, '');
+    } catch (e) { counts.err = String(e); }
+    const est = await navigator.storage.estimate().catch(() => ({}));
+    const persisted = await navigator.storage.persisted?.().catch(() => null);
+    return { vids, names, counts, usageMB: Math.round((est.usage || 0) / 1e6), quotaMB: Math.round((est.quota || 0) / 1e6), persisted };
+  }, u).catch((e) => String(e));
+  console.log('   [requestfailed]', u.slice(-12), r.failure()?.errorText, r.resourceType(), JSON.stringify(info));
+});
 const pageErrors = [];
 page.on('pageerror', (e) => { pageErrors.push(e.message); console.log('   [pageerror]', e.message); });
 
@@ -87,6 +110,7 @@ async function syncCheck(label) {
   const under = (vis.center - vis.tickX) / r.z;
   Math.abs(r.sl - want) < 3 && Math.abs(under - Math.min(r.t, r.max / r.z)) < 0.05 ? ok(`Abspielkopf synchron (${label})`) : fail(`Abspielkopf asynchron (${label}): scroll ${r.sl.toFixed(0)}/${want.toFixed(0)}, sichtbar ${under.toFixed(2)} s statt ${r.t} s`);
 }
+
 const clipStart = (loc) => loc.evaluate((el) => parseFloat(el.style.left));
 
 try {
@@ -162,7 +186,6 @@ try {
 
   step('Projekt anlegen');
   await page.click('[data-testid=new-project]');
-  await page.click('[data-testid=np-aspect-9\\:16]');
   await page.click('[data-testid=np-create]');
   await page.waitForSelector('[data-testid=preview-canvas]');
   const layout = await page.locator('[data-layout]').getAttribute('data-layout');
@@ -372,6 +395,7 @@ try {
   await closePanel();
   // Gruppe: eingefügtes Overlay mit überlappenden Clips verbinden
   await page.locator('[data-testid=tool-group]').click();
+  await page.waitForFunction(() => /gruppiert|Keine überlappenden/.test(document.body.innerText), null, { timeout: 5000 }).catch(() => {});
   pd = await saved();
   const grp = pd.clips.filter((c) => c.group);
   grp.length >= 2 && new Set(grp.map((c) => c.group)).size === 1 ? ok(`Gruppe aus ${grp.length} Clips`) : fail('Gruppieren: ' + grp.length);
@@ -785,6 +809,164 @@ try {
     pageErrors.length === colErr0 ? ok('Farbseite ohne Fehler') : fail('Fehler auf der Farbseite: ' + pageErrors.slice(colErr0).join(' | '));
   }
 
+  step('Farbwähler: Farbring, Feld, Deckkraft, HEX, alt/neu, Pipette, zuletzt benutzt');
+  {
+    const cpErr0 = pageErrors.length;
+    await page.locator('[data-testid=tool-back]').isVisible().then((v) => v && page.locator('[data-testid=tool-back]').click());
+    const tc = page.locator('[data-testid=clip-text]').first();
+    const tStart = await tc.evaluate((el) => el.dataset.clip);
+    pd = await saved();
+    const tClip = pd.clips.find((c) => c.id === tStart) ?? pd.clips.find((c) => c.text);
+    const textColor = async () => { const d = await saved(); return d.clips.find((c) => c.id === tClip.id)?.text; };
+    await page.keyboard.press('Home'); for (let i = 0; i < Math.round((tClip.start + 0.6) * 30); i++) await page.keyboard.press('ArrowRight');
+    await selectClip(tc);
+    await tool('clip-textstyle');
+    const before = (await textColor()).color;
+    await page.click('[data-testid=color-text]');
+    await page.waitForSelector('[data-testid=cp-panel]');
+    const histBefore = await page.evaluate(() => 0);
+    // Ring: Farbton Blau (unten links ≈ 240° → im Bildschirm-Winkel 240° = unten links? hier: rechts=0°, unten=90°, links=180°, oben=270°)
+    const area = await page.locator('[data-testid=cp-area]').boundingBox();
+    const cx = area.x + area.width / 2, cy = area.y + area.height / 2, R = area.width / 2 - 12;
+    const at = (deg) => ({ x: cx + Math.cos((deg * Math.PI) / 180) * R, y: cy + Math.sin((deg * Math.PI) / 180) * R });
+    await page.mouse.move(at(0).x, at(0).y); await page.mouse.down();
+    await page.mouse.move(at(120).x, at(120).y, { steps: 6 });
+    await page.mouse.move(at(240).x, at(240).y, { steps: 6 });
+    const liveMid = (await textColor()).color; // schon während des Ziehens gespeichert (live)
+    await page.mouse.up();
+    // Feld: oben rechts = volle Sättigung, volle Helligkeit
+    const sv = await page.locator('[data-testid=cp-sv]').boundingBox();
+    await page.mouse.click(sv.x + sv.width - 2, sv.y + 2);
+    let c1 = (await textColor()).color;
+    const hue = await page.evaluate((h) => { const r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let x = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return Math.round((x * 60 + 360) % 360); }, c1);
+    liveMid !== before && Math.abs(hue - 240) < 8 && /^#[0-9a-f]{6}$/.test(c1) ? ok(`Farbring + Feld: Farbe live geändert (${before} → ${c1}, Farbton ${hue}°)`) : fail(`Farbring: ${before} → live ${liveMid} → ${c1} (Farbton ${hue})`);
+    // HEX eintippen
+    await page.fill('[data-testid=cp-hex]', '#FF8000');
+    c1 = (await textColor()).color;
+    const rIn = await page.locator('[data-testid=cp-r]').inputValue();
+    c1 === '#ff8000' && rIn === '255' ? ok('HEX eingetippt → #ff8000, RGB-Felder folgen (R 255)') : fail(`HEX: ${c1}, R ${rIn}`);
+    await page.fill('[data-testid=cp-g]', '64');
+    c1 = (await textColor()).color;
+    c1 === '#ff4000' ? ok('RGB eingetippt (G 64) → #ff4000') : fail('RGB: ' + c1);
+    // Deckkraft auf ~50 %
+    const al = await page.locator('[data-testid=cp-alpha]').boundingBox();
+    await page.mouse.click(al.x + al.width / 2, al.y + al.height / 2);
+    c1 = (await textColor()).color;
+    const a = parseInt(c1.slice(7, 9), 16) / 255;
+    c1.length === 9 && Math.abs(a - 0.5) < 0.06 ? ok(`Deckkraft 50 % → ${c1}`) : fail('Deckkraft ' + c1);
+    // Alt/Neu: „Alt“ stellt die Ausgangsfarbe wieder her
+    await page.click('[data-testid=cp-old]');
+    c1 = (await textColor()).color;
+    c1 === before ? ok('„Alt“ stellt die vorherige Farbe wieder her') : fail(`Alt: ${c1} statt ${before}`);
+    await page.fill('[data-testid=cp-hex]', '#22AA55');
+    // Pipette: ins Vorschaubild tippen
+    await page.click('[data-testid=cp-eyedrop]');
+    await page.waitForSelector('[data-testid=cp-picking]');
+    const pv = await page.locator('[data-testid=preview-canvas]').boundingBox();
+    await page.mouse.click(pv.x + pv.width * 0.3, pv.y + pv.height * 0.3);
+    await page.waitForSelector('[data-testid=cp-panel]', { timeout: 5000 }).catch(() => {});
+    const picked = (await textColor()).color;
+    picked !== '#22aa55' && /^#[0-9a-f]{6}$/.test(picked) ? ok(`Pipette nimmt Farbe aus der Vorschau: ${picked}`) : fail('Pipette ' + picked);
+    await page.click('[data-testid=cp-done]');
+    // Zuletzt benutzt + Rückgängig
+    await page.click('[data-testid=color-text]');
+    const recentN = await page.locator('[data-testid=cp-recent-color]').count();
+    recentN >= 2 ? ok(`Zuletzt benutzte Farben: ${recentN}`) : fail('Zuletzt benutzt ' + recentN);
+    await page.locator('[data-testid=cp-recent-color]').nth(1).click();
+    const fromRecent = (await textColor()).color;
+    await page.click('[data-testid=cp-done]');
+    await page.evaluate(() => document.activeElement?.blur?.());
+    await page.keyboard.press('Control+z');
+    const undone = (await textColor()).color;
+    fromRecent !== picked && undone === picked ? ok(`Farbe aus „Zuletzt“ übernommen (${fromRecent}), Rückgängig → ${undone}`) : fail(`Zuletzt/Undo: ${fromRecent} → ${undone} (vorher ${picked})`);
+    await page.click('[data-testid=color-text]');
+    await page.screenshot({ path: out + `${DEVICE}-colorpicker.png` });
+    await page.click('[data-testid=cp-done]');
+    await closePanel();
+    pageErrors.length === cpErr0 ? ok('Farbwähler ohne Fehler') : fail('Fehler im Farbwähler: ' + pageErrors.slice(cpErr0).join(' | '));
+  }
+
+  step('Format jederzeit ändern (oben im Editor)');
+  {
+    const box = () => page.locator('[data-testid=preview-canvas]').boundingBox();
+    await page.click('[data-testid=format-btn]');
+    await page.click('[data-testid=fmt-16\\:9]');
+    await sleep(500);
+    pd = await saved();
+    const b1 = await box();
+    pd.width === 1920 && pd.height === 1080 && b1.width > b1.height ? ok(`Format während der Bearbeitung auf 16:9 geändert (Vorschau ${Math.round(b1.width)}×${Math.round(b1.height)})`) : fail(`Format 16:9: ${pd.width}×${pd.height}, Vorschau ${b1.width}×${b1.height}`);
+    await page.click('[data-testid=format-btn]');
+    await page.click('[data-testid=fmt-auto]');
+    await sleep(500);
+    pd = await saved();
+    Math.min(pd.width, pd.height) === 1080 && pd.width % 2 === 0 && pd.height % 2 === 0 ? ok(`„Wie mein Video“: ${pd.width}×${pd.height}`) : fail(`Wie mein Video: ${pd.width}×${pd.height}`);
+    await page.click('[data-testid=format-btn]');
+    await page.click('[data-testid=fmt-9\\:16]');
+    await sleep(300);
+    pd = await saved();
+    const b2 = await box();
+    pd.width === 1080 && pd.height === 1920 && b2.height > b2.width ? ok('Zurück auf 9:16') : fail('Zurück auf 9:16');
+  }
+
+  step('Mischpult: Fader, Balance, Solo/Stumm, Pegel, Lautheit angleichen');
+  {
+    const mixErr0 = pageErrors.length;
+    await page.locator('[data-testid=tool-back]').isVisible().then((v) => v && page.locator('[data-testid=tool-back]').click());
+    await openPanel('audio');
+    await page.click('[data-testid=open-mixer]');
+    await page.waitForSelector('[data-testid=mixer]');
+    const keys = (await page.locator('[data-testid^=strip-]').evaluateAll((els) => els.map((e) => e.dataset.testid.slice(6)))).filter((k) => k !== 'master');
+    keys.length >= 2 ? ok(`Kanalzüge: ${keys.join(', ')} + Gesamt`) : fail('Kanalzüge ' + keys);
+    const k = keys.find((x) => x.startsWith('music')) ?? keys[0];
+    const fader = page.locator(`[data-testid="mix-fader-${k}"]`);
+    await fader.scrollIntoViewIfNeeded();
+    const fb = await fader.boundingBox();
+    const y0 = fb.y + fb.height * 0.25; // Griff bei 0 dB
+    await page.mouse.move(fb.x + fb.width / 2, y0); await page.mouse.down();
+    await page.mouse.move(fb.x + fb.width / 2, y0 + fb.height * 0.3, { steps: 8 }); await page.mouse.up();
+    pd = await saved();
+    const g = pd.tracks?.[k]?.gain;
+    const dbTxt = await page.locator(`[data-testid="mix-db-${k}"]`).innerText();
+    g > 0 && g < 0.6 ? ok(`Fader ${k} runtergezogen: ${dbTxt}`) : fail(`Fader ${k}: gain ${g}`);
+    await page.locator(`[data-testid="mix-pan-${k}"]`).fill('-0.5');
+    await page.click(`[data-testid="mix-solo-${k}"]`);
+    pd = await saved();
+    pd.tracks?.[k]?.pan === -0.5 && pd.tracks?.[k]?.solo ? ok('Balance links 50 und Solo gesetzt') : fail('Balance/Solo ' + JSON.stringify(pd.tracks?.[k]));
+    await page.click(`[data-testid="mix-solo-${k}"]`);
+    await page.click(`[data-testid="mix-mute-${keys[0]}"]`); pd = await saved();
+    const muted = !!pd.tracks?.[keys[0]]?.muted;
+    await page.click(`[data-testid="mix-mute-${keys[0]}"]`);
+    muted ? ok('Stumm-Knopf schaltet die Spur') : fail('Stumm');
+    // Pegel während der Wiedergabe; Fader ändern, ohne dass die Wiedergabe neu startet
+    await page.keyboard.press('Home');
+    await page.click('[data-testid=mix-play]');
+    let lvl = -Infinity;
+    for (let i = 0; i < 20 && !(lvl > -60); i++) { await sleep(150); lvl = parseFloat(await page.locator('[data-meter=master]').getAttribute('data-level')); }
+    const t1 = await page.locator('[data-testid=timeline]').evaluate((el) => +el.dataset.time);
+    await page.mouse.move(fb.x + fb.width / 2, y0 + fb.height * 0.3); await page.mouse.down();
+    await page.mouse.move(fb.x + fb.width / 2, y0 + fb.height * 0.1, { steps: 4 }); await page.mouse.up();
+    await sleep(600);
+    const t2 = await page.locator('[data-testid=timeline]').evaluate((el) => +el.dataset.time);
+    const stillPlaying = (await page.locator('[data-testid=mix-play]').innerText()).includes('Pause');
+    await page.click('[data-testid=mix-play]');
+    pd = await saved();
+    const g2 = pd.tracks?.[k]?.gain ?? 1;
+    lvl > -60 ? ok(`Pegelanzeige beim Abspielen: Gesamt ${lvl.toFixed(1)} dBFS`) : fail('Pegel bleibt stumm ' + lvl);
+    stillPlaying && t2 > t1 && g2 > g ? ok(`Fader während der Wiedergabe bewegt – läuft weiter (${t1.toFixed(2)} → ${t2.toFixed(2)} s), Lautstärke ${g.toFixed(2)} → ${g2.toFixed(2)}`) : fail(`Fader beim Abspielen: ${t1} → ${t2} ${stillPlaying}, gain ${g} → ${g2}`);
+    await page.click('[data-testid=mix-reset]');
+    pd = await saved();
+    !pd.tracks?.[k]?.gain && pd.masterVolume === 1 ? ok('Alles auf 0 dB zurückgesetzt') : fail('Mischpult zurücksetzen');
+    await page.click('[data-testid=lufs-social]');
+    await page.click('[data-testid=mix-normalize]');
+    await page.waitForFunction(() => /Zuletzt/.test(document.querySelector('[data-testid=mix-lufs]')?.textContent || ''), null, { timeout: 180000 }).catch(() => {});
+    pd = await saved();
+    const L = pd.loudness?.measured;
+    typeof L === 'number' && Math.abs(L + 14) <= 1.5 ? ok(`Lautheit angeglichen: ${L} LUFS (Ziel −14), Gesamt ×${pd.masterVolume}`) : fail('Lautheit ' + JSON.stringify(pd.loudness) + ' ' + pd.masterVolume);
+    await page.screenshot({ path: out + `${DEVICE}-mixer.png` });
+    await closePanel();
+    pageErrors.length === mixErr0 ? ok('Mischpult ohne Fehler') : fail('Fehler im Mischpult: ' + pageErrors.slice(mixErr0).join(' | '));
+  }
+
   if (DEVICE === 'tablet') {
     step('Profi-Modus (Desktop-Layout)');
     await page.click('[data-testid=mode-pro]');
@@ -801,7 +983,8 @@ try {
     await page.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2); await page.mouse.down(); await page.mouse.move(sb.x + 80, sb.y + sb.height / 2, { steps: 6 }); await page.mouse.up();
     const w1 = (await page.locator('[data-testid=pro-left]').boundingBox()).width;
     await page.click('[data-testid=ws-audio]');
-    const wsAudio = await page.locator('[data-testid=left-audio]').getAttribute('class');
+    const wsAudio = await page.locator('[data-testid=left-mixer]').getAttribute('class');
+    await page.waitForSelector('[data-testid=pro-left] [data-testid=mixer]');
     await page.click('[data-testid=ws-farbe]');
     await page.waitForSelector('[data-testid=pro-left] [data-testid=scopes-panel]');
     await page.waitForSelector('[data-testid=pro-right] [data-testid=color-panel]');
@@ -811,7 +994,7 @@ try {
     proLit > 20 ? ok('Arbeitsbereich Farbe: Messanzeige links, Farbseite rechts') : fail('Arbeitsbereich Farbe ' + proLit);
     await page.click('[data-testid=ws-audio]');
     await page.screenshot({ path: out + 'tablet-pro.png' });
-    w1 > w0 + 60 && /bg-accent/.test(wsAudio || '') ? ok(`Profi-Layout: Medien links, Inspektor rechts, Trennlinie verschiebbar (${Math.round(w0)} → ${Math.round(w1)} px), Arbeitsbereich Audio`) : fail(`Profi-Layout ${w0}→${w1} ${wsAudio}`);
+    w1 > w0 + 60 && /bg-accent/.test(wsAudio || '') ? ok(`Profi-Layout: Medien links, Inspektor rechts, Trennlinie verschiebbar (${Math.round(w0)} → ${Math.round(w1)} px), Arbeitsbereich Audio mit Mischpult`) : fail(`Profi-Layout ${w0}→${w1} ${wsAudio}`);
     await page.keyboard.press('Escape');
     await page.click('[data-testid=ws-schnitt]');
     await page.click('[data-testid=mode-simple]');
@@ -853,6 +1036,15 @@ try {
     const wantH = fast ? 1280 : 1920, wantR = fast ? '60/1' : '30/1';
     vs?.codec_name === 'h264' && vs.height === wantH && vs.r_frame_rate === wantR ? ok(`Video h264 ${vs.width}x${vs.height} ${vs.r_frame_rate}`) : fail('Video-Stream ' + JSON.stringify(vs && { c: vs.codec_name, w: vs.width, h: vs.height, r: vs.r_frame_rate }));
     as?.codec_name === 'aac' ? ok(`Audio aac ${as.sample_rate} Hz`) : fail('Audio-Stream ' + as?.codec_name);
+    // Lautheit im fertigen Video (ffmpeg ebur128) – muss zur Angleichung im Mischpult passen
+    const pdx = await saved();
+    if (pdx.loudness) {
+      let er = '';
+      er = String(spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', out + `${DEVICE}-export.mp4`, '-af', 'ebur128', '-f', 'null', '-']).stderr || '');
+      const m = [...er.matchAll(/I:\s+(-?[\d.]+) LUFS/g)].pop();
+      const Ix = m ? parseFloat(m[1]) : NaN;
+      Math.abs(Ix - pdx.loudness.measured) <= 1.5 ? ok(`Lautheit im Export: ${Ix} LUFS (Mischpult: ${pdx.loudness.measured})`) : fail(`Lautheit im Export ${Ix} statt ${pdx.loudness.measured}`);
+    }
   }
 
   step('Projektverwaltung');
@@ -893,7 +1085,8 @@ try {
   failed = true;
   await page.screenshot({ path: out + 'error.png' }).catch(() => {});
 } finally {
-  await browser.close();
+  await ctx.close();
+  rmSync(profileDir, { recursive: true, force: true });
   server?.kill();
 }
 console.log(failed ? '\nFEHLGESCHLAGEN' : '\nALLE TESTS OK');

@@ -16,7 +16,7 @@ export async function renderSpeech(d: ProjectData, onlyVoice: boolean): Promise<
   const buffers = await loadBuffers(data);
   const OAC = (window as any).OfflineAudioContext || (window as any).webkitOfflineAudioContext;
   const ctx: OfflineAudioContext = new OAC(1, Math.ceil(end * 16000), 16000);
-  scheduleAudio(ctx, data, buffers, 0, 0, ctx.destination);
+  scheduleAudio(ctx, data, buffers, 0, 0, ctx.destination, { noMix: true });
   const out = await ctx.startRendering();
   return { audio: out.getChannelData(0), duration: end };
 }

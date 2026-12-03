@@ -76,7 +76,7 @@ export default function DownloadCenter({ onClose, autoResume }: { onClose: () =>
   return (
     <Modal title="⬇️ Download-Center" onClose={onClose} wide>
       <div className="flex flex-col gap-4" data-testid="download-center">
-        <div className={`rounded-xl px-3 py-2 text-sm ${warn ? 'bg-hot/20 text-red-200' : 'bg-amber-500/15 text-amber-200'}`}>
+        <div className={`rounded-xl px-3 py-2 text-sm ${warn ? 'bg-hot/20 text-hot' : 'bg-warn/15 text-warn'}`}>
           📶 {warn ?? 'Nur zu Hause im WLAN verwenden. Die App lädt direkt von Pixabay, Freesound und Openverse – ausschließlich CC0 bzw. Pixabay-Lizenz. Lizenz und Quelle werden pro Datei gespeichert.'}
         </div>
 
@@ -130,7 +130,7 @@ export default function DownloadCenter({ onClose, autoResume }: { onClose: () =>
           <span className="text-xs text-slate-400 ml-2">Videos</span>
           {(['large', 'medium'] as const).map((q) => <button key={q} className={st.quality === q ? 'opt-on' : 'opt'} disabled={running} onClick={() => useDownloads.setState({ quality: q })}>{q === 'large' ? '1080p' : '720p'}</button>)}
         </div>
-        {st.message && <div className="text-sm text-amber-300">{st.message}</div>}
+        {st.message && <div className="text-sm text-warn">{st.message}</div>}
 
         {st.active.length > 0 && (
           <div className="flex flex-col gap-1">
@@ -155,7 +155,7 @@ export default function DownloadCenter({ onClose, autoResume }: { onClose: () =>
                 const pct = c ? Math.min(100, (c.done / tg) * 100) : 0;
                 return (
                   <label key={p.id} className={`panel px-3 py-2 flex items-center gap-3 min-h-[56px] ${sel.has(p.id) ? '!border-accent' : ''}`} data-testid={`pkg-${p.id}`}>
-                    <input type="checkbox" className="w-5 h-5 accent-cyan-400" checked={sel.has(p.id)} onChange={() => toggle(p.id)} disabled={running} />
+                    <input type="checkbox" className="w-5 h-5 accent-[rgb(var(--accent))]" checked={sel.has(p.id)} onChange={() => toggle(p.id)} disabled={running} />
                     <span className="text-xl">{p.icon}</span>
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-medium flex justify-between gap-2">
@@ -163,7 +163,7 @@ export default function DownloadCenter({ onClose, autoResume }: { onClose: () =>
                         <span className="text-xs text-slate-400 shrink-0">{(c?.done ?? 0).toLocaleString('de-DE')} / {tg.toLocaleString('de-DE')} · {fmtBytes(c?.bytes ?? 0)} / ~{fmtBytes(estimateBytes(p, tg))}</span>
                       </div>
                       <div className="h-1.5 bg-ink-600 rounded mt-1 overflow-hidden"><div className="h-full bg-accent" style={{ width: pct + '%' }} /></div>
-                      {!!c?.failed && <button className="text-[11px] text-amber-300 underline" onClick={(e) => { e.preventDefault(); resetFailed(p.id); }}>{c.failed} fehlgeschlagen – erneut versuchen</button>}
+                      {!!c?.failed && <button className="text-[11px] text-warn underline" onClick={(e) => { e.preventDefault(); resetFailed(p.id); }}>{c.failed} fehlgeschlagen – erneut versuchen</button>}
                     </div>
                   </label>
                 );

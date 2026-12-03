@@ -218,7 +218,11 @@ export interface Clip {
 }
 
 /** Einstellungen einer Spur (Schlüssel: „Art:Nummer“, z. B. „overlay:1“) */
-export interface TrackState { locked?: boolean; hidden?: boolean; muted?: boolean; name?: string }
+export interface TrackState {
+  locked?: boolean; hidden?: boolean; muted?: boolean; name?: string;
+  /** Mischpult: Lautstärke der Spur (Faktor, 1 = 0 dB), Balance (−1 links … +1 rechts), Solo */
+  gain?: number; pan?: number; solo?: boolean;
+}
 export interface Marker { id: string; t: number; label?: string; color?: string }
 
 export interface ProjectData {
@@ -228,6 +232,8 @@ export interface ProjectData {
   clips: Clip[];
   ducking: { enabled: boolean; level: number; attack: number; release: number };
   masterVolume: number;
+  /** Zuletzt gemessene/angeglichene Lautheit (LUFS) */
+  loudness?: { target: number; measured: number };
   background: string;
   /** Spur-Einstellungen und Anzahl angezeigter Spuren je Art */
   tracks?: Record<string, TrackState>;

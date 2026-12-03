@@ -1,5 +1,5 @@
 // Lädt Bilder und verwaltet Video-Elemente pro Clip
-import { fileUrl, readFile } from '../storage/files';
+import { fileUrl, freshFileUrl, readFile } from '../storage/files';
 import { getAsset } from './assets';
 import type { Clip } from '../types';
 
@@ -73,12 +73,26 @@ export function getVideo(clip: Clip): VidEntry | undefined {
     el.preload = 'auto';
     el.crossOrigin = 'anonymous';
     el.style.cssText = 'width:2px;height:2px';
+    el.dataset.asset = a.id;
+    el.dataset.clip = clip.id;
     mediaHost().appendChild(el);
     const ready = fileUrl(a.path).then(
       (url) =>
         new Promise<void>((res) => {
           el.onloadeddata = () => { res(); notify(); };
-          el.onerror = () => res();
+          let tries = 0;
+          el.onerror = () => {
+            // Lesefehler: Datei-Link kann veraltet sein → bis zu 3× mit frischem Link an derselben Stelle neu laden
+            if (tries++ < 3) {
+              const t = el.currentTime;
+              freshFileUrl(a.path).then((u) => {
+                console.warn('[media] Video mit frischem Datei-Link neu geladen', a.path);
+                el.addEventListener('loadedmetadata', () => { if (t) el.currentTime = t; }, { once: true });
+                el.src = u;
+                el.load();
+              }, (e) => { console.error('[media] Video-Datei nicht lesbar', a.path, String(e)); res(); });
+            } else res();
+          };
           el.src = url;
           el.load();
         }),
@@ -112,6 +126,8 @@ export function pauseAllVideos(except?: Set<string>) {
 export async function seekExact(e: VidEntry, time: number): Promise<void> {
   await e.ready;
   const el = e.el;
+  // Wird gerade mit frischem Link neu geladen? Kurz auf Daten warten (höchstens 3 s)
+  if (el.readyState < 1 && el.src) await new Promise<void>((res) => { const f = () => { el.removeEventListener('loadedmetadata', f); res(); }; el.addEventListener('loadedmetadata', f); setTimeout(f, 3000); });
   if (!el.paused) el.pause();
   if (Math.abs(el.currentTime - time) < 0.002 && el.readyState >= 2) return;
   await new Promise<void>((res) => {

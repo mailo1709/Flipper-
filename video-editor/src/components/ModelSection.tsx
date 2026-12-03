@@ -14,7 +14,7 @@ export default function ModelSection() {
     <div className="panel p-3 flex flex-col gap-2" data-testid="model-section">
       <div className="flex justify-between items-center gap-2 text-sm">
         <span>🗣 <b>Untertitel-Modell</b> (Whisper tiny, ~45 MB)</span>
-        <span className={st?.ready ? 'text-emerald-300' : 'text-slate-400'} data-testid="model-status">{st?.ready ? `✓ geladen (${fmtBytes(st.bytes)})` : 'nicht geladen'}</span>
+        <span className={st?.ready ? 'text-ok' : 'text-slate-400'} data-testid="model-status">{st?.ready ? `✓ geladen (${fmtBytes(st.bytes)})` : 'nicht geladen'}</span>
       </div>
       {prog && <div className="text-xs text-accent">{prog}</div>}
       <div className="flex flex-wrap gap-1.5">

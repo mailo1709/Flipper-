@@ -1,5 +1,6 @@
 // Effekte, Transform/Keyframes, Chroma Key, Masken, Tempokurven – als Werkzeug-Panels registriert
 import type { Clip, MaskShape, Transform } from '../../types';
+import ColorField from '../color/ColorPicker';
 import { updateClip } from '../../store/actions';
 import { useProject } from '../../store/projectStore';
 import { EFFECTS } from '../../engine/effects';
@@ -51,7 +52,7 @@ function TransformSection({ c }: { c: Clip }) {
       {hasKf && (
         <div className="relative h-8 rounded bg-ink-900" aria-label="Keyframes">
           {c.keyframes!.map((k) => (
-            <button key={k.t} className="absolute top-1 w-6 h-6 -ml-3 text-amber-300" style={{ left: `${(k.t / c.duration) * 100}%` }}
+            <button key={k.t} className="absolute top-1 w-6 h-6 -ml-3 text-warn" style={{ left: `${(k.t / c.duration) * 100}%` }}
               onClick={() => useProject.getState().setTime(c.start + k.t)} aria-label={`Keyframe ${k.t.toFixed(2)} s`}>◆</button>
           ))}
           <div className="absolute top-0 bottom-0 w-0.5 bg-white" style={{ left: `${(local / c.duration) * 100}%` }} />
@@ -82,7 +83,7 @@ function ChromaSection({ c }: { c: Clip }) {
         <button className={!ck ? 'opt-on' : 'opt'} onClick={() => set(c, { chroma: undefined })}>Aus</button>
         <button className={ck?.color === '#00ff00' ? 'opt-on' : 'opt'} data-testid="chroma-green" onClick={() => set(c, { chroma: { color: '#00ff00', similarity: 0.35, smoothness: 0.1 } })}>🟩 Grün</button>
         <button className={ck?.color === '#0000ff' ? 'opt-on' : 'opt'} onClick={() => set(c, { chroma: { color: '#0000ff', similarity: 0.35, smoothness: 0.1 } })}>🟦 Blau</button>
-        {ck && <input type="color" value={ck.color} onChange={(e) => set(c, { chroma: { ...ck, color: e.target.value } })} className="w-14 h-11 rounded bg-transparent" aria-label="Schlüsselfarbe" />}
+        {ck && <div className="w-28"><ColorField label="Schlüsselfarbe (Green Screen)" alpha={false} value={ck.color} onChange={(v, l) => set(c, { chroma: { ...ck, color: v } }, l)} testid="color-chroma" /></div>}
       </div>
       {ck && (
         <>

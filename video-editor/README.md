@@ -44,7 +44,7 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 
 | Bereich | Funktionen |
 | --- | --- |
-| **Startseite** | Neues Projekt (Format **9:16, 16:9, 1:1, 4:5, 3:4, 21:9**) · Letzte/Alle Projekte mit **Archiv**, Suche, Sortierung · Vorlagen · Medienbibliothek · Sounds · Effekt-Galerie mit Live-Vorschau · Text & Schriften · KI-Werkzeuge · Download-Center · Projekt importieren · Einstellungen |
+| **Startseite** | Neues Projekt (ohne Format-Frage – Format **9:16, 16:9, 1:1, 4:5, 3:4, 21:9** jederzeit im Editor änderbar) · Letzte/Alle Projekte mit **Archiv**, Suche, Sortierung · Vorlagen · Medienbibliothek · Sounds · Effekt-Galerie mit Live-Vorschau · Text & Schriften · KI-Werkzeuge · Download-Center · Projekt importieren · Einstellungen |
 | **Projekte** | umbenennen, duplizieren, archivieren, löschen · **Projektpaket (.seacut)** exportieren/importieren · **Autosave** · **automatische Sicherungsstände** (zurückholbar) · **„Weiter bearbeiten“ nach Absturz** |
 | **Vorlagen** | **27 Vorlagen in 10 Kategorien** (Storytelling, Horror & Mystery, Reise & Vlog, Wissen, Humor, Liebe, Werbung, Intro/Outro, Sport, Untertitel & Lauftext) |
 | **Timeline** | **Beliebig viele Spuren** je Art (Text, Overlay, Video/Bild, Voiceover, Musik, Sounds) · Spurkopf antippen: **sperren, ausblenden, stumm, umbenennen, Spur hinzufügen/entfernen** · höhere Overlay-/Textspur liegt vorne · **Mehrfachauswahl** (☑ oder ⇧/⌘-Klick) · **Löschen mit Lücke schließen** · Werkzeuge **Roll, Slip, Slide** · **Marker** · **In/Out-Punkte** (Export nur des Bereichs) · Abspielkopf fest in der Mitte, **Wischen = Spulen** · **lange drücken** = verschieben bzw. Menü · **zwei Finger** = Zoom · Einrasten mit Vibration |
@@ -53,7 +53,7 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 | **Look** | **32 Übergänge** mit Dauer + 5 Bewegungsarten · **eigene Übergänge aus Graustufen-Masken** (816 vom Generator, oder eigene Bilder) · **32 Effekte** mit Stärke + Tempo · **22 Farbfilter** · **12 Looks (3D-LUT)** + **eigene .cube-LUTs** · **Anpassen** (Helligkeit, Kontrast, Sättigung, Wärme) · **Farbseite** (Farbräder, Kurven, einzelne Farben, Farbauswahl mit Pipette, Messanzeigen, Vorher/Nachher) · **Masken** · **Green Screen** |
 | **Text** | 21 Text-Vorlagen, eigene **Schriften importieren** (.ttf/.otf/.woff) · Kontur, Schatten, Box · **16 Ein-/Ausblendungen** (u. a. Wort für Wort, Hüpfen, Glitch) · **8 Dauer-Animationen** (Pulsieren, Welle, Schaukeln …) · **Lauftext** |
 | **Untertitel** | **Automatisch aus dem Voiceover – offline** (Whisper), Wort-für-Wort-Highlight, editierbar |
-| **Audio** | Voiceover mit Pegelanzeige · Rauschen entfernen & Lautheit angleichen · Stimm-Effekte · Musik-Ducking · Ton aus Videos trennen · **Klang:** 5-Band-Equalizer, Bass, Höhen, Echo, Hall, Verzerrung, Stereo-Position, Mono, 9 Schnellwahlen · **Lautstärke-Verlauf (Keyframes)** |
+| **Audio** | Voiceover mit Pegelanzeige · Rauschen entfernen & Lautheit angleichen · Stimm-Effekte · Musik-Ducking · **Mischpult** (Fader, Balance, Stumm/Solo, Pegel je Spur, Limiter, Lautheit auf −14 LUFS angleichen) · Ton aus Videos trennen · **Klang:** 5-Band-Equalizer, Bass, Höhen, Echo, Hall, Verzerrung, Stereo-Position, Mono, 9 Schnellwahlen · **Lautstärke-Verlauf (Keyframes)** |
 | **KI (offline)** | **Person freistellen** · **Stille entfernen** · **Szenen teilen** · **Im Takt schneiden (Beat-Sync)** · **Auto-Farbe** · **Bewegung verfolgen** · Auto-Untertitel · BPM-Erkennung |
 | **Mediathek** | Videos, Musik (Stimmung + BPM), Sounds, Bilder, Sticker, Overlays, eigene Medien · Suche · Favoriten · Vorhören · schnell auch mit 30.000+ Einträgen |
 | **Download-Center** | Lädt CC0-/Pixabay-Medien direkt aufs Gerät (49 Pakete, Schnellwahl **50-GB-Plan** oder alles ≈ 170 GB), Warteschlange, Pause/Fortsetzen · **Selbst erzeugen ohne Internet:** 816 Übergänge, 1.050 Hintergründe, 540 Looks |
@@ -78,10 +78,12 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 - **Auto-Untertitel:** *Text* → „🗣 Auto-Untertitel aus Voiceover“ → Sprache wählen → *Erstellen*.
 - **Vorlage im Projekt:** *Bearbeiten* → *Vorlage* (oben nach Kategorie filtern).
 - **Kopieren/Einfügen:** Clip → *Kopieren*; dann Abspielkopf platzieren → *Bearbeiten* → *Einfügen*.
-- **Format ändern:** *Bearbeiten* → *Projekt* → Format (z. B. 16:9 für YouTube).
+- **Format ändern:** jederzeit oben im Editor auf den Format-Knopf (z. B. „9:16 ▾“) tippen → 16:9, 1:1, 4:5 … oder **„Wie mein Video“** (übernimmt das Format des ersten Clips). Beim Anlegen musst du nichts festlegen.
+- **Mischpult:** *Audio* → *🎚 Mischpult* (Profi-Modus: Arbeitsbereich *Audio*, oder ⌥M). Je Tonspur ein Fader (doppelt tippen = 0 dB), Balance, **M** = stumm, **S** = nur diese Spur. Die Balken zeigen beim Abspielen den Pegel. *Gesamt* hat einen Begrenzer (LIMIT leuchtet, wenn er eingreift). **„Lautstärke automatisch angleichen“** misst das ganze Video wie beim Export und stellt es auf die Lautheit von TikTok/Reels/YouTube (−14 LUFS).
 - **Zuschneiden/Spiegeln/Drehen:** Clip → *Zuschneiden*. **Standbild:** Video-Clip → *Standbild* (friert das Bild am Abspielkopf 3 s ein).
 - **Klang:** Ton-Clip → *Klang* (Equalizer, Hall, Echo …). **Lautstärke-Verlauf:** *Lautstärke* → „◆ Punkt am Abspielkopf“.
 - **Looks:** Clip → *Filter* → *Looks* – oder „＋ .cube laden“ für eigene LUTs.
+- **Farbwähler** (Textfarbe, Kontur, Box, Highlight, Green-Screen-Farbe, Hintergrund): auf das Farbfeld tippen → **Farbring** (Farbton) mit **Feld** in der Mitte (Sättigung/Helligkeit), **Deckkraft**-Regler, **HEX** und **R/G/B/A** zum Eintippen, **Alt/Neu**-Vergleich (auf „Alt“ tippen = zurück), **💧 Pipette** (ins Vorschaubild tippen) und **zuletzt benutzte Farben**. Die Farbe ändert sich schon beim Ziehen; ein Rückgängig nimmt die ganze Geste zurück.
 - **Farbseite:** Clip → *🎨 Farbe* (im Profi-Modus: Arbeitsbereich *Farbe* mit großer Messanzeige links):
   - *Grundlagen:* Helligkeit, Kontrast, Sättigung, Wärme, Schatten, Lichter, Dynamik, Grün↔Magenta, Looks.
   - *Farbräder:* Tiefen, Mitten, Lichter, Gesamt – Punkt in eine Farbe ziehen färbt diesen Helligkeitsbereich, der Regler darunter macht ihn heller/dunkler. Doppelt tippen = Mitte.
@@ -110,7 +112,7 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 | V / N / Y / U | Werkzeug Auswahl / Roll / Slip / Slide |
 | ⌘Z / ⇧⌘Z · ⌘S · ⌘E | rückgängig / wiederholen · speichern · Export |
 | + / − · R | Zoom · Voiceover aufnehmen |
-| ⌥P · ⌥1–⌥5 · ? | Einfach/Profi · Arbeitsbereiche · Kürzel-Übersicht |
+| ⌥P · ⌥1–⌥5 · ⌥M · ? | Einfach/Profi · Arbeitsbereiche · Mischpult · Kürzel-Übersicht |
 
 **Profi-Werkzeuge** (Leiste über der Timeline): ↖ Auswahl · ⇹ **Roll** (Griff am Schnitt ziehen: ein Clip wird länger, der Nachbar kürzer) · ⇆ **Slip** (Clip ziehen: anderer Ausschnitt, gleiche Position) · ⇄ **Slide** (Clip zwischen seinen Nachbarn verschieben) · ☑ Mehrfachauswahl · ◆ Marker · I / O.
 
@@ -239,11 +241,13 @@ Neue Versionen lädt die App im Hintergrund, sobald sie mit Internet geöffnet i
 
 ## 9. Für Entwickler
 
+**Farbschema:** Alle Oberflächenfarben stehen zentral als Variablen in `src/index.css` (`:root`): Flächen `--ui-950 … --ui-500`, Text `--tx-50 … --tx-900`, Hervorhebung `--accent`, Akzente `--danger` (Löschen, rot), `--cut` (Schneiden/Zuschneiden, orange), `--warn`, `--ok`. Tailwind liest sie über `tailwind.config.js` (`ink-*`, `slate-*`, `accent`, `hot`, `cut`, `warn`, `ok`). Zum Umfärben reicht es, die Werte dort zu ändern.
+
 ```bash
 cd video-editor
 npm install                 # .npmrc überspringt unnötige GPU-Binärdateien von onnxruntime-node
 npm run dev                 # Entwicklungsserver
-npm test                    # Vitest: Timeline-Logik, Warteschlange, Keyframes/Tempo, BPM, DSP, Untertitel, Klang, LUTs, Farbseite (Kurven, HSL, Räder, Auswahl, Messanzeigen), Text-Animationen, Vorlagen, KI-Analysen
+npm test                    # Vitest: Timeline-Logik, Warteschlange, Keyframes/Tempo, BPM, DSP, Untertitel, Klang, LUTs, Farbseite (Kurven, HSL, Räder, Auswahl, Messanzeigen), Mischpult (Fader-Kurve, Pegel, Lautheit nach BS.1770), Text-Animationen, Vorlagen, KI-Analysen
 npm run build               # Produktions-Build (inkl. Service Worker)
 node tests/e2e.mjs phone    # Playwright, iPhone-14-Emulation: Touch-Gesten, Offline, Startseite, Projektverwaltung, Editor, Klang, Looks, KI, Export 720p60
 node tests/e2e.mjs phone noexport  # dasselbe ohne den langen Export
@@ -266,6 +270,7 @@ src/
   downloads/  Warteschlange (+ Tests), API-Quellen, Katalog, Download-Center
   subtitles/  Whisper-Worker, Modell-Cache, Untertitel-Karten (+ Tests)
   library/    Import, Suche, BPM, DSP, Audio-Werkzeuge, Backup, LUTs, Schriften, Projektpakete, Speicher-Übersicht
+  audio/      Mischpult: Fader-Kurve, Pegel, Lautheit (LUFS), Aktionen
   color/      Farbseite: Kurven, Räder, HSL, Auswahl, Messanzeigen (reine Rechnung + Zustand)
   library/ai/ KI-Analysen ohne Modell (Stille, Szenen, Beats, Auto-Farbe, Tracking) + Quellen
   engine/     WebGL-Renderer, Shader, Keyframes/Tempo, Text, Audio-Mix + Klang-Effekte, Freistellen, Wiedergabe

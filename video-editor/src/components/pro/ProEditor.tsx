@@ -13,7 +13,7 @@ import Inspector from './Inspector';
 import Splitter from './Splitter';
 
 const LEFT_TABS: { id: PanelId; label: string }[] = [
-  { id: 'library', label: '▦ Medien' }, { id: 'audio', label: '♪ Audio' }, { id: 'text', label: 'T Text' },
+  { id: 'library', label: '▦ Medien' }, { id: 'audio', label: '♪ Audio' }, { id: 'mixer', label: '🎚 Mischpult' }, { id: 'text', label: 'T Text' },
   { id: 'effects', label: '✦ Effekte' }, { id: 'scopes', label: '📊 Messung' }, { id: 'transitions', label: '⧉ Übergänge' }, { id: 'templates', label: '📝 Vorlagen' }, { id: 'edit', label: '✂︎ Mehr' },
 ];
 
@@ -39,7 +39,7 @@ export default function ProEditor() {
         <aside className="flex flex-col min-h-0 bg-ink-800" style={{ width: p.left }} data-testid="pro-left">
           <div className="flex gap-1 p-1.5 overflow-x-auto scroll-thin shrink-0 border-b border-ink-700">
             {LEFT_TABS.map((t) => (
-              <button key={t.id} className={`h-8 px-2.5 rounded-lg text-xs whitespace-nowrap shrink-0 ${p.leftTab === t.id ? 'bg-accent text-ink-950 font-semibold' : 'bg-ink-700 text-slate-200'}`} onClick={() => p.setLeftTab(t.id)} data-testid={`left-${t.id}`}>{t.label}</button>
+              <button key={t.id} className={`h-8 px-2.5 rounded-lg text-xs whitespace-nowrap shrink-0 emoji-mono ${p.leftTab === t.id ? 'bg-accent text-ink-950 font-semibold' : 'bg-ink-700 text-slate-200'}`} onClick={() => p.setLeftTab(t.id)} data-testid={`left-${t.id}`}>{t.label}</button>
             ))}
           </div>
           <div className="flex-1 min-h-0"><PanelContent panel={p.leftTab} /></div>
