@@ -44,7 +44,6 @@ export default function Editor() {
         {modal === 'export' && <ExportModal onClose={() => setModal(null)} />}
         {modal === 'subtitles' && <SubtitlesModal onClose={() => setModal(null)} />}
         {modal === 'keys' && <KeyboardModal onClose={() => setModal(null)} />}
-      {modal === 'search' && <CommandPalette onClose={() => setModal(null)} />}
         {modal === 'search' && <CommandPalette onClose={() => setModal(null)} />}
       </>
     );
@@ -85,6 +84,7 @@ export default function Editor() {
       {modal === 'export' && <ExportModal onClose={() => setModal(null)} />}
       {modal === 'subtitles' && <SubtitlesModal onClose={() => setModal(null)} />}
       {modal === 'keys' && <KeyboardModal onClose={() => setModal(null)} />}
+      {modal === 'search' && <CommandPalette onClose={() => setModal(null)} />}
     </div>
   );
 }
