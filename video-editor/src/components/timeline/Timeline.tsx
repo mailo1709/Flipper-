@@ -259,11 +259,14 @@ export default function Timeline() {
     cur.snapped = snapped;
   };
 
+  /** Zeitpunkt der letzten Clip-Geste – der anschließende Klick soll die Auswahl nicht aufheben */
+  const gestureEnd = useRef(0);
   const onPointerUp = (e: React.PointerEvent) => {
     const cur = g.current;
     if (!cur || e.pointerId !== cur.pointerId) return;
     if (cur.timer) clearTimeout(cur.timer);
     g.current = null;
+    gestureEnd.current = Date.now();
     setLifted(null);
     const st = useProject.getState();
     if (cur.mode === 'pending') {
@@ -285,7 +288,12 @@ export default function Timeline() {
   };
 
   const onBackgroundTap = (e: React.MouseEvent) => {
-    if (!(e.target as HTMLElement).closest('[data-clip]') && (e.target as HTMLElement).closest('[data-row]')) useProject.getState().select(null);
+    // Tippen auf eine freie Stelle (neben Clips, unter den Spuren) hebt die Auswahl auf – die weißen Griffe verschwinden
+    const el = e.target as HTMLElement;
+    if (Date.now() - gestureEnd.current < 400) return;
+    if (el.closest('[data-clip], [data-ruler], button, [data-handle], input, select')) return;
+    if (useUI.getState().multi) return;
+    useProject.getState().select(null);
   };
 
   if (!project) return null;

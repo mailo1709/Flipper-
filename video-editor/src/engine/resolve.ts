@@ -3,6 +3,7 @@ import type { Clip, ProjectData, Transition } from '../types';
 import { getAsset } from './assets';
 import { sourceTime } from './motion';
 import { clipTrackState, laneOf } from '../timeline/tracks';
+import { effectiveData } from './activeFx';
 
 export interface VisualRef { clip: Clip; srcTime: number; progress: number; local: number }
 export interface Frame {
@@ -40,6 +41,7 @@ export function easeTransition(e: Transition['ease'], p: number): number {
 }
 
 export function resolveFrame(d: ProjectData, t: number): Frame {
+  d = effectiveData(d); // ausgeschaltete Effekte wirken nicht
   const visible = (c: Clip) => !clipTrackState(d, c).hidden;
   const vids = d.clips.filter((c) => c.track === 'video' && visible(c));
   let main: Frame['main'] = null;

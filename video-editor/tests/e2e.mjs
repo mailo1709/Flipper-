@@ -1142,6 +1142,26 @@ try {
     const got = pd.clips.find((c) => c.id === dstV.id);
     colorOn && got.filter === srcV.filter && got.lut === srcV.lut ? ok(`Preset „Mein Look“ (${srcV.filter}${srcV.lut ? ' + ' + srcV.lut : ''}) auf anderes Video übertragen`) : fail(`Preset: ${got.filter}/${got.lut} statt ${srcV.filter}/${srcV.lut} (Farbe vorgewählt ${colorOn})`);
     await closePanel(); await back();
+    // 6b) Aktive Effekte: fx-Abzeichen, einzeln ausschalten (Einstellung bleibt), wieder an, Abwählen durch Tippen daneben
+    await selectClip(page.locator(`[data-testid^="clip-"][data-clip="${dstV.id}"]`));
+    await page.locator(`[data-testid^="clip-"][data-clip="${dstV.id}"] [data-testid=fx-badge]`).click();
+    await page.waitForSelector('[data-testid=fx-stack] [data-testid=fx-row-filter]');
+    ok('fx-Abzeichen öffnet „Aktive Effekte“: ' + (await page.locator('[data-testid^=fx-row-]').evaluateAll((els) => els.map((e) => e.dataset.testid.slice(7)).join(', '))));
+    await page.click('[data-testid=fx-toggle-filter]');
+    pd = await saved();
+    let fc = pd.clips.find((c) => c.id === dstV.id);
+    fc.bypass?.includes('filter') && fc.filter === srcV.filter && (await page.getAttribute('[data-testid=fx-row-filter]', 'data-on')) === '0'
+      ? ok('Filter ausgeschaltet – Einstellung bleibt gespeichert') : fail('fx aus: ' + JSON.stringify({ b: fc.bypass, f: fc.filter }));
+    await page.click('[data-testid=fx-toggle-filter]');
+    pd = await saved(); fc = pd.clips.find((c) => c.id === dstV.id);
+    !fc.bypass ? ok('Filter wieder eingeschaltet') : fail('fx an: ' + JSON.stringify(fc.bypass));
+    await closePanel();
+    await tl.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+    const tlbox = await tl.boundingBox();
+    const rowb = await page.locator('[data-row="video:0"]').boundingBox();
+    await page.mouse.click(tlbox.x + tlbox.width - 12, rowb.y + rowb.height / 2);
+    (await page.locator('[data-testid=handle-l]').count()) === 0 ? ok('Tippen neben den Clip hebt die Auswahl auf (weiße Griffe weg)') : fail('Auswahl bleibt nach Tippen daneben');
+    await back();
     // 7) Vorlage: ganzes Projekt speichern, als Sequenz einfügen, rückgängig
     await openPanel('edit'); await page.click('[data-testid=tile-mine]');
     await page.waitForSelector('[data-testid=my-library]');

@@ -5,7 +5,7 @@ import {
   AudioLines, Sparkles, Diamond, CircleDashed, Eraser, AudioWaveform, Mic, Crop, Snowflake, Copy, Link, BringToFront, SendToBack, Palette,
   Star, Trash, CopyPlus, ChevronLeft, LayoutGrid, PencilRuler, Headphones, Type, Images, Settings, Share, LayoutTemplate, ClipboardPaste,
   Keyboard, ImageDown, Library, Download, FolderInput, Search, SlidersVertical, ChartColumn, Film, Clapperboard, Bot, Layers2, Disc3, Radio,
-  PenTool, Video, Gauge as GaugeIcon, CalendarClock,
+  PenTool, Video, Gauge as GaugeIcon, CalendarClock, ListChecks,
 } from 'lucide-react';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -17,7 +17,7 @@ const ICONS: Record<string, LucideIcon> = {
   'clip-adjust': SunDim, 'clip-volume': Volume2, 'clip-speed': Gauge, 'clip-filter': Aperture, 'clip-motion': Move, 'clip-transition': Blend,
   'clip-overlay': Layers, 'clip-ai': Wand, 'clip-audiofx': AudioLines, 'clip-effect': Sparkles, 'clip-transform': Diamond, 'clip-mask': CircleDashed,
   'clip-chroma': Eraser, 'clip-audio': AudioWaveform, 'clip-voice': Mic, 'clip-crop': Crop, freeze: Snowflake, copy: Copy, group: Link,
-  'layer-front': BringToFront, 'layer-back': SendToBack, 'clip-color': Palette, 'clip-presets': Star, delete: Trash, duplicate: CopyPlus,
+  'layer-front': BringToFront, 'layer-back': SendToBack, 'clip-color': Palette, 'clip-presets': Star, 'clip-fx': ListChecks, delete: Trash, duplicate: CopyPlus,
   back: ChevronLeft, all: LayoutGrid,
   // Kacheln
   draw: PenTool, multicam: Video, proxy: GaugeIcon, record: Mic, export: Share, paste: ClipboardPaste, keys: Keyboard, frame: ImageDown, adjustLayer: Layers2, media: Images,

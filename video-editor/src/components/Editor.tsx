@@ -25,6 +25,7 @@ import './inspector/AdvancedSections'; // registriert Effekte/Keyframes/Chroma/M
 import './inspector/AudioSections'; // Ton trennen, Ausschnitt speichern, Stimm-Effekte
 import './inspector/EditSections';
 import './inspector/AudioFxSections';
+import './inspector/FxStack';
 import './inspector/AiSections'; // KI: Stille, Szenen, Beat-Sync, Auto-Farbe, Bewegung verfolgen // Klang: EQ, Bass/Höhen, Echo, Hall, Verzerrung, Stereo/Mono // Zuschneiden, Spiegeln, Standbild, Kopieren, Gruppen
 
 export default function Editor() {

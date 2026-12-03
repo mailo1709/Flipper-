@@ -7,6 +7,7 @@ import { decodeAudio } from './audioContext';
 import { readFile } from '../storage/files';
 import { sourceTime, rateAt } from './motion';
 import { buildFxChain, volumeKeyAt } from './audioFx';
+import { effectiveData } from './activeFx';
 import { clipTrackState, laneOf, trackKey } from '../timeline/tracks';
 
 const reversed = new WeakMap<AudioBuffer, AudioBuffer>();
@@ -117,6 +118,7 @@ export function scheduleAudio(
   dest: AudioNode,
   opts: { skipTrack?: Clip['track']; noMix?: boolean; meters?: boolean } = {},
 ): AudioGraph {
+  d = effectiveData(d); // ausgeschaltete Ton-Effekte wirken nicht
   const master = ctx.createGain();
   master.gain.value = opts.noMix ? 1 : d.masterVolume;
   // Sanfter Limiter gegen Übersteuerung

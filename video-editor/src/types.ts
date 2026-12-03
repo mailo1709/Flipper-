@@ -224,6 +224,8 @@ export interface Clip {
   voiceFx?: string;
   // Text
   text?: TextStyle;
+  /** Vorübergehend ausgeschaltete Effekte (bleiben eingestellt, wirken aber nicht) – siehe engine/activeFx.ts */
+  bypass?: string[];
 }
 
 /** Einstellungen einer Spur (Schlüssel: „Art:Nummer“, z. B. „overlay:1“) */
