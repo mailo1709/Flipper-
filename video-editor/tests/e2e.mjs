@@ -681,6 +681,7 @@ try {
   pd.markers?.length === 2 && Math.abs(pd.range?.in - 1) < 0.05 && Math.abs(pd.range?.out - 3) < 0.05 && (await page.locator('[data-testid=marker]').count()) === 2 && (await page.locator('[data-testid=range]').count()) === 1 && tAfterJump > 0
     ? ok(`Marker (2), In 1,0 s / Out 3,0 s, ↓ springt zum nächsten Punkt (${tAfterJump.toFixed(2)} s)`) : fail('Marker/In/Out ' + JSON.stringify({ m: pd.markers, r: pd.range, tAfterJump }));
   await page.click('[data-testid=export]');
+  await page.click('[data-testid=export-advanced]');
   const rangeBox = await page.locator('[data-testid=export-range]').count();
   await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click();
   rangeBox === 1 ? ok('Export bietet „Nur den Bereich In–Out“') : fail('Export-Bereich fehlt');
@@ -1157,6 +1158,50 @@ try {
     pageErrors.length === gErr0 ? ok('Etappe G ohne Fehler') : fail('Fehler in Etappe G: ' + pageErrors.slice(gErr0).join(' | '));
   }
 
+  step('Etappe H: eigene Ordner in der Mediathek');
+  {
+    const hErr0 = pageErrors.length;
+    await page.locator('[data-testid=tool-back]').isVisible().then((v) => v && page.locator('[data-testid=tool-back]').click());
+    await openPanel('library'); await page.click('[data-testid=tab-image]');
+    page.once('dialog', (d) => d.accept('Urlaub'));
+    await page.click('[data-testid=folder-new]');
+    await page.waitForSelector('[data-testid=folder-view]');
+    await page.click('[data-testid=folder-all]');
+    const chip = page.locator('[data-testid=folder-chip]', { hasText: 'Urlaub' });
+    const drag = async (from, to) => {
+      await page.mouse.move(from.x, from.y); await page.mouse.down();
+      await page.mouse.move(from.x + 15, from.y - 15, { steps: 3 });
+      // Beim Ziehen erscheinen die Ordner oben über der Vorschau
+      const fb = await page.locator('[data-testid=drag-folder]', { hasText: to }).boundingBox({ timeout: 3000 });
+      await page.mouse.move(fb.x + fb.width / 2, fb.y + fb.height / 2, { steps: 10 });
+      const h = await page.locator('[data-testid=drag-hint]').innerText().catch(() => '');
+      await page.mouse.up(); await sleep(400);
+      return h;
+    };
+    const th = await page.locator('[data-testid=thumb] [data-testid=add-asset]').first().boundingBox();
+    const hint1 = await drag({ x: th.x + th.width / 2, y: th.y + th.height / 2 }, 'Urlaub');
+    await closePanel();
+    await page.locator('[data-testid=tool-back]').isVisible().then((v) => v && page.locator('[data-testid=tool-back]').click());
+    await openPanel('audio'); await page.click('[data-testid=tab-sfx]');
+    const ar = await page.locator('[data-testid=audio-row]').first().boundingBox();
+    await drag({ x: ar.x + ar.width * 0.45, y: ar.y + ar.height / 2 }, 'Urlaub');
+    await page.locator('[data-testid=folder-chip]', { hasText: 'Urlaub' }).click();
+    await page.waitForSelector('[data-testid=folder-view]');
+    await sleep(300);
+    const n2 = await page.locator('[data-testid=folder-item]').count();
+    await page.screenshot({ path: out + `${DEVICE}-folder.png` });
+    await page.locator('[data-testid=folder-remove]').first().click(); await sleep(300);
+    const n1 = await page.locator('[data-testid=folder-item]').count();
+    /Urlaub/.test(hint1) && n2 === 2 && n1 === 1 ? ok(`Ordner „Urlaub“: Bild und Sound hineingezogen (${n2}), eins wieder herausgenommen (${n1})`) : fail(`Ordner: Hinweis „${hint1}“, Inhalt ${n2} → ${n1}`);
+    page.once('dialog', (d) => d.accept());
+    await page.click('[data-testid=folder-delete]');
+    await sleep(400);
+    const left = await page.locator('[data-testid=folder-chip]').count();
+    left === 0 ? ok('Ordner gelöscht (Medien bleiben erhalten)') : fail('Ordner löschen: noch ' + left);
+    await closePanel();
+    pageErrors.length === hErr0 ? ok('Ordner ohne Fehler') : fail('Fehler bei Ordnern: ' + pageErrors.slice(hErr0).join(' | '));
+  }
+
   step('Format jederzeit ändern (oben im Editor)');
   {
     const box = () => page.locator('[data-testid=preview-canvas]').boundingBox();
@@ -1285,6 +1330,15 @@ try {
     step('Export');
     await page.click('[data-testid=export]');
     await page.waitForSelector('[data-testid=export-start]:not([disabled])');
+    // Profile: passend zum 9:16-Projekt ist TikTok vorgewählt; YouTube (16:9) warnt und bietet Umstellen an
+    const tiktokOn = /bg-accent/.test(await page.locator('[data-testid=profile-tiktok]').getAttribute('class'));
+    await page.click('[data-testid=profile-youtube]');
+    const warn = await page.locator('[data-testid=profile-mismatch]').isVisible();
+    await page.click('[data-testid=profile-tiktok]');
+    const warnGone = !(await page.locator('[data-testid=profile-mismatch]').isVisible());
+    const lufsOn = await page.locator('[data-testid=profile-lufs]').isChecked();
+    tiktokOn && warn && warnGone && lufsOn ? ok('Export-Profile: TikTok vorgewählt, YouTube warnt vor falschem Format, Lautheit −14 LUFS an') : fail(`Profile: TikTok ${tiktokOn}, Warnung ${warn}/${warnGone}, LUFS ${lufsOn}`);
+    await page.click('[data-testid=export-advanced]');
     const fast = DEVICE === 'phone';
     if (fast) { await page.click('[data-testid=res-720]'); await page.click('[data-testid=fps-60]'); }
     const hevcOk = !(await page.locator('[data-testid=codec-hevc]').isDisabled());

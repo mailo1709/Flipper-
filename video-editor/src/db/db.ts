@@ -61,6 +61,8 @@ class SeaCutDB extends Dexie {
       });
     this.version(3).stores({ versions: '++id, projectId, [projectId+at]' });
     this.version(4).stores({ userItems: 'id, kind, createdAt' });
+    // v5: eigene Ordner für Medien (ein Medium kann in mehreren Ordnern liegen)
+    this.version(5).stores({ assets: 'id, category, [category+sub], [category+title], [category+sub+title], *words, favorite, pack, createdAt, bpm, duration, *folders' });
   }
 }
 

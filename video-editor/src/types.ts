@@ -25,6 +25,8 @@ export interface Asset {
   thumbPath?: string;
   /** Kleine Arbeitskopie (Proxy) für flüssige Vorschau – Export nutzt immer das Original */
   proxyPath?: string;
+  /** Eigene Ordner (IDs aus library/folders) */
+  folders?: string[];
   /** Nur im Speicher; in der DB in der Tabelle „peaks“ */
   peaks?: number[];
   /** Such-Index (Wörter aus Titel, Tags, Stimmung …) */
