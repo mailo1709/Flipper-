@@ -5,24 +5,26 @@ import { toast } from '../../store/uiStore';
 import { haptic } from '../../ui/haptics';
 import { MUSIC_MOODS } from '../../types';
 import { STYLES, type Style } from '../../ai/director';
-import { directorSources, runDirector, type MusicChoice } from '../../store/directorActions';
+import { directorSources, runDirector, type DirectorRun, type MusicChoice } from '../../store/directorActions';
 
 const LENGTHS: [number, string][] = [[0, 'Automatisch'], [15, '15 s'], [30, '30 s'], [45, '45 s'], [60, '60 s']];
 
 export default function DirectorTab({ onDone }: { onDone?: () => void }) {
   const data = useProject((s) => s.project?.data);
   const sources = useMemo(() => (data ? directorSources(data) : []), [data]);
-  const [style, setStyle] = useState<Style>('ausgewogen');
-  const [target, setTarget] = useState(0);
-  const [music, setMusic] = useState<MusicChoice>('auto');
-  const [beatSync, setBeatSync] = useState(true);
-  const [transitions, setTransitions] = useState(true);
-  const [zooms, setZooms] = useState(true);
-  const [sfx, setSfx] = useState(true);
-  const [keepSpeech, setKeepSpeech] = useState(true);
-  const [title, setTitle] = useState('');
+  // Letzte Einstellungen dieses Projekts übernehmen
+  const last = useMemo(() => (useProject.getState().project?.data.aiDirector ?? {}) as Partial<DirectorRun>, []);
+  const [style, setStyle] = useState<Style>(last.style ?? 'ausgewogen');
+  const [target, setTarget] = useState(last.target ?? 0);
+  const [music, setMusic] = useState<MusicChoice>(last.music && !String(last.music).startsWith('id:') ? last.music : 'auto');
+  const [beatSync, setBeatSync] = useState(last.beatSync ?? true);
+  const [transitions, setTransitions] = useState(last.transitions ?? true);
+  const [zooms, setZooms] = useState(last.zooms ?? true);
+  const [sfx, setSfx] = useState(last.sfx ?? true);
+  const [keepSpeech, setKeepSpeech] = useState(last.keepSpeech ?? true);
+  const [title, setTitle] = useState(last.title ?? '');
   const [busy, setBusy] = useState<{ p: number; label: string } | null>(null);
-  const seed = useRef(1);
+  const seed = useRef(last.seed ?? 1);
   const abort = useRef<AbortController | null>(null);
 
   const run = async (again = false) => {
@@ -30,7 +32,8 @@ export default function DirectorTab({ onDone }: { onDone?: () => void }) {
     abort.current = new AbortController();
     setBusy({ p: 0, label: 'Start …' });
     try {
-      const r = await runDirector({ style, target, music, beatSync, transitions, zooms, sfx, keepSpeech, title, seed: seed.current }, (p, label) => setBusy({ p, label }), abort.current.signal);
+      const keepIds = last.assetIds && useProject.getState().project?.data.aiDirector ? last.assetIds : undefined;
+      const r = await runDirector({ assetIds: keepIds, style, target, music, beatSync, transitions, zooms, sfx, keepSpeech, title, seed: seed.current }, (p, label) => setBusy({ p, label }), abort.current.signal);
       haptic('heavy');
       toast(`Fertig: ${r.clips} Szenen, ${r.duration.toFixed(0)} s${r.music ? ' · Musik: ' + r.music : ''} – mit ↶ rückgängig`, 'ok');
       onDone?.();

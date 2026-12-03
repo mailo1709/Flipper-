@@ -13,6 +13,10 @@ import { analyzeAsset } from '../ai/analyze';
 import { candidates, musicClip, titleClip, type Style } from '../ai/director';
 import { alignScript, keywords, matchScore, planBroll, scriptTiming, splitScript, wordsToSegments, type PoolItem, type Segment } from '../ai/script';
 import { directorSources, pickMusic, type MusicChoice } from './directorActions';
+import { VOICES } from '../tts/voices';
+import { speak } from '../tts/tts';
+import { saveBlobAsset } from '../library/importer';
+import { probeAudio } from '../library/thumbs';
 
 export interface VoiceRun {
   script: string;
@@ -23,6 +27,9 @@ export interface VoiceRun {
   music: MusicChoice;
   style: Style;
   title: string;
+  /** Skript mit Offline-Stimme vorlesen lassen (statt eigener Aufnahme) */
+  voiceId?: string;
+  speed?: number;
 }
 type Progress = (p: number, label: string) => void;
 
@@ -34,10 +41,21 @@ export async function hasVoice(): Promise<boolean> {
 }
 
 /** Sätze mit Zeiten aus Voiceover (Spracherkennung oder Skript-Verteilung) oder aus dem Skript allein */
-async function segmentsFor(o: VoiceRun, onP?: Progress): Promise<{ segs: Segment[]; words?: Word[]; source: string }> {
+async function segmentsFor(o: VoiceRun, onP?: Progress): Promise<{ segs: Segment[]; words?: Word[]; source: string; voiceClip?: Clip }> {
   const d = useProject.getState().project!.data;
   const voice = d.clips.some((c) => c.track === 'voice');
   const sentences = splitScript(o.script);
+  const tts = o.voiceId ? VOICES.find((v) => v.id === o.voiceId) : undefined;
+  if (tts) {
+    if (!sentences.length) throw new Error('Zum Vorlesen zuerst ein Skript eintippen.');
+    const r = await speak(tts, sentences, { speed: o.speed }, (t, p) => onP?.(0.05 + p * 0.3, t));
+    let peaks: number[] | undefined;
+    try { peaks = (await probeAudio(r.wav)).peaks; } catch { /* ohne Wellenform */ }
+    const asset = await saveBlobAsset(r.wav, { title: `Vorgelesen (${tts.label.split(' ')[0]}): ${sentences[0].slice(0, 30)}`, category: 'voice', ext: '.wav', duration: r.duration, peaks });
+    putAsset(asset);
+    const voiceClip: Clip = { id: uid(), track: 'voice', start: 0, duration: +r.duration.toFixed(3), assetId: asset.id, inPoint: 0, speed: 1, volume: 1, fadeIn: 0, fadeOut: 0, ai: true };
+    return { segs: r.segs, source: `Offline-Stimme ${tts.label}`, voiceClip };
+  }
   if (!voice) {
     if (!sentences.length) throw new Error('Nimm zuerst ein Voiceover auf oder schreib ein Skript.');
     return { segs: scriptTiming(sentences), source: 'Skript (geschätzte Sprechzeit)' };
@@ -76,7 +94,7 @@ async function poolFor(o: VoiceRun, allText: string): Promise<PoolItem[]> {
 export async function produceFromVoice(o: VoiceRun, onP?: Progress): Promise<{ sentences: number; shots: number; source: string; matched: number }> {
   const st = useProject.getState();
   if (!st.project) throw new Error('Kein Projekt geöffnet');
-  const { segs, words, source } = await segmentsFor(o, onP);
+  const { segs, words, source, voiceClip } = await segmentsFor(o, onP);
   if (!segs.length) throw new Error('Keine Sätze gefunden');
   onP?.(0.4, 'Passende Bilder werden gesucht …');
   const pool = await poolFor(o, segs.map((s) => s.text).join(' ') + ' ' + o.script);
@@ -122,6 +140,7 @@ export async function produceFromVoice(o: VoiceRun, onP?: Progress): Promise<{ s
   });
   if (clips.length) clips[clips.length - 1].fadeOut = 0.5;
   const out: Clip[] = [...clips];
+  if (voiceClip) out.push(voiceClip);
   const total = clips.length ? clips[clips.length - 1].start + clips[clips.length - 1].duration : 0;
 
   if (o.subtitles) {
@@ -139,6 +158,7 @@ export async function produceFromVoice(o: VoiceRun, onP?: Progress): Promise<{ s
       if (c.track === 'video') return false;
       if (o.subtitles && c.autoSub) return false;
       if (c.ai && (c.track !== 'music' || o.music !== 'keep')) return false;
+      if (voiceClip && c.track === 'voice') return false; // neue Vorlese-Stimme ersetzt die alte Tonspur (Datei bleibt erhalten)
       return true;
     }).concat(out);
     // Anweisungen („Szene 2 länger“ …) arbeiten danach direkt auf diesem Schnitt

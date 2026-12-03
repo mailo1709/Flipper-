@@ -246,6 +246,16 @@ try {
   await page.click('[data-testid=preset-50]');
   const planOn = await page.locator('[data-testid=preset-50]').getAttribute('class');
   /opt-on/.test(planOn || '') ? ok('50-GB-Plan auswählbar') : fail('50-GB-Plan');
+  // Offline-Vorlesestimme: Sprach-Baustein (espeak-ng/Piper, WASM) läuft ohne Internet
+  await page.locator('[data-testid=voice-selftest]').scrollIntoViewIfNeeded();
+  await page.click('[data-testid=voice-selftest]');
+  await page.waitForFunction(() => /Sprach-Baustein (funktioniert|:)/.test(document.body.innerText), null, { timeout: 60000 }).catch(() => {});
+  {
+    const txt = await page.evaluate(() => document.body.innerText);
+    const m = txt.match(/Sprach-Baustein funktioniert offline \((\d+) Laute/);
+    m && +m[1] > 20 ? ok(`Vorlesestimme: Aussprache-Baustein offline (${m[1]} Laute)`) : fail('Vorlese-Selbsttest: ' + (txt.match(/Sprach-Baustein[^\n]*/) || ['keine Meldung'])[0]);
+    (await page.locator('[data-testid^=voice-dl-]').count()) === 4 ? ok('4 deutsche Stimmen im Download-Center') : fail('Stimmenliste');
+  }
   await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click();
 
   step('Posting-Planer: Zeit, Plattformen, Text, Hashtags, Erinnerung, Kalender');
@@ -1481,6 +1491,44 @@ try {
     pd = await saved();
     const vAfter = pd.clips.filter((c) => c.track === 'video').map((c) => c.id).sort().join();
     vAfter === vBefore && !pd.clips.some((c) => c.ai) ? ok('Rückgängig stellt die ursprüngliche Timeline exakt wieder her') : fail('KI-Undo: Timeline nicht wie vorher');
+    // Anweisungen auf Deutsch – jede ist ein Rückgängig-Schritt
+    const closeKi = () => page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click();
+    const ask = async (q) => {
+      const n = await page.locator('[data-testid=cmd-answer]').count();
+      await page.fill('[data-testid=cmd-input]', q); await page.click('[data-testid=cmd-send]');
+      await page.waitForFunction((n) => document.querySelectorAll('[data-testid=cmd-answer]').length > n, n, { timeout: 120000 });
+      return page.locator('[data-testid=cmd-answer]').first().innerText();
+    };
+    await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-befehl]');
+    const a1 = await ask('Mach das Video 20 Sekunden lang und die Musik leiser');
+    pd = await saved();
+    const v20 = pd.clips.filter((c) => c.track === 'video').reduce((t, c) => t + c.duration, 0);
+    const mv = pd.clips.find((c) => c.track === 'music' && c.ai)?.volume;
+    Math.abs(v20 - 20) < 2.5 && mv < 0.56 ? ok(`Anweisung „20 Sekunden + Musik leiser“: ${v20.toFixed(1)} s, Musik ${mv} (${a1})`) : fail(`Anweisung 1: ${v20} s, Musik ${mv}, ${a1}`);
+    const d2 = pd.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start)[1].duration;
+    const a2 = await ask('Szene 2 um 1 Sekunde kürzer');
+    pd = await saved();
+    const d2b = pd.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start)[1].duration;
+    Math.abs(d2 - 1 - d2b) < 0.01 || (d2 <= 1.3 && d2b <= 0.31) ? ok(`„Szene 2 kürzer“: ${d2.toFixed(2)} → ${d2b.toFixed(2)} s, Rest rückt nach`) : fail(`Szene 2: ${d2} → ${d2b} (${a2})`);
+    const a3 = await ask('blablub');
+    /Nicht verstanden/.test(a3) ? ok('Unbekannte Anweisung → freundliche Rückmeldung, nichts geändert') : fail('Unbekannt: ' + a3);
+    await page.click('[data-testid=cmd-undo]'); await page.click('[data-testid=cmd-undo]');
+    await closeKi();
+    pd = await saved();
+    pd.clips.filter((c) => c.track === 'video').map((c) => c.id).sort().join() === vBefore ? ok('Zwei Anweisungen mit zweimal ↶ vollständig zurückgenommen') : fail('Anweisungen-Undo');
+    // Video aus Skript: passende Bilder je Satz + Untertitel
+    await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-voice]');
+    await page.fill('[data-testid=vo-script]', 'Heute legt unser Schiff ab. Draußen nur Meer und Wellen. Am Abend tanzen wir.');
+    await page.click('[data-testid=vo-run]');
+    await page.waitForSelector('[data-testid=ki-studio]', { state: 'detached', timeout: 300000 });
+    pd = await saved();
+    const subs = pd.clips.filter((c) => c.autoSub).length, bro = pd.clips.filter((c) => c.track === 'video' && c.ai).length;
+    const vs = pd.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start);
+    subs >= 3 && bro >= 3 && vs[0].start === 0 && vs.every((c, i) => !i || Math.abs(c.start - vs[i - 1].start - vs[i - 1].duration) < 0.01) ? ok(`Video aus Skript: ${bro} Bilder/Clips passend zu 3 Sätzen, ${subs} Untertitel`) : fail(`Skript-Video: ${bro} Clips, ${subs} Untertitel`);
+    await page.screenshot({ path: out + `${DEVICE}-ki-skript.png` });
+    await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-befehl]'); await page.click('[data-testid=cmd-undo]'); await closeKi();
+    pd = await saved();
+    pd.clips.filter((c) => c.track === 'video').map((c) => c.id).sort().join() === vBefore && !pd.clips.some((c) => c.ai) ? ok('Skript-Video rückgängig gemacht') : fail('Skript-Undo');
     pageErrors.length === kErr0 ? ok('KI-Studio ohne Fehler') : fail('Fehler im KI-Studio: ' + pageErrors.slice(kErr0).join(' | '));
   }
 

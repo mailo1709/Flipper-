@@ -7,6 +7,7 @@ import { modelStatus } from '../../subtitles/model';
 import { STYLES, type Style } from '../../ai/director';
 import { produceFromVoice } from '../../store/voiceActions';
 import type { MusicChoice } from '../../store/directorActions';
+import { readyVoices, type Voice } from '../../tts/voices';
 
 const SUBS = ['Karaoke-Untertitel', 'Untertitel', 'Gelb TikTok', 'Minimal'];
 
@@ -21,13 +22,19 @@ export default function VoiceTab({ onDone }: { onDone?: () => void }) {
   const [style, setStyle] = useState<Style>('ausgewogen');
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState<{ p: number; label: string } | null>(null);
-  useEffect(() => { modelStatus().then((s) => setWhisper(s.ready)).catch(() => setWhisper(false)); }, []);
+  const [voices, setVoices] = useState<Voice[]>([]);
+  const [voiceId, setVoiceId] = useState<string>('');
+  const [speed, setSpeed] = useState(1);
+  useEffect(() => {
+    modelStatus().then((s) => setWhisper(s.ready)).catch(() => setWhisper(false));
+    readyVoices().then(setVoices).catch(() => {});
+  }, []);
   const ui = useUI.getState();
 
   const run = async () => {
     setBusy({ p: 0, label: 'Start …' });
     try {
-      const r = await produceFromVoice({ script, library, subtitles, subStyle, music, style, title }, (p, label) => setBusy({ p, label }));
+      const r = await produceFromVoice({ script, library, subtitles, subStyle, music, style, title, voiceId: voiceId || undefined, speed }, (p, label) => setBusy({ p, label }));
       haptic('heavy');
       toast(`Fertig: ${r.sentences} Sätze → ${r.shots} Bilder (${r.matched} passend zum Text) · ${r.source}`, 'ok');
       onDone?.();
@@ -54,6 +61,21 @@ export default function VoiceTab({ onDone }: { onDone?: () => void }) {
         <span className="text-xs text-slate-400">Skript {voice ? '(optional – hilft ohne Spracherkennung)' : '(Pflicht ohne Voiceover)'}</span>
         <textarea className="field min-h-[110px]" value={script} onChange={(e) => setScript(e.target.value)} placeholder={'Unser Schiff legt im Hafen ab.\nDraußen nur noch Meer und Wellen.\nAbends gibt es ein riesiges Buffet.'} data-testid="vo-script" />
       </label>
+      <div className="flex flex-col gap-1.5" data-testid="vo-speaker">
+        <span className="text-xs text-slate-400">Sprecher</span>
+        <div className="flex flex-wrap gap-1.5">
+          <button className={!voiceId ? 'opt-on' : 'opt'} onClick={() => setVoiceId('')} data-testid="vo-own">🎤 Meine Aufnahme</button>
+          {voices.map((v) => <button key={v.id} className={voiceId === v.id ? 'opt-on' : 'opt'} onClick={() => setVoiceId(v.id)} data-testid={`vo-tts-${v.id}`}>🗣 {v.label}</button>)}
+        </div>
+        {!voices.length && <span className="text-[11px] text-slate-500">Skript vorlesen lassen? Eine Offline-Stimme (ca. 20–65 MB) gibt es im <button className="underline" onClick={() => ui.setModal('downloads')}>Download-Center</button>.</span>}
+        {voiceId && (
+          <label className="flex items-center gap-2 text-xs text-slate-300">Tempo
+            <input type="range" min={0.75} max={1.3} step={0.05} value={speed} onChange={(e) => setSpeed(+e.target.value)} className="flex-1" />
+            <span className="w-10 text-right">{Math.round(speed * 100)} %</span>
+          </label>
+        )}
+        {!!voiceId && voice && <span className="text-[11px] text-warn">Die vorgelesene Stimme ersetzt die Voiceover-Spur (rückgängig machbar, deine Aufnahme bleibt in der Mediathek).</span>}
+      </div>
       <div className="flex flex-col gap-1.5">
         <span className="text-xs text-slate-400">Stil</span>
         <div className="grid grid-cols-3 gap-1.5">{STYLES.map((s) => <button key={s.id} className={style === s.id ? 'opt-on' : 'opt'} onClick={() => setStyle(s.id)}>{s.label}</button>)}</div>
@@ -71,7 +93,7 @@ export default function VoiceTab({ onDone }: { onDone?: () => void }) {
           <div className="h-2 rounded bg-ink-950 overflow-hidden"><div className="h-full bg-accent transition-all" style={{ width: `${Math.round(busy.p * 100)}%` }} /></div>
         </div>
       ) : (
-        <button className="opt-on !py-3" disabled={!voice && !script.trim()} onClick={run} data-testid="vo-run">🎙 Video aus {voice ? 'Voiceover' : 'Skript'} erstellen</button>
+        <button className="opt-on !py-3" disabled={(!!voiceId || !voice) && !script.trim()} onClick={run} data-testid="vo-run">🎙 Video aus {voiceId ? 'Skript (vorgelesen)' : voice ? 'Voiceover' : 'Skript'} erstellen</button>
       )}
       <p className="text-[11px] text-slate-500">
         Die Zuordnung „Satz → Bild“ nutzt Titel, Stichwörter und Ordner deiner Medien (z. B. „Meer“, „Schiff“, „Buffet“). Gib deinen Clips im Data Center Stichwörter,
