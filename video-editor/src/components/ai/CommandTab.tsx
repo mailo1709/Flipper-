@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { useProject } from '../../store/projectStore';
 import { toast } from '../../store/uiStore';
 import { haptic } from '../../ui/haptics';
-import { runCommand, EXAMPLES } from '../../store/commandActions';
+import { runCommand, EXAMPLES, type CommandResult } from '../../store/commandActions';
+import { stagePlan } from '../../store/planActions';
 
 export default function CommandTab() {
   const [text, setText] = useState('');
@@ -15,8 +16,10 @@ export default function CommandTab() {
     if (!q.trim() || busy) return;
     setBusy('Wird umgesetzt …');
     try {
-      const r = await runCommand(q, (_p, l) => setBusy(l));
-      if (r.unknown) { setLog((l) => [{ q, a: 'Nicht verstanden – probier eins der Beispiele unten.', ok: false }, ...l]); toast('Anweisung nicht verstanden', 'error'); }
+      let r: CommandResult = { done: [], unknown: true };
+      const plan = await stagePlan(q.length > 40 ? q.slice(0, 38) + '…' : q, async () => { r = await runCommand(q, (_p, l) => setBusy(l)); });
+      if (!r.unknown && !plan) { setLog((l) => [{ q, a: 'Verstanden, aber es gibt nichts zu ändern.', ok: true }, ...l]); setText(''); }
+      else if (r.unknown) { setLog((l) => [{ q, a: 'Nicht verstanden – probier eins der Beispiele unten.', ok: false }, ...l]); toast('Anweisung nicht verstanden', 'error'); }
       else { setLog((l) => [{ q, a: '✓ ' + r.done.join(' · '), ok: true }, ...l]); haptic('tap'); setText(''); }
     } catch (e: any) { setLog((l) => [{ q, a: String(e?.message || e), ok: false }, ...l]); toast(String(e?.message || e), 'error'); }
     finally { setBusy(null); }
@@ -24,7 +27,7 @@ export default function CommandTab() {
 
   return (
     <div className="flex flex-col gap-3" data-testid="ki-command">
-      <p className="text-sm text-slate-300">Sag der KI, was sie ändern soll. Mehrere Wünsche gehen in einem Satz („… und …“). Jede Anweisung ist ein Schritt, den ↶ Rückgängig wieder aufhebt.</p>
+      <p className="text-sm text-slate-300">Sag der KI, was sie ändern soll. Mehrere Wünsche gehen in einem Satz („… und …“). Du siehst jede Änderung zuerst als Vorschau und entscheidest dann: übernehmen (ein Schritt, ↶ hebt ihn auf), als neue Version speichern oder verwerfen.</p>
       {!hasAi && <p className="text-xs text-slate-400">Tipp: Am besten zuerst „Auto-Schnitt“ machen. Musik, Szenenlängen, Zooms und Übergänge lassen sich aber auch so ändern.</p>}
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send(); }}>
         <input className="field flex-1" value={text} onChange={(e) => setText(e.target.value)} placeholder="z. B. Mach das Video 20 Sekunden lang und die Musik epischer" enterKeyHint="send" data-testid="cmd-input" />
