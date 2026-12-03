@@ -4,7 +4,7 @@ import { useProject } from '../../store/projectStore';
 import { toast } from '../../store/uiStore';
 import { haptic } from '../../ui/haptics';
 import { runCommand, EXAMPLES, type CommandResult } from '../../store/commandActions';
-import { stagePlan } from '../../store/planActions';
+import { stagePlan, usePlan } from '../../store/planActions';
 
 export default function CommandTab() {
   const [text, setText] = useState('');
@@ -18,6 +18,7 @@ export default function CommandTab() {
     try {
       let r: CommandResult = { done: [], unknown: true };
       const plan = await stagePlan(q.length > 40 ? q.slice(0, 38) + '…' : q, async () => { r = await runCommand(q, (_p, l) => setBusy(l)); });
+      if (plan && (r.newVersion || r.scopes)) usePlan.setState({ plan: { ...plan, preferNew: r.newVersion, scopes: r.scopes } });
       if (!r.unknown && !plan) { setLog((l) => [{ q, a: 'Verstanden, aber es gibt nichts zu ändern.', ok: true }, ...l]); setText(''); }
       else if (r.unknown) { setLog((l) => [{ q, a: 'Nicht verstanden – probier eins der Beispiele unten.', ok: false }, ...l]); toast('Anweisung nicht verstanden', 'error'); }
       else { setLog((l) => [{ q, a: '✓ ' + r.done.join(' · '), ok: true }, ...l]); haptic('tap'); setText(''); }

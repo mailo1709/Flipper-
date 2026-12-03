@@ -13,7 +13,8 @@ export default function PlanBar() {
   const [on, setOn] = useState<Set<Scope>>(new Set());
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setOn(new Set(scopes)); setOpen(false); }, [scopes]);
+  const want = plan?.scopes?.join();
+  useEffect(() => { const w = plan?.scopes?.filter((x) => scopes.includes(x)); setOn(new Set(w?.length ? w : scopes)); setOpen(false); }, [scopes, want]);
 
   const apply = async () => {
     if (!on.size || busy) return;
@@ -34,7 +35,7 @@ export default function PlanBar() {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); discard(); }
-      else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); apply(); }
+      else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); plan.preferNew ? asNew() : apply(); }
       else if (e.key === ' ') { e.preventDefault(); e.stopPropagation(); useProject.getState().setPlaying(!useProject.getState().playing); }
       else if (e.key === 'Tab') { e.preventDefault(); showPlan(plan.showing === 'after' ? 'before' : 'after'); }
     };
@@ -80,8 +81,8 @@ export default function PlanBar() {
         )}
         <div className="grid grid-cols-3 gap-1.5">
           <button className="opt" onClick={discard} disabled={busy} data-testid="plan-discard">✕ Verwerfen</button>
-          <button className="opt" onClick={asNew} disabled={busy || !on.size} data-testid="plan-new">⎘ Als neue Version</button>
-          <button className="opt-on" onClick={apply} disabled={busy || !on.size} data-testid="plan-apply">✓ Übernehmen</button>
+          <button className={plan.preferNew ? 'opt-on' : 'opt'} onClick={asNew} disabled={busy || !on.size} data-testid="plan-new">⎘ Als neue Version</button>
+          <button className={plan.preferNew ? 'opt' : 'opt-on'} onClick={apply} disabled={busy || !on.size} data-testid="plan-apply">✓ Übernehmen</button>
         </div>
         <div className="text-[10px] text-slate-500 hidden sm:block">Tastatur: Enter = übernehmen · Esc = verwerfen · Tab = vorher/nachher · Leertaste = abspielen</div>
       </div>

@@ -7,7 +7,7 @@ import { db } from '../db/db';
 import { useProject, holdSave, snapshotVersion } from './projectStore';
 import { diffProject, mergeScopes, type Change, type Scope } from '../ai/editPlan';
 
-export interface Plan { label: string; before: ProjectData; after: ProjectData; changes: Change[]; showing: 'before' | 'after' }
+export interface Plan { preferNew?: boolean; scopes?: Scope[]; label: string; before: ProjectData; after: ProjectData; changes: Change[]; showing: 'before' | 'after' }
 export const usePlan = create<{ plan: Plan | null }>(() => ({ plan: null }));
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));

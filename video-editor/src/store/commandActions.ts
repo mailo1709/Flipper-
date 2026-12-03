@@ -9,11 +9,14 @@ import { maxDurationFor } from './actions';
 import { parseCommand, resolveRange, describe, type Cmd } from '../ai/commands';
 import { musicClip, sfxClips, titleClip, type Style } from '../ai/director';
 import { runDirector, pickMusic, type DirectorRun } from './directorActions';
+import { cutRange, editTransition, moveTexts } from '../ai/copilot';
+import { removeSilence } from './aiActions';
+import type { Scope } from '../ai/editPlan';
 
 const DEFAULTS: DirectorRun = { style: 'ausgewogen', target: 0, transitions: true, zooms: true, keepSpeech: true, music: 'auto', sfx: true, title: '', beatSync: true };
 const TR: Record<Style, string[]> = { ruhig: ['crossfade', 'dissolve'], ausgewogen: ['crossfade', 'slideleft', 'zoomin'], dynamisch: ['whipleft', 'zoompunch', 'flashwhite', 'glitch'] };
 
-export interface CommandResult { done: string[]; unknown: boolean; openSubtitles?: boolean }
+export interface CommandResult { done: string[]; unknown: boolean; openSubtitles?: boolean; newVersion?: boolean; scopes?: Scope[] }
 
 const mainClips = (d: ProjectData) => d.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start);
 const punch = (dur: number, strong: boolean): Keyframe[] => [
@@ -70,6 +73,9 @@ export async function runCommand(text: string, onP?: (p: number, l: string) => v
   const direct: ((d: ProjectData) => void)[] = [];
   const done: string[] = [];
   let openSubtitles = false;
+  let pauses = false, newVersion = false;
+  const scopes: Scope[] = [];
+  const curClip = () => { const v = mainClips(st.project!.data); return v.find((x) => x.id === st.selectedId) ?? v.find((x) => st.time >= x.start && st.time < x.start + x.duration) ?? v[0]; };
   const dur = projectDuration(st.project.data);
   const curMusic = st.project.data.clips.find((c) => c.track === 'music' && c.ai) ?? st.project.data.clips.find((c) => c.track === 'music');
 
@@ -80,7 +86,8 @@ export async function runCommand(text: string, onP?: (p: number, l: string) => v
       case 'target': rerun = true; opts.target = Math.max(5, Math.min(180, c.sec ?? Math.round((prev.target || dur) + (c.delta ?? 0)))); break;
       case 'style':
         if (c.range || !hasDirector) {
-          const r = resolveRange(c.range, dur);
+          const cc = c.range?.rel === 'current' ? curClip() : undefined;
+          const r: [number, number] = cc ? [cc.start, cc.start + cc.duration] : resolveRange(c.range, dur);
           direct.push((d) => { restyle(d, c.style, r); });
         } else { rerun = true; opts.style = c.style; }
         break;
@@ -162,6 +169,15 @@ export async function runCommand(text: string, onP?: (p: number, l: string) => v
           });
         }
         break;
+      case 'cut':
+        if (c.sec >= dur - 0.3) throw new Error(`Das Video ist nur ${dur.toFixed(1)} s lang`);
+        direct.push((d) => { const L = projectDuration(d); cutRange(d, c.side === 'start' ? 0 : L - c.sec, c.side === 'start' ? c.sec : L); });
+        break;
+      case 'trans': direct.push((d) => { editTransition(d, c.idx, c.op); }); break;
+      case 'textpos': direct.push((d) => { if (!moveTexts(d, c.dy, c.subs)) throw new Error('Im Projekt gibt es keine Texte oder Untertitel'); }); break;
+      case 'pauses': pauses = true; break;
+      case 'version': newVersion = true; break;
+      case 'only': scopes.push(...c.scopes); break;
       case 'title':
         opts.title = c.text;
         direct.push((d) => {
@@ -184,8 +200,22 @@ export async function runCommand(text: string, onP?: (p: number, l: string) => v
     apply(JSON.parse(JSON.stringify(st.project.data)));
     useProject.getState().commit(apply);
   }
+  if (pauses) {
+    // Stille im Voiceover entfernen; ohne Voiceover im Originalton der Videos
+    const d0 = useProject.getState().project!.data;
+    const voice = d0.clips.filter((x) => x.track === 'voice');
+    const list = voice.length ? voice : d0.clips.filter((x) => x.track === 'video' && x.volume > 0 && getAsset(x.assetId)?.kind === 'video');
+    let total = 0;
+    for (const x of list) {
+      const cur = useProject.getState().project!.data.clips.find((y) => y.id === x.id);
+      if (!cur) continue;
+      onP?.(0, 'Pausen werden gesucht …');
+      try { total += await removeSilence(cur, { minSilence: 0.7 }); } catch { /* stummer Clip */ }
+    }
+    done[done.findIndex((t) => t.startsWith('Lange Pausen'))] = total > 0.05 ? `${total.toFixed(1).replace('.', ',')} s Pausen entfernt` : 'Keine langen Pausen gefunden';
+  }
   if (openSubtitles) useUI.getState().setModal('subtitles');
-  return { done, unknown: false, openSubtitles };
+  return { done, unknown: false, openSubtitles, newVersion, scopes: scopes.length ? scopes : undefined };
 }
 
 export const EXAMPLES = [
@@ -200,5 +230,11 @@ export const EXAMPLES = [
   'Untertitel an',
   'Titel: Unsere Kreuzfahrt',
   'Andere Variante',
+  'Kürze die ersten 2 Sekunden',
+  'Den zweiten Übergang weicher',
+  'Untertitel etwas nach oben',
+  'Entferne alle längeren Pausen',
+  'Diese Szene dynamischer',
+  'Zweite Version mit schnellerem Schnitt',
 ];
 export type { Cmd };

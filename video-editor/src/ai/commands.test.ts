@@ -27,3 +27,22 @@ describe('KI-Anweisungen (deutsch)', () => {
     expect(parseCommand('mach das rückgängig')).toEqual([{ k: 'undo' }]);
   });
 });
+
+describe('Timeline-Copilot', () => {
+  it('versteht die neuen Anweisungen', () => {
+    expect(parseCommand('Kürze die ersten fünf Sekunden')).toEqual([{ k: 'cut', side: 'start', sec: 5 }]);
+    expect(parseCommand('Schneide die letzten 2,5 Sekunden weg')).toEqual([{ k: 'cut', side: 'end', sec: 2.5 }]);
+    expect(parseCommand('Setze den zweiten Übergang weicher')).toEqual([{ k: 'trans', idx: 2, op: 'softer' }]);
+    expect(parseCommand('Übergänge knackiger')).toEqual([{ k: 'trans', idx: 'all', op: 'harder' }]);
+    expect(parseCommand('Entferne den letzten Übergang')).toEqual([{ k: 'trans', idx: -1, op: 'remove' }]);
+    expect(parseCommand('Keine Übergänge')).toEqual([{ k: 'toggle', what: 'transitions', on: false }]);
+    expect(parseCommand('Verschiebe die Untertitel etwas nach oben')).toEqual([{ k: 'textpos', dy: -0.05, subs: true }]);
+    expect(parseCommand('Entferne alle längeren Pausen')).toEqual([{ k: 'pauses' }]);
+    expect(parseCommand('Mach die Szene dynamischer')).toEqual([{ k: 'style', style: 'dynamisch', range: { rel: 'current' } }]);
+    const v = parseCommand('Erstelle eine zweite Version mit schnellerem Schnitt');
+    expect(v[0]).toEqual({ k: 'version' });
+    expect(v[1]).toMatchObject({ k: 'style', style: 'dynamisch' });
+    expect(parseCommand('Nur die Musik leiser')).toEqual([{ k: 'only', scopes: ['music'] }, { k: 'music', op: 'quieter' }]);
+    expect(parseCommand('nur die musik')).toEqual([]);
+  });
+});
