@@ -79,6 +79,7 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 - **Vorlage im Projekt:** *Bearbeiten* → *Vorlage* (oben nach Kategorie filtern).
 - **Kopieren/Einfügen:** Clip → *Kopieren*; dann Abspielkopf platzieren → *Bearbeiten* → *Einfügen*.
 - **Format ändern:** jederzeit oben im Editor auf den Format-Knopf (z. B. „9:16 ▾“) tippen → 16:9, 1:1, 4:5 … oder **„Wie mein Video“** (übernimmt das Format des ersten Clips). Beim Anlegen musst du nichts festlegen.
+- **Schnell ans Ziel:** Ist ein Clip ausgewählt, zeigt die untere Leiste nur die wichtigsten Werkzeuge für diesen Clip (am iPad mehr) plus das zuletzt benutzte; **„Alle“** zeigt alles nach Gruppen (Schneiden & Länge, Look & Farbe, Bewegung & Animation, Ton, KI) – jedes Werkzeug in höchstens 2 Tippern. **🔍 Suche** oben (oder ⌘K bzw. `/`): einfach eintippen, wohin du willst – auch Alltagswörter wie „Zeitlupe“, „Greenscreen“, „Hall“ oder „Untertitel“.
 - **Drag & Drop:** Bild, Video oder Sound in der Mediathek **festhalten und auf eine Spur der Timeline ziehen** (Finger: kurz halten, dann ziehen · Maus/Pencil: direkt ziehen). Eine orange Linie zeigt Spur und Zeit; Kanten und Abspielkopf rasten ein. Am Handy blendet sich das Medien-Fenster beim Ziehen aus. Dateien aus der App „Dateien“ (oder vom Computer) lassen sich direkt in die Timeline fallen lassen.
 - **Effekt-Ebene** (wie „Einstellungsebene“ in Premiere): *Effekte* → *✦ Effekt-Ebene hinzufügen*. Filter, Farbe (Farbseite), Look und Effekt der Ebene wirken auf **alles darunter** (Videos, Bilder, Sticker) für genau ihre Zeit; *Stärke* regelt, wie stark. Die Effekt-Spur erscheint erst, wenn sie benutzt wird (im Profi-Modus immer).
 - **⭐ Meine** (Werkzeug an jedem Clip, *Bearbeiten → ⭐ Meine Sachen*, im Profi-Modus links):
@@ -121,7 +122,7 @@ Die App wird bei jedem Push auf den Haupt-Branch automatisch neu auf GitHub Page
 | V / N / Y / U | Werkzeug Auswahl / Roll / Slip / Slide |
 | ⌘Z / ⇧⌘Z · ⌘S · ⌘E | rückgängig / wiederholen · speichern · Export |
 | + / − · R | Zoom · Voiceover aufnehmen |
-| ⌥P · ⌥1–⌥5 · ⌥M · ? | Einfach/Profi · Arbeitsbereiche · Mischpult · Kürzel-Übersicht |
+| ⌘K / `/` · ⌥P · ⌥1–⌥5 · ⌥M · ? | Suche · Einfach/Profi · Arbeitsbereiche · Mischpult · Kürzel-Übersicht |
 
 **Profi-Werkzeuge** (Leiste über der Timeline): ↖ Auswahl · ⇹ **Roll** (Griff am Schnitt ziehen: ein Clip wird länger, der Nachbar kürzer) · ⇆ **Slip** (Clip ziehen: anderer Ausschnitt, gleiche Position) · ⇄ **Slide** (Clip zwischen seinen Nachbarn verschieben) · ☑ Mehrfachauswahl · ◆ Marker · I / O.
 

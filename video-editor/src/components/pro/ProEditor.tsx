@@ -1,5 +1,6 @@
 // Profi-Modus (iPad quer): Medien links · Vorschau Mitte · Inspektor rechts · Timeline unten
 import { useEffect } from 'react';
+import { Icon } from '../../ui/icons';
 import { usePro, WORKSPACES } from '../../ui/proStore';
 import { useUI } from '../../store/uiStore';
 import type { PanelId } from '../../store/uiStore';
@@ -12,9 +13,11 @@ import PanelContent from '../panels/PanelContent';
 import Inspector from './Inspector';
 import Splitter from './Splitter';
 
-const LEFT_TABS: { id: PanelId; label: string }[] = [
-  { id: 'library', label: '▦ Medien' }, { id: 'audio', label: '♪ Audio' }, { id: 'mixer', label: '🎚 Mischpult' }, { id: 'text', label: 'T Text' },
-  { id: 'effects', label: '✦ Effekte' }, { id: 'scopes', label: '📊 Messung' }, { id: 'transitions', label: '⧉ Übergänge' }, { id: 'templates', label: '📝 Vorlagen' }, { id: 'my-library', label: '⭐ Meine' }, { id: 'edit', label: '✂︎ Mehr' },
+const LEFT_TABS: { id: PanelId; label: string; icon: string }[] = [
+  { id: 'library', label: 'Medien', icon: 'library' }, { id: 'audio', label: 'Audio', icon: 'audio' }, { id: 'mixer', label: 'Mischpult', icon: 'mixer' },
+  { id: 'text', label: 'Text', icon: 'text' }, { id: 'effects', label: 'Effekte', icon: 'effects' }, { id: 'scopes', label: 'Messung', icon: 'scopes' },
+  { id: 'transitions', label: 'Übergänge', icon: 'transitions' }, { id: 'templates', label: 'Vorlagen', icon: 'templates' },
+  { id: 'my-library', label: 'Meine', icon: 'my-library' }, { id: 'edit', label: 'Mehr', icon: 'edit' },
 ];
 
 export default function ProEditor() {
@@ -39,7 +42,7 @@ export default function ProEditor() {
         <aside className="flex flex-col min-h-0 bg-ink-800" style={{ width: p.left }} data-testid="pro-left">
           <div className="flex gap-1 p-1.5 overflow-x-auto scroll-thin shrink-0 border-b border-ink-700">
             {LEFT_TABS.map((t) => (
-              <button key={t.id} className={`h-8 px-2.5 rounded-lg text-xs whitespace-nowrap shrink-0 emoji-mono ${p.leftTab === t.id ? 'bg-accent text-ink-950 font-semibold' : 'bg-ink-700 text-slate-200'}`} onClick={() => p.setLeftTab(t.id)} data-testid={`left-${t.id}`}>{t.label}</button>
+              <button key={t.id} className={`h-8 px-2.5 rounded-lg text-xs whitespace-nowrap shrink-0 ${p.leftTab === t.id ? 'bg-accent text-ink-950 font-semibold' : 'bg-ink-700 text-slate-200'}`} onClick={() => p.setLeftTab(t.id)} data-testid={`left-${t.id}`}><span className="inline-flex items-center gap-1.5"><Icon id={t.icon} size={15} />{t.label}</span></button>
             ))}
           </div>
           <div className="flex-1 min-h-0"><PanelContent panel={p.leftTab} /></div>

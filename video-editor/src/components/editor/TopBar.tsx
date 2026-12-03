@@ -5,6 +5,7 @@ import { stopPreview } from '../LibraryPanel';
 import { usePro } from '../../ui/proStore';
 import { useLayout } from '../../ui/useLayout';
 import FormatMenu from './FormatMenu';
+import { Icon } from '../../ui/icons';
 
 export default function TopBar() {
   const name = useProject((s) => s.project?.name ?? '');
@@ -24,6 +25,7 @@ export default function TopBar() {
       <input className="bg-transparent font-semibold text-sm px-2 h-11 rounded-lg focus:bg-ink-800 outline-none min-w-0 flex-1" value={name}
         onChange={(e) => useProject.getState().rename(e.target.value)} aria-label="Projektname" />
       <span className="text-[10px] text-slate-500 whitespace-nowrap">{dirty ? '…' : '✓'}</span>
+      <button className="w-10 h-9 rounded-lg bg-ink-800 grid place-items-center shrink-0" onClick={() => useUI.getState().setModal('search')} aria-label="Suchen: Wohin willst du?" title="Suchen (⌘K)" data-testid="search-btn"><Icon id="search" size={18} /></button>
       <FormatMenu />
       {wide && (
         <div className="flex rounded-lg bg-ink-800 p-0.5 text-xs mr-1" data-testid="mode-toggle">

@@ -1,5 +1,6 @@
 // Startseite: alle Bereiche, Projektverwaltung, Absturz-Wiederherstellung
 import { useMemo, useRef, useState } from 'react';
+import { Icon } from '../../ui/icons';
 import { db } from '../../db/db';
 import { useLive } from '../../hooks/useLive';
 import { lastOpenProject, markOpen, useProject } from '../../store/projectStore';
@@ -77,7 +78,7 @@ export default function Home() {
           {tiles.map((t) => (
             <button key={t.label} className="panel p-2 py-3 flex flex-col items-center gap-1 hover:bg-ink-700 active:scale-95 transition" data-testid={t.testid}
               onClick={() => t.id === 'downloads' ? useUI.getState().setModal('downloads') : t.id === 'import' ? importRef.current?.click() : setSheet(t.id)}>
-              <span className="text-2xl font-black leading-none h-7 grid place-items-center emoji-mono">{t.icon}</span>
+              <span className="h-7 grid place-items-center text-slate-200"><Icon id={'home-' + (t.id === 'downloads' ? 'downloads' : t.id === 'import' ? 'import' : t.id)} size={26} fallback={t.icon} /></span>
               <span className="text-[11px] text-center leading-tight">{t.label}</span>
               {t.sub && <span className="text-[10px] text-slate-500">{t.sub}</span>}
             </button>
