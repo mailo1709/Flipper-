@@ -1563,6 +1563,29 @@ try {
     await closeKi();
     pd = await saved();
     pd.clips.filter((c) => c.track === 'video').map((c) => c.id).sort().join() === vBefore ? ok('Zwei Anweisungen mit zweimal ↶ vollständig zurückgenommen') : fail('Anweisungen-Undo');
+    // Timeline-Copilot: gezielte Änderungen an der bestehenden Timeline
+    await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-befehl]');
+    const len0 = (pd.clips.filter((c) => c.track === 'video')).reduce((t, c) => t + c.duration, 0);
+    const c1 = await ask('Kürze die ersten 2 Sekunden');
+    pd = await saved();
+    const len1 = pd.clips.filter((c) => c.track === 'video').reduce((t, c) => t + c.duration, 0);
+    Math.abs(len0 - 2 - len1) < 0.05 ? ok(`Copilot „Kürze die ersten 2 Sekunden“: ${len0.toFixed(1)} → ${len1.toFixed(1)} s (${c1})`) : fail(`Copilot Kürzen: ${len0} → ${len1} (${c1})`);
+    const tr0 = pd.clips.filter((c) => c.track === 'video' && c.transitionIn).sort((a, b) => a.start - b.start);
+    if (tr0.length) {
+      const c2 = await ask('Den ersten Übergang weicher');
+      const tr1 = (await saved()).clips.find((c) => c.id === tr0[0].id)?.transitionIn;
+      tr1 && tr1.duration >= tr0[0].transitionIn.duration ? ok(`Copilot „ersten Übergang weicher“: ${tr0[0].transitionIn.type} ${tr0[0].transitionIn.duration} → ${tr1.type} ${tr1.duration} s`) : fail(`Copilot Übergang: ${JSON.stringify(tr1)} (${c2})`);
+    } else ok('(keine Übergänge für Copilot-Test)');
+    await page.fill('[data-testid=cmd-input]', 'Zweite Version mit schnellerem Schnitt'); await page.click('[data-testid=cmd-send]');
+    await page.waitForSelector('[data-testid=plan-bar]', { timeout: 120000 });
+    const prefNew = await page.locator('[data-testid=plan-new]').getAttribute('class');
+    await page.click('[data-testid=plan-new]'); await page.waitForSelector('[data-testid=plan-bar]', { state: 'detached' });
+    const nv2 = await page.evaluate(async () => (await new Promise((r) => { const q = indexedDB.open('seacut'); q.onsuccess = () => { const st = q.result.transaction('projects', 'readwrite').objectStore('projects'); const g = st.getAll(); g.onsuccess = () => { const all = g.result.sort((a, b) => b.updatedAt - a.updatedAt); st.delete(all[0].id); r(all[0].name); }; }; })));
+    /opt-on/.test(prefNew) && /Zweite Version/.test(nv2) ? ok(`Copilot „Zweite Version …“: als neues Projekt gespeichert („${nv2}“)`) : fail(`Copilot Version: ${prefNew} ${nv2}`);
+    await page.click('[data-testid=cmd-undo]'); if (tr0.length) await page.click('[data-testid=cmd-undo]');
+    await closeKi();
+    pd = await saved();
+    pd.clips.filter((c) => c.track === 'video').map((c) => c.id).sort().join() === vBefore ? ok('Copilot-Änderungen zurückgenommen') : fail('Copilot-Undo');
     // Video aus Skript: passende Bilder je Satz + Untertitel
     await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-voice]');
     await page.fill('[data-testid=vo-script]', 'Heute legt unser Schiff ab. Draußen nur Meer und Wellen. Am Abend tanzen wir.');
