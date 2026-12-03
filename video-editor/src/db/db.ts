@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type { Asset, Project, ProjectVersion } from '../types';
 import { tokenize } from '../library/tokenize';
+import type { PlannedPost } from '../planner/plannerCore';
 
 export interface BlobRow { path: string; blob: Blob }
 export interface PackRow { id: string; name: string; importedAt: number; count: number; bytes?: number; source?: 'zip' | 'download' | 'demo' | 'user' | 'generator' }
@@ -36,6 +37,8 @@ class SeaCutDB extends Dexie {
   /** Automatische Sicherungsstände je Projekt (Wiederherstellung) */
   versions!: Table<ProjectVersion, number>;
   userItems!: Table<UserItemRow, string>;
+  /** Posting-Planer */
+  posts!: Table<PlannedPost, string>;
   constructor() {
     super('seacut');
     this.version(1).stores({
@@ -61,6 +64,10 @@ class SeaCutDB extends Dexie {
       });
     this.version(3).stores({ versions: '++id, projectId, [projectId+at]' });
     this.version(4).stores({ userItems: 'id, kind, createdAt' });
+    // v5: eigene Ordner für Medien (ein Medium kann in mehreren Ordnern liegen)
+    this.version(5).stores({ assets: 'id, category, [category+sub], [category+title], [category+sub+title], *words, favorite, pack, createdAt, bpm, duration, *folders' });
+    // v6: Posting-Planer
+    this.version(6).stores({ posts: 'id, at, status' });
   }
 }
 

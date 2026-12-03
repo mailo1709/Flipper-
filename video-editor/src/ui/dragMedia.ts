@@ -4,14 +4,22 @@ import type { Asset, TrackKind } from '../types';
 import { addAsset, trackForAsset } from '../store/actions';
 import { useProject } from '../store/projectStore';
 import { toast } from '../store/uiStore';
+import { addToFolder } from '../library/folders';
 
 export interface DropTarget { kind: TrackKind; lane: number; time: number; track: TrackKind; trackLane: number; x: number; rowTop: number; rowH: number }
 interface DragState {
   asset: Asset | null; x: number; y: number; target: DropTarget | null;
+  /** Zeiger über einem eigenen Ordner (Mediathek) */
+  folder: { id: string; name: string } | null;
   set(p: Partial<Omit<DragState, 'set'>>): void;
 }
-export const useDrag = create<DragState>((set) => ({ asset: null, x: 0, y: 0, target: null, set: (p) => set(p) }));
+export const useDrag = create<DragState>((set) => ({ asset: null, x: 0, y: 0, target: null, folder: null, set: (p) => set(p) }));
 
+/** Ordner-Ziel unter dem Zeiger? (Leiste oben beim Ziehen, siehe DragLayer) */
+function folderAt(x: number, y: number) {
+  const el = (document.elementFromPoint(x, y) as HTMLElement | null)?.closest('[data-folder]') as HTMLElement | null;
+  return el ? { id: el.dataset.folder!, name: el.dataset.folderName ?? '' } : null;
+}
 const AUDIO: TrackKind[] = ['voice', 'music', 'sfx'];
 
 /** Auf welche Spur kommt das Medium, wenn es auf Zeile `kind` fällt? */
@@ -62,7 +70,7 @@ export function startMediaDrag(e: React.PointerEvent, a: Asset): () => boolean {
   const x0 = e.clientX, y0 = e.clientY, id = e.pointerId;
   const touch = e.pointerType === 'touch';
   const target = e.currentTarget as HTMLElement;
-  let dragging = false, dragged = false, cancelled = false;
+  let dragging = false, dragged = false, cancelled = false, inTl = false;
   let hold = 0;
   const stopScroll = (ev: TouchEvent) => { if (dragging) ev.preventDefault(); };
   const begin = (x: number, y: number) => {
@@ -70,7 +78,7 @@ export function startMediaDrag(e: React.PointerEvent, a: Asset): () => boolean {
     dragging = dragged = true;
     try { target.setPointerCapture(id); } catch { /* egal */ }
     document.body.classList.add('dragging-media');
-    useDrag.getState().set({ asset: a, x, y, target: dropTargetAt(x, y, a) });
+    useDrag.getState().set({ asset: a, x, y, target: dropTargetAt(x, y, a), folder: folderAt(x, y) });
     navigator.vibrate?.(10);
   };
   const move = (ev: PointerEvent) => {
@@ -80,14 +88,20 @@ export function startMediaDrag(e: React.PointerEvent, a: Asset): () => boolean {
       if (touch) { if (dist > 10) { cancelled = true; cleanup(); } return; } // Finger bewegt sich vorher → Liste scrollt
       if (dist > 6) begin(ev.clientX, ev.clientY); else return;
     }
-    useDrag.getState().set({ x: ev.clientX, y: ev.clientY, target: dropTargetAt(ev.clientX, ev.clientY, a) });
-    autoScroll(ev.clientX, ev.clientY);
+    const folder = folderAt(ev.clientX, ev.clientY);
+    useDrag.getState().set({ x: ev.clientX, y: ev.clientY, folder, target: folder ? null : dropTargetAt(ev.clientX, ev.clientY, a) });
+    // Erst automatisch scrollen, wenn der Zeiger einmal richtig in der Timeline war –
+    // sonst scrollt sie schon beim Losziehen aus dem Medien-Fenster (das unten über der Timeline liegt)
+    if (!inTl) inTl = insideTimeline(ev.clientX, ev.clientY);
+    if (inTl) autoScroll(ev.clientX, ev.clientY);
   };
   const up = (ev: PointerEvent) => {
     if (ev.pointerId !== id) return;
-    const t = dragging ? dropTargetAt(ev.clientX, ev.clientY, a) : null;
+    const f = dragging ? folderAt(ev.clientX, ev.clientY) : null;
+    const t = dragging && !f ? dropTargetAt(ev.clientX, ev.clientY, a) : null;
     cleanup();
-    if (t) dropAsset(a, t);
+    if (f) addToFolder(a.id, f.id).then((ok) => { if (!ok) toast(`Liegt schon in „${f.name}“`); });
+    else if (t) dropAsset(a, t);
   };
   const cleanup = () => {
     clearTimeout(hold);
@@ -95,7 +109,7 @@ export function startMediaDrag(e: React.PointerEvent, a: Asset): () => boolean {
     window.removeEventListener('pointerup', up);
     window.removeEventListener('pointercancel', up);
     window.removeEventListener('touchmove', stopScroll);
-    if (dragging) { document.body.classList.remove('dragging-media'); useDrag.getState().set({ asset: null, target: null }); }
+    if (dragging) { document.body.classList.remove('dragging-media'); useDrag.getState().set({ asset: null, target: null, folder: null }); }
     dragging = false;
   };
   window.addEventListener('pointermove', move);
@@ -104,6 +118,13 @@ export function startMediaDrag(e: React.PointerEvent, a: Asset): () => boolean {
   window.addEventListener('touchmove', stopScroll, { passive: false });
   if (touch) hold = window.setTimeout(() => begin(x0, y0), 300);
   return () => dragged;
+}
+
+function insideTimeline(x: number, y: number) {
+  const tl = document.querySelector('[data-testid=timeline]') as HTMLElement | null;
+  if (!tl) return false;
+  const r = tl.getBoundingClientRect();
+  return x > r.left + 40 && x < r.right - 40 && y > r.top + 30 && y < r.bottom - 30;
 }
 
 /** Timeline am Rand automatisch weiterscrollen */
@@ -115,6 +136,6 @@ function autoScroll(x: number, y: number) {
   if (inY && x < r.left + 40 && x > r.left - 20) tl.scrollLeft -= 12;
   else if (inY && x > r.right - 40 && x < r.right + 20) tl.scrollLeft += 12;
   // Spuren außerhalb des sichtbaren Bereichs: oben/unten am Rand weiterscrollen
-  if (inX && y < r.top + 50 && y > r.top - 20) tl.scrollTop -= 10;
-  else if (inX && y > r.bottom - 30 && y < r.bottom + 20) tl.scrollTop += 10;
+  if (inX && y < r.top + 24 && y > r.top - 20) tl.scrollTop -= 10;
+  else if (inX && y > r.bottom - 24 && y < r.bottom + 20) tl.scrollTop += 10;
 }

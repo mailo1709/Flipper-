@@ -3,12 +3,17 @@ import Modal from './Modal';
 import { useProject, projectDuration, saveNow } from '../store/projectStore';
 import { exportProject, detectCapabilities, exportDims, type ExportResult } from '../export/exporter';
 import { writeFile } from '../storage/files';
+import { usePlanner, newDraft } from '../planner/planner';
 import { fmtBytes } from '../storage/persist';
 import { db } from '../db/db';
 import { fmtTime } from './format';
 import { pause, requestStill } from '../engine/player';
 import { toast } from '../store/uiStore';
 import { exportRange } from '../store/timelineActions';
+import { PROFILES, aspectMismatch, customProfiles, saveCustomProfile, deleteCustomProfile, lastProfile, rememberProfile, type ExportProfile } from '../export/profiles';
+import { setFormat, formatLabel } from './editor/FormatMenu';
+import { ASPECTS } from '../types';
+import { normalizeLoudness } from '../audio/mixActions';
 
 const RESOLUTIONS = [
   { short: 720, label: '720p' },
@@ -42,6 +47,21 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
   const { W, H } = exportDims(project.data.width, project.data.height, res);
   const bitrate = q === 'manual' ? manual * 1e6 : autoBitrate(W, H, fps) * QUALITIES.find((x) => x.id === q)!.factor;
   const [forceFF, setForceFF] = useState(false);
+  // Profile: TikTok, Reels, YouTube … (ein Tippen statt vieler Einstellungen)
+  const [mine, setMine] = useState(customProfiles);
+  const all = [...PROFILES, ...mine];
+  const pW = project.data.width, pH = project.data.height;
+  const initial = (() => { const l = all.find((p) => p.id === lastProfile()); if (l && !aspectMismatch(l, pW, pH)) return l; return pH > pW ? PROFILES[0] : pW > pH ? PROFILES[3] : PROFILES[5]; })();
+  const [profile, setProfile] = useState<ExportProfile | null>(initial);
+  const [advanced, setAdvanced] = useState(false);
+  const [level, setLevel] = useState(!!initial.lufs);
+  const applyProfile = (p: ExportProfile) => {
+    setProfile(p); rememberProfile(p.id);
+    setRes(p.short === 2160 && caps?.uhd === false ? 1440 : p.short); setFps(p.fps); setQ(p.q); setCodec(p.codec === 'hevc' && caps?.hevc ? 'hevc' : 'h264');
+    setLevel(!!p.lufs);
+  };
+  useEffect(() => { if (initial) applyProfile(initial); }, [caps]); // eslint-disable-line
+  const mismatch = profile ? aspectMismatch(profile, pW, pH) : null;
   const [progress, setProgress] = useState<{ p: number; label: string } | null>(null);
   const [result, setResult] = useState<(ExportResult & { url: string }) | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -58,6 +78,11 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
     abort.current = new AbortController();
     started.current = performance.now();
     await saveNow();
+    // Profil mit Lautheits-Ziel: vorher angleichen (wie im Mischpult), falls noch nicht passend
+    if (level && profile?.lufs && Math.abs((project.data.loudness?.measured ?? 99) - profile.lufs) > 1) {
+      setProgress({ p: 0, label: 'Lautstärke wird angeglichen …' });
+      try { await normalizeLoudness(profile.lufs); await saveNow(); } catch { /* ohne Ton: einfach weiter */ }
+    }
     // Bildschirm wach halten, damit Safari den Export nicht pausiert
     let wake: any = null;
     try { wake = await (navigator as any).wakeLock?.request('screen'); } catch {}
@@ -113,6 +138,27 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
         )}
         {!progress && !result && (
           <>
+            <div className="label">Wofür ist das Video?</div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" data-testid="profiles">
+              {all.map((p) => (
+                <div key={p.id} className="relative">
+                  <button className={`w-full text-left rounded-xl px-3 py-2 min-h-[56px] ${profile?.id === p.id ? 'bg-accent text-ink-950' : 'bg-ink-700'}`} onClick={() => applyProfile(p)} data-testid={`profile-${p.id}`}>
+                    <div className="text-sm font-semibold">{p.label}</div>
+                    <div className={`text-[11px] ${profile?.id === p.id ? 'text-ink-950/70' : 'text-slate-400'}`}>{p.hint}</div>
+                  </button>
+                  {p.custom && <button className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-ink-600 text-[11px] text-hot" aria-label="Profil löschen" onClick={() => { setMine(deleteCustomProfile(p.id)); if (profile?.id === p.id) setProfile(null); }}>✕</button>}
+                </div>
+              ))}
+            </div>
+            {mismatch && (
+              <div className="flex flex-wrap items-center gap-2 rounded-xl bg-warn/10 border border-warn/40 px-3 py-2 text-sm" data-testid="profile-mismatch">
+                <span className="flex-1 min-w-[180px]">Dein Projekt ist {formatLabel(pW, pH)} – {profile!.label} erwartet {mismatch}.</span>
+                <button className="opt !min-h-[36px] !text-xs" onClick={() => { const a = ASPECTS.find((x) => x.id === mismatch)!; setFormat(a.w, a.h); toast(`Format auf ${mismatch} umgestellt`, 'ok'); }} data-testid="profile-fix">Auf {mismatch} umstellen</button>
+              </div>
+            )}
+            {profile?.lufs && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="w-5 h-5" checked={level} onChange={(e) => setLevel(e.target.checked)} data-testid="profile-lufs" /> Lautstärke vorher angleichen ({profile.lufs} LUFS, wie die meisten Videos auf {profile.label})</label>}
+            <button className="text-left text-sm text-slate-300 underline-offset-2 hover:underline self-start" onClick={() => setAdvanced(!advanced)} data-testid="export-advanced">{advanced ? '▾' : '▸'} Einstellungen anpassen</button>
+            {advanced && (<>
             <div className="label">Auflösung</div>
             <div className="flex flex-wrap gap-1.5">
               {RESOLUTIONS.map((r) => <button key={r.short} className={res === r.short ? 'opt-on' : 'opt'} onClick={() => setRes(r.short)} data-testid={`res-${r.short}`}>{r.label}</button>)}
@@ -141,6 +187,13 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={onlyRange} onChange={(e) => setOnlyRange(e.target.checked)} data-testid="export-range" /> Nur den Bereich In–Out ({range.from.toFixed(1)}–{range.to.toFixed(1)} s)</label>
             )}
             <label className="flex items-center gap-2 text-xs text-slate-400"><input type="checkbox" checked={forceFF} onChange={(e) => setForceFF(e.target.checked)} /> ffmpeg.wasm erzwingen (nur zum Testen, deutlich langsamer)</label>
+            <button className="opt !min-h-[36px] !text-xs self-start" data-testid="profile-save" onClick={() => {
+              const name = prompt('Name für dieses Profil', 'Mein Export');
+              if (!name) return;
+              const list = saveCustomProfile({ label: name, hint: `${res}p · ${fps} fps · ${codec === 'hevc' ? 'HEVC' : 'H.264'}`, aspect: null, short: res, fps, q: q === 'manual' ? 'high' : (q as 'std' | 'high' | 'max'), codec });
+              setMine(list); setProfile(list[list.length - 1]); rememberProfile(list[list.length - 1].id); toast(`Profil „${name}“ gespeichert`, 'ok');
+            }}>＋ Als eigenes Profil speichern</button>
+            </>)}
             <button className="btn-primary !py-4 !text-lg" onClick={run} disabled={dur <= 0 || !caps} data-testid="export-start">Export starten</button>
             <p className="text-xs text-slate-500">Tipp: Während des Exports die App im Vordergrund lassen und das iPad nicht sperren.</p>
           </>
@@ -162,6 +215,10 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
               <div className="text-xs text-slate-400">{fmtBytes(result.blob.size)} · {result.method}</div>
               <button className="btn-primary !py-3" onClick={share}>📲 Teilen / In Fotos sichern</button>
               <button className="btn !py-3" onClick={download}>⬇️ Herunterladen (Dateien-App)</button>
+              <button className="btn !py-3" data-testid="export-plan" onClick={() => {
+                usePlanner.getState().show(newDraft({ videoBlob: result.blob, videoName: fileName, projectId: project.id, caption: '' }));
+                onClose();
+              }}>📅 Posting planen</button>
               <button className="btn-ghost" onClick={() => setResult(null)}>Nochmal exportieren</button>
               <p className="text-xs text-slate-500">„Teilen“ → „Video sichern“ legt das Video in die Fotos-App. Von dort lädst du es später in TikTok hoch.</p>
             </div>

@@ -16,6 +16,7 @@ import { togglePreview, stopPreview, usePreviewId } from '../../library/audition
 import { fmtTime } from '../format';
 import { assetActions } from './assetActions';
 import { startMediaDrag } from '../../ui/dragMedia';
+import { FolderBar, FolderView } from './Folders';
 
 function useDebounced<T>(v: T, ms: number) {
   const [d, setD] = useState(v);
@@ -36,6 +37,7 @@ export default function AssetBrowser({ category, onManage }: { category: AssetCa
   const [text, setText] = useState('');
   const [sub, setSub] = useState<string | null>(null);
   const [favOnly, setFavOnly] = useState(false);
+  const [folder, setFolder] = useState<string | null>(null);
   const [bpm, setBpm] = useState<[number, number] | null>(null);
   const q: AssetQuery = { category, sub, text: useDebounced(text, 150), favOnly, bpmMin: bpm?.[0], bpmMax: bpm?.[1] };
   const t0 = useRef(performance.now());
@@ -55,7 +57,8 @@ export default function AssetBrowser({ category, onManage }: { category: AssetCa
           <input type="search" className="field !py-2.5" placeholder="Suche nach Name, Tag, Stimmung …" value={text} onChange={(e) => setText(e.target.value)} data-testid="lib-search" />
           <button className={favOnly ? 'opt-on' : 'opt'} onClick={() => setFavOnly(!favOnly)} aria-label="Nur Favoriten">★</button>
         </div>
-        {(subs || category === 'music') && (
+        <FolderBar value={folder} onChange={setFolder} />
+        {!folder && (subs || category === 'music') && (
           <div className="flex gap-1.5 overflow-x-auto scroll-thin pb-1">
             {subs && <button className={!sub ? 'opt-on' : 'opt'} onClick={() => setSub(null)}>Alle</button>}
             {subs?.map((s) => <button key={s} className={sub === s ? 'opt-on' : 'opt'} onClick={() => setSub(sub === s ? null : s)} data-testid={`sub-${s}`}>{s}</button>)}
@@ -86,7 +89,7 @@ export default function AssetBrowser({ category, onManage }: { category: AssetCa
           ) : <button className="opt !min-h-[36px]" onClick={onManage}>📦 Verwalten</button>}
         </div>
       </div>
-      {total === 0 ? (
+      {folder ? <FolderView folderId={folder} text={text} onClose={() => setFolder(null)} /> : total === 0 ? (
         <div className="p-4 text-sm text-slate-500 text-center">
           Noch nichts hier. {category === 'user' ? 'Füge Fotos/Videos aus deiner Mediathek hinzu.' : category === 'voice' ? 'Nimm ein Voiceover auf.' : <>Lade Pakete im <button className="underline text-accent" onClick={onManage}>Download-Center</button> oder importiere ein ZIP.</>}
         </div>

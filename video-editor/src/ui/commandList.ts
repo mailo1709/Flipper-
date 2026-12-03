@@ -41,6 +41,7 @@ export const COMMAND_INFO: CommandInfo[] = [
   { id: 'record', icon: 'record', label: 'Voiceover aufnehmen', words: 'mikrofon sprechen aufnahme stimme' },
   { id: 'subs', icon: 'text', label: 'Auto-Untertitel', words: 'untertitel transkript whisper captions' },
   { id: 'export', icon: 'export', label: 'Exportieren', words: 'speichern teilen video fertig rendern' },
+  { id: 'planner', icon: 'home-planner', label: 'Posting-Planer', words: 'planen hochladen tiktok instagram youtube hashtags uhrzeit kalender veröffentlichen social media' },
   { id: 'keys', icon: 'keys', label: 'Tastenkürzel', words: 'tastatur shortcuts' },
   { id: 'pro', icon: 'edit', label: 'Einfach / Profi umschalten', words: 'profi modus layout ipad' },
 ];

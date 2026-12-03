@@ -25,6 +25,8 @@ export interface Asset {
   thumbPath?: string;
   /** Kleine Arbeitskopie (Proxy) für flüssige Vorschau – Export nutzt immer das Original */
   proxyPath?: string;
+  /** Eigene Ordner (IDs aus library/folders) */
+  folders?: string[];
   /** Nur im Speicher; in der DB in der Tabelle „peaks“ */
   peaks?: number[];
   /** Such-Index (Wörter aus Titel, Tags, Stimmung …) */
@@ -63,6 +65,7 @@ export type TransitionType =
   | 'zoomin' | 'zoomout' | 'glitch' | 'blur' | 'circle' | 'pixelate' | 'spin'
   | 'clock' | 'blinds' | 'checker' | 'dissolve' | 'ripple' | 'doorway' | 'squeeze' | 'filmburn'
   | 'swirl' | 'zoomblur' | 'rgbsplit' | 'diamond' | 'barn' | 'flashblack'
+  | 'whipleft' | 'whipright' | 'whipup' | 'whipdown' | 'zoompunch' | 'shake' | 'spin360' | 'lightleak' | 'stretch' | 'strips' | 'flip'
   /** Eigener Übergang aus einer Graustufen-Maske (dunkel = zuerst) */
   | 'luma';
 

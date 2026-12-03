@@ -6,6 +6,7 @@ import { useProject } from '../store/projectStore';
 import { stopPreview } from '../library/audition';
 import AssetBrowser from './library/AssetBrowser';
 import { TRANSITIONS } from '../engine/effects';
+import TransitionGrid from './transitions/TransitionGrid';
 import { TEXT_PRESETS } from '../engine/text';
 import LibraryManager from './LibraryManager';
 
@@ -77,18 +78,8 @@ export function TransitionsTab() {
       <p className="text-xs text-slate-400">
         {usable ? <>Übergang <b>vor</b> Clip {idx + 1} auf der Video-Spur:</> : 'Wähle auf der Video-Spur einen Clip ab dem 2. Clip aus. Der Übergang wird zwischen ihm und dem vorherigen Clip eingefügt.'}
       </p>
-      <div className="grid grid-cols-3 gap-2">
-        <button className={`panel p-2 text-xs ${usable && !target!.transitionIn ? '!border-accent' : ''}`} disabled={!usable} onClick={() => target && setTransition(target.id, undefined)}>
-          <div className="text-xl">✕</div>Keiner
-        </button>
-        {TRANSITIONS.map((t) => (
-          <button key={t.type} disabled={!usable} data-testid={`tr-${t.type}`}
-            className={`panel p-2 text-xs disabled:opacity-40 ${target?.transitionIn?.type === t.type ? '!border-accent bg-accent/10' : ''}`}
-            onClick={() => target && setTransition(target.id, { type: t.type, duration: target.transitionIn?.duration ?? 0.6 })}>
-            <div className="text-xl">{t.icon}</div>{t.label}
-          </button>
-        ))}
-      </div>
+      <TransitionGrid value={target?.transitionIn?.type} disabled={!usable}
+        onPick={(t) => target && setTransition(target.id, t ? { type: t, duration: target.transitionIn?.duration ?? 0.6 } : undefined)} />
       <button className="btn mt-2" disabled={vids.length < 2} onClick={() => {
         const st = useProject.getState();
         st.commit((d) => { d.clips.filter((c) => c.track === 'video').sort((a, b) => a.start - b.start).slice(1).forEach((c, i) => { void i; c.transitionIn = { type: TRANSITIONS[Math.floor(Math.random() * TRANSITIONS.length)].type, duration: 0.6 }; }); });
