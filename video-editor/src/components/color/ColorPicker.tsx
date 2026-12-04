@@ -7,6 +7,7 @@ import { useColor } from '../../color/colorStore';
 import { parseColor, toHex, rgbToHsv, hsvToRgb, readableOn, recentColors, pushRecent, rgbToHslPct, hslPctToRgb, loadPalettes, savePalettes, addToPalette, removeFromPalette, colorFromText, type HSVA, type RGBA, type Palette } from '../../color/colorMath';
 import { toast } from '../../store/uiStore';
 
+const near = (a: RGBA, b: RGBA) => Math.abs(a.r - b.r) <= 2 && Math.abs(a.g - b.g) <= 2 && Math.abs(a.b - b.b) <= 2;
 let clip: string | null = null; // interne Zwischenablage, falls die System-Zwischenablage gesperrt ist
 
 const CHECKER = 'repeating-conic-gradient(#808080 0% 25%, #c0c0c0 0% 50%) 50% / 12px 12px';
@@ -44,6 +45,7 @@ function ColorPicker({ value, onChange, alpha, label, onClose }: Props & { onClo
   const [recent, setRecent] = useState(recentColors);
   const [pals, setPals] = useState<Palette[]>(loadPalettes);
   const [pi, setPi] = useState(0);
+  const [hslMem, setHslMem] = useState<{ v: [number, number, number] } | null>(null);
   const [hidden, setHidden] = useState(false); // während der Pipette ausgeblendet
   const rgb = hsvToRgb(hsv);
   const hex = toHex(rgb, alpha);
@@ -196,7 +198,10 @@ function ColorPicker({ value, onChange, alpha, label, onClose }: Props & { onClo
         </div>
 
         {/* HSL */}
-        {(() => { const [hh, ss, ll] = rgbToHslPct(rgb); const setHsl = (h: number, s2: number, l: number) => setRgb(hslPctToRgb(h, s2, l, rgb.a));
+        {(() => {
+          // Bei Grau/Weiß/Schwarz gehen Farbton und Sättigung rechnerisch verloren – die zuletzt getippten Werte bleiben stehen.
+          const [hh, ss, ll] = hslMem && near(hslPctToRgb(...hslMem.v), rgb) ? hslMem.v : rgbToHslPct(rgb);
+          const setHsl = (h: number, s2: number, l: number) => { const c = hslPctToRgb(h, s2, l, rgb.a); setHslMem({ v: [h, s2, l] }); setRgb(c); };
           return (
             <div className="grid grid-cols-3 gap-1.5" data-testid="cp-hsl">
               {num(hh, 360, (n) => setHsl(n, ss, ll), 'cp-h', 'H °')}
