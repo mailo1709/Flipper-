@@ -1,5 +1,5 @@
 // KI-Regie: Stil, Länge, Musik wählen → fertiger Schnitt (ein Rückgängig-Schritt)
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useProject } from '../../store/projectStore';
 import { toast } from '../../store/uiStore';
 import { haptic } from '../../ui/haptics';
@@ -8,6 +8,8 @@ import { STYLES, type Style } from '../../ai/director';
 import { directorSources, runDirector, type DirectorRun, type MusicChoice } from '../../store/directorActions';
 import { stagePlan } from '../../store/planActions';
 import { parseBrief } from '../../ai/brief';
+import { myStyle } from '../../store/memoryActions';
+import { top } from '../../ai/memory';
 
 const LENGTHS: [number, string][] = [[0, 'Automatisch'], [15, '15 s'], [30, '30 s'], [45, '45 s'], [60, '60 s']];
 
@@ -28,6 +30,18 @@ export default function DirectorTab({ onDone }: { onDone?: () => void }) {
   const [twist, setTwist] = useState(last.twist ?? false);
   const [brief, setBrief] = useState('');
   const [understood, setUnderstood] = useState<string[] | null>(null);
+  const [fromMemory, setFromMemory] = useState<string | null>(null);
+  // Neues Projekt ohne eigene KI-Einstellungen → mit deinem gewohnten Stil starten (Creator Memory)
+  useEffect(() => {
+    if (last.style) return;
+    myStyle().then(({ stats, enabled }) => {
+      if (!enabled) return;
+      const st = top(stats.styles, 1)[0]?.[0] as Style | undefined, mood = top(stats.moods, 1)[0]?.[0];
+      if (st && STYLES.some((x) => x.id === st)) setStyle(st);
+      if (mood && MUSIC_MOODS.includes(mood as any)) setMusic(mood);
+      if (st || mood) setFromMemory([st && `Stil ${st}`, mood && `Musik ${mood}`].filter(Boolean).join(', '));
+    }).catch(() => {});
+  }, []);
   const [title, setTitle] = useState(last.title ?? '');
   const [busy, setBusy] = useState<{ p: number; label: string } | null>(null);
   const seed = useRef(last.seed ?? 1);
@@ -87,6 +101,7 @@ export default function DirectorTab({ onDone }: { onDone?: () => void }) {
         {understood && <div className="text-xs" data-testid="dir-understood">{understood.length ? <span className="text-ok">Verstanden: {understood.join(' · ')}</span> : <span className="text-warn">Nichts erkannt</span>}</div>}
       </div>
 
+      {fromMemory && <div className="text-[11px] text-slate-400" data-testid="dir-memory">🧠 Aus deinem Stil vorgeschlagen: {fromMemory}</div>}
       <div className="flex flex-col gap-1.5">
         <span className="text-xs text-slate-400">Stil</span>
         <div className="grid grid-cols-3 gap-1.5">
