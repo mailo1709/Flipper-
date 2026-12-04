@@ -10,6 +10,8 @@ import { updateClip } from '../../store/actions';
 import { useProject } from '../../store/projectStore';
 import { toast } from '../../store/uiStore';
 import { haptic } from '../../ui/haptics';
+import { musicDna, fitMusic, cutsToMusic, sfxToMusic, videoLength } from '../../store/audioDnaActions';
+import { KIND_LABEL, type MusicDna, type SectionKind } from '../../ai/audioDna';
 
 function useRun() {
   const [busy, setBusy] = useState<{ p: number; label: string } | null>(null);
@@ -91,8 +93,61 @@ function AiSection({ c }: { c: Clip }) {
           </div>
         </Row>
       )}
+      {c.track === 'music' && <MusicDnaRow c={c} busy={busy} run={run} />}
       <p className="text-[11px] text-slate-500">Alles läuft direkt auf deinem Gerät, ohne Internet. Rückgängig mit ↶.</p>
     </>
+  );
+}
+
+const KIND_COLOR: Record<SectionKind, string> = { intro: '#475569', ruhig: '#334155', mittel: '#64748b', aufbau: '#d97706', drop: '#e11d48', hoch: '#db2777', outro: '#475569' };
+const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+/** Audio DNA: Aufbau des Songs zeigen, Musik kürzen, Schnitte/Effekte zur Musik (alles als Vorschau) */
+function MusicDnaRow({ c, busy, run }: { c: Clip; busy: boolean; run: ReturnType<typeof useRun>['run'] }) {
+  const [dna, setDna] = useState<MusicDna | null>(null);
+  const vid = videoLength();
+  const songLen = dna?.duration ?? 0;
+  const [a, b] = [c.inPoint, c.inPoint + c.duration * c.speed];
+  const stage = (label: string, fn: () => Promise<unknown>) => run(label, async () => { const p = await fn(); return p ? 'Vorschau bereit – unten übernehmen oder verwerfen' : 'Nichts zu ändern'; });
+  return (
+    <Row label="🧬 Musik-Analyse (Audio DNA)">
+      {!dna ? (
+        <>
+          <p className="text-xs text-slate-400 mb-1">Erkennt Intro, Aufbau, Drop, Refrain und Outro dieses Songs. Danach kannst du die Musik passend kürzen oder Schnitte und Effekte auf die Musik legen. Die Musikdatei bleibt unverändert.</p>
+          <button className="opt-on" disabled={busy} data-testid="dna-analyze"
+            onClick={() => run('Song wird analysiert …', async () => { const d = await musicDna(c); setDna(d); return `${d.sections.length} Abschnitte${d.drops.length ? `, ${d.drops.length} Drop${d.drops.length > 1 ? 's' : ''}` : ''}${d.bpm ? ` · ${Math.round(d.bpm)} BPM` : ''}`; })}>Song analysieren</button>
+        </>
+      ) : (
+        <div className="flex flex-col gap-2" data-testid="dna-result">
+          <div className="relative h-7 rounded overflow-hidden bg-ink-950 flex" data-testid="dna-strip" aria-label="Aufbau des Songs">
+            {dna.sections.map((s, i) => (
+              <div key={i} title={`${KIND_LABEL[s.kind]} ${fmt(s.start)}–${fmt(s.end)}`} data-testid={`dna-sec-${s.kind}`}
+                className="h-full text-[10px] leading-7 text-white/90 px-1 truncate border-r border-black/40"
+                style={{ width: `${((s.end - s.start) / songLen) * 100}%`, background: KIND_COLOR[s.kind], opacity: 0.45 + s.energy * 0.55 }}>{KIND_LABEL[s.kind]}</div>
+            ))}
+            <div className="absolute inset-y-0 border-2 border-white/80 rounded pointer-events-none" style={{ left: `${(a / songLen) * 100}%`, width: `${(Math.min(b, songLen) - a) / songLen * 100}%` }} />
+          </div>
+          <p className="text-[11px] text-slate-400" data-testid="dna-summary">
+            {dna.bpm ? `${Math.round(dna.bpm)} BPM · ` : 'Kein klarer Takt · '}
+            {dna.drops.length ? `Drop bei ${dna.drops.map(fmt).join(', ')}` : 'kein deutlicher Drop'} · weißer Rahmen = gespielter Teil
+          </p>
+          <div className="text-xs text-slate-300">Musik kürzen (an passenden Stellen):</div>
+          <div className="flex gap-1.5 flex-wrap">
+            {[15, 30, 60].filter((t) => t < songLen - 1).map((t) => (
+              <button key={t} className="opt" disabled={busy} data-testid={`dna-fit-${t}`} onClick={() => stage('Musik wird gekürzt …', () => fitMusic(c, t))}>{t} s</button>
+            ))}
+            {vid > 1 && vid < songLen - 0.5 && (
+              <button className="opt-on" disabled={busy} data-testid="dna-fit-video" onClick={() => stage('Musik wird gekürzt …', () => fitMusic(c, vid))}>Wie das Video ({Math.round(vid)} s)</button>
+            )}
+          </div>
+          <div className="flex gap-1.5 flex-wrap">
+            <button className="opt" disabled={busy} data-testid="dna-cuts" onClick={() => stage('Schnitte werden gesetzt …', () => cutsToMusic(c))}>✂️ Schnitte zur Musik</button>
+            <button className="opt" disabled={busy} data-testid="dna-sfx" onClick={() => stage('Effekte werden gesetzt …', () => sfxToMusic(c))}>💥 Effekte am Drop</button>
+          </div>
+          <p className="text-[11px] text-slate-500">Alles erscheint zuerst als Vorschau. Die Erkennung arbeitet mit dem Lautstärkeverlauf – bei sehr gleichmäßigen Songs findet sie ggf. keinen Drop.</p>
+        </div>
+      )}
+    </Row>
   );
 }
 

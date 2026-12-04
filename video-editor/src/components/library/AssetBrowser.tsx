@@ -77,14 +77,16 @@ export default function AssetBrowser({ category, onManage }: { category: AssetCa
             ))}
           </div>
         )}
-        <div className="flex justify-between items-center gap-1.5 text-[11px] text-slate-500 min-h-[32px]">
+        <div className="flex justify-between items-center gap-1.5 text-[11px] text-slate-500 min-h-[32px] min-w-0">
           <SortSelect value={sort} onChange={setSort} />
           <button className={`${selOn ? 'opt-on' : 'opt'} !min-h-[32px] !text-xs`} onClick={() => useSelection.getState().setOn(!selOn)} data-testid="lib-select">{selOn ? 'Auswählen ✓' : 'Auswählen'}</button>
           <span className="flex-1 truncate" data-testid="lib-count">{keys ? `${keys.length.toLocaleString('de-DE')} von ${total.toLocaleString('de-DE')}` : '…'}{keys && ms > 0 ? ` · ${Math.round(ms)} ms` : ''}</span>
-          {category === 'user' ? (
-            <>
-              <button className="opt !min-h-[36px] !bg-accent !text-ink-950" onClick={() => fileRef.current?.click()}>＋ Aus Fotos/Dateien</button>
-              <button className="opt !min-h-[36px] !text-xs" onClick={() => dirRef.current?.click()} title="Ganzen Ordner importieren">📁 Ordner</button>
+          {category !== 'user' && <button className="opt !min-h-[36px] shrink-0" onClick={onManage}>📦 Verwalten</button>}
+        </div>
+          {category === 'user' && (
+            <div className="flex gap-1.5 min-w-0">
+              <button className="opt !min-h-[36px] flex-1 min-w-0 truncate !bg-accent !text-ink-950" onClick={() => fileRef.current?.click()}>＋ Aus Fotos/Dateien</button>
+              <button className="opt !min-h-[36px] !text-xs shrink-0" onClick={() => dirRef.current?.click()} title="Ganzen Ordner importieren">📁 Ordner</button>
               <input ref={dirRef} type="file" multiple hidden {...{ webkitdirectory: '', directory: '' } as any} data-testid="user-dir-input" onChange={async (e) => {
                 const files = Array.from(e.target.files || []); e.target.value = '';
                 if (!files.length) return;
@@ -97,9 +99,8 @@ export default function AssetBrowser({ category, onManage }: { category: AssetCa
                 toast('Importiere …');
                 try { const r = await importFiles(files, 'auto'); toast(`${r.length} Dateien importiert`, 'ok'); } catch (err: any) { toast(err.message, 'error'); }
               }} />
-            </>
-          ) : <button className="opt !min-h-[36px]" onClick={onManage}>📦 Verwalten</button>}
-        </div>
+            </div>
+          )}
       </div>
       {folder ? <FolderView folderId={folder} text={text} onClose={() => setFolder(null)} /> : total === 0 ? (
         <div className="p-4 text-sm text-slate-500 text-center">

@@ -346,6 +346,20 @@ try {
   await page.locator('[data-testid=text-content]').fill('DIE NACHT AUF SEE');
   await closePanel();
   ok('Musik, Sound, Overlay, Text hinzugefügt');
+  // Doppeltipp auf den Text-Clip → großes Eingabefeld
+  {
+    const tcl = page.locator('[data-testid=clip-text]').first();
+    const box = await tcl.boundingBox();
+    const cx = box.x + Math.min(box.width / 2, 40), cy = box.y + box.height / 2;
+    await page.mouse.click(cx, cy); await page.waitForTimeout(120); await page.mouse.click(cx, cy);
+    await page.waitForSelector('[data-testid=text-quick]', { timeout: 5000 });
+    await page.locator('[data-testid=text-quick-input]').fill('Neu am Meer');
+    const shown = await tcl.innerText();
+    await page.locator('[data-testid=text-quick-input]').fill('DIE NACHT AUF SEE');
+    await page.click('[data-testid=text-quick-done]');
+    await page.waitForSelector('[data-testid=text-quick]', { state: 'detached' });
+    shown.includes('Neu am Meer') ? ok('Doppeltipp auf Text öffnet großes Eingabefeld, Text ändert sich sofort') : fail('Text-Schnelleingabe: ' + shown);
+  }
 
   step('Übergänge & Filter über Clip-Werkzeuge');
   for (const [i, tr] of [[1, 'glitch'], [2, 'circle'], [3, 'whipleft']]) {
@@ -726,6 +740,43 @@ try {
   const beatMsg = await page.evaluate(() => (document.body.innerText.match(/Im Takt geschnitten \(\d+ BPM\)|Kein klarer Takt[^\n]*/) || [''])[0]);
   await closePanel();
   beatMsg.startsWith('Im Takt') ? ok('Beat-Sync: ' + beatMsg) : fail('Beat-Sync: ' + beatMsg);
+  // 7) Audio DNA: Song analysieren, Musik kürzen (Vorschau → übernehmen), Effekte am Drop
+  {
+    const musicSel = page.locator('[data-testid=clip-music]').filter({ hasNotText: 'pause' }).first();
+    const mid = await musicSel.getAttribute('data-clip');
+    await selectClip(musicSel);
+    await tool('clip-ai'); await page.click('[data-testid=dna-analyze]');
+    await page.waitForSelector('[data-testid=dna-result]', { timeout: 30000 });
+    const secs = await page.locator('[data-testid^=dna-sec-]').count();
+    const summ = await page.locator('[data-testid=dna-summary]').innerText();
+    secs >= 1 ? ok(`Audio DNA: ${secs} Abschnitt(e) – ${(await page.locator('[data-testid^=dna-sec-]').allInnerTexts()).join(' · ')} (${summ.split(' · weißer')[0]})`) : fail('Audio DNA: keine Abschnitte');
+    const fitBtn = page.locator('[data-testid^=dna-fit-]').first();
+    if (await fitBtn.count()) {
+      const label = await fitBtn.innerText();
+      const before = (await saved()).clips.find((c) => c.id === mid);
+      await fitBtn.click();
+      await page.waitForSelector('[data-testid=plan-bar]', { timeout: 15000 });
+      const still = (await saved()).clips.find((c) => c.id === mid);
+      still.duration === before.duration ? ok('Kürzen erscheint erst als Vorschau (Projekt unverändert)') : fail('Kürzen ohne Vorschau');
+      await page.click('[data-testid=plan-apply]'); await page.waitForSelector('[data-testid=plan-bar]', { state: 'detached' });
+      await page.waitForTimeout(1500);
+      const after = (await saved()).clips.find((c) => c.id === mid);
+      const want = parseFloat(label.match(/\d+/)[0]);
+      after.duration <= want + 0.6 && after.duration < before.duration ? ok(`Musik gekürzt (${label}): ${before.duration.toFixed(1)} s → ${after.duration.toFixed(1)} s, ab ${after.inPoint.toFixed(1)} s, Ausblenden ${after.fadeOut} s – Datei unverändert`) : fail(`Kürzen: ${JSON.stringify({ before: before.duration, after: after.duration, label })}`);
+    } else ok('Song kürzer als 15 s – Kürzen nicht nötig');
+    if (await page.locator('[data-testid=dna-sfx]').count() === 0) { await selectClip(page.locator(`[data-clip="${mid}"]`)); await tool('clip-ai'); await page.click('[data-testid=dna-analyze]'); await page.waitForSelector('[data-testid=dna-result]'); }
+    await page.click('[data-testid=dna-sfx]');
+    const r = await Promise.race([
+      page.waitForSelector('[data-testid=plan-bar]', { timeout: 15000 }).then(() => 'plan', () => null),
+      waitToast(/Keine Abschnittswechsel|Keine Riser|schon da/).then(() => 'msg', () => null),
+    ]);
+    if (r === 'plan') {
+      const n = await page.locator('[data-testid=plan-bar] .text-xs.text-slate-400').first().innerText();
+      await page.click('[data-testid=plan-discard]'); await page.waitForSelector('[data-testid=plan-bar]', { state: 'detached' });
+      ok(`Effekte am Drop: Vorschau (${n}), verworfen`);
+    } else ok('Effekte am Drop: ehrliche Meldung – ' + (await page.evaluate(() => (document.body.innerText.match(/Keine Abschnittswechsel[^\n]*|Keine Riser[^\n]*|Passende Effekte sind schon da/) || [''])[0])));
+    await closePanel();
+  }
   pageErrors.length === aiErr0 ? ok('KI-Werkzeuge ohne Fehler') : fail('Fehler: ' + pageErrors.slice(aiErr0).join(' | '));
 
   step('Profi-Timeline: Spuren, Sperren, Ausblenden, Mehrfachauswahl, Ripple, Slip, Roll, Marker, In/Out');

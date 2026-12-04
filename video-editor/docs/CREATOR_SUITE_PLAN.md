@@ -185,3 +185,17 @@ Legende: **Offline** = ✅ / 🟡 (nur nach einmaligem Modell-Download). **Koste
   Code: `ai/memory.ts` (getestet), `store/memoryActions.ts`, `components/ai/MemoryTab.tsx`.
 
   Grenze: Gelernt wird aus dem Projektinhalt, nicht aus jedem einzelnen Tipp. Eigene Arbeitsabläufe werden nicht aufgezeichnet.
+- **Schritt 6 erledigt (Audio DNA), im Clip-Menü eines Musik-Clips unter „KI“ → „🧬 Musik-Analyse“:**
+  - **Song analysieren:** Aus dem Lautstärkeverlauf (10 Werte/s) und dem vorhandenen Beat-Raster entstehen Abschnitte auf Taktgrenzen:
+    - Intro, Strophe, Aufbau, Drop, Refrain, Ruhig, Outro
+    - Ein **Drop** ist ein Abschnitt, der deutlich lauter einsetzt als die Takte davor.
+    - Ein **Aufbau** ist der Abschnitt davor, wenn er ansteigt.
+    - Angezeigt als farbiger Streifen; der weiße Rahmen zeigt, welcher Teil des Songs gerade spielt.
+  - **Musik kürzen** auf 15 s, 30 s, 60 s oder auf die Länge des Videos: Der Ausschnitt beginnt auf einem Takt bzw. Abschnittsanfang, enthält wenn möglich den Drop im ersten Drittel und endet auf einem Takt. Endet er nicht an einem Abschnittsende, wird ausgeblendet. Die Musikdatei bleibt unverändert, es ändern sich nur Startpunkt und Länge des Clips.
+  - **Schnitte zur Musik:** Die Clips der Hauptspur werden auf Schnittpunkte gelegt, im Drop/Refrain alle 2 Beats, in der Strophe jeden Takt, in ruhigen Teilen alle 2 Takte.
+  - **Effekte am Drop:** Riser endet genau am Drop, Treffer auf dem Drop, Whoosh an anderen Abschnittswechseln. Es werden nur Effekte benutzt, die schon in der Mediathek liegen; fehlen sie, sagt die App das.
+  - Alles erscheint zuerst als **Vorschau** (übernehmen, als neue Version oder verwerfen).
+
+  Code: `ai/audioDna.ts` (getestet), `store/audioDnaActions.ts`, `MusicDnaRow` in `components/inspector/AiSections.tsx`.
+
+  **Ehrliche Grenzen:** Die Erkennung arbeitet nur mit der Lautstärke, nicht mit Melodie oder Gesang. Bei sehr gleichmäßigen Songs (z. B. Lo-Fi) gibt es oft nur einen Abschnitt und keinen Drop. Ein Refrain wird an der Lautstärke erkannt, nicht daran, dass er sich wiederholt.

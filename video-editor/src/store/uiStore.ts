@@ -16,6 +16,9 @@ interface UI {
   /** Clip, dessen Kontextmenü (Long-Press) offen ist */
   menuClip: { id: string; x: number; y: number; at: number } | null;
   fullscreen: boolean;
+  /** Text-Clip im großen Eingabefeld (Doppeltipp) */
+  textEdit: string | null;
+  setTextEdit(id: string | null): void;
   /** Timeline-Werkzeug: Auswahl, Roll, Slip, Slide */
   tool: 'select' | 'roll' | 'slip' | 'slide';
   /** Mehrfachauswahl per Antippen (Touch) */
@@ -37,6 +40,8 @@ export const useUI = create<UI>((set) => ({
   libraryTab: 'user',
   menuClip: null,
   fullscreen: false,
+  textEdit: null,
+  setTextEdit: (textEdit) => set({ textEdit }),
   tool: 'select',
   multi: false,
   setTool: (tool) => set({ tool }),
