@@ -162,3 +162,26 @@ Legende: **Offline** = ✅ / 🟡 (nur nach einmaligem Modell-Download). **Koste
   - Ob die echte Bild-KI die Fingerabdrücke richtig liefert, ist hier nicht getestet. Sie nutzt dieselben Modelldateien wie die schon vorhandene Verschlagwortung. Ein Test auf dem iPad mit geladener Bild-KI steht noch aus.
   - Keine Gesichtserkennung, keine Suche im Ton/Gesprochenen.
   - Auf dem iPad dauert die Analyse etwa 0,5–1 s je Bild bzw. Video.
+- **Schritt 5 erledigt (Creator Memory), im KI-Studio unter „🧠 Mein Stil“:**
+  - **Lernen:** Beim Speichern merkt sich easyCut je Projekt, was es enthält:
+    - Untertitel-Look
+    - Schriften
+    - Übergänge
+    - Musik-Stimmungen
+    - Filter, LUTs, Effekte
+    - Formate
+    - Schnitt-Stil der KI-Regie
+    - Anteil an Zooms
+  - Daten: Tabelle `memory`, nur auf dem Gerät. Jedes Projekt zählt einmal; wird es erneut gespeichert, ersetzt der neue Stand den alten.
+  - **Ansehen und verwalten:**
+    - Die Top 3 je Bereich werden angezeigt.
+    - Mit ✕ lässt sich ein einzelner Eintrag vergessen; er bleibt dauerhaft vergessen.
+    - „Alles löschen“ entfernt alles Gelernte.
+    - Das Gedächtnis lässt sich ausschalten.
+    - „Aus allen Projekten lernen“ geht alle vorhandenen Projekte einmal durch.
+  - **Vorschlagen:** Die KI-Regie startet in Projekten ohne eigene KI-Einstellungen mit deinem häufigsten Stil und deiner häufigsten Musikstimmung und zeigt das an.
+  - **Anwenden:** „Meinen Stil auf dieses Projekt anwenden“ übernimmt Untertitel-Look, Lieblingsschrift und Lieblingsübergang, mit Vorschau.
+
+  Code: `ai/memory.ts` (getestet), `store/memoryActions.ts`, `components/ai/MemoryTab.tsx`.
+
+  Grenze: Gelernt wird aus dem Projektinhalt, nicht aus jedem einzelnen Tipp. Eigene Arbeitsabläufe werden nicht aufgezeichnet.
