@@ -346,6 +346,20 @@ try {
   await page.locator('[data-testid=text-content]').fill('DIE NACHT AUF SEE');
   await closePanel();
   ok('Musik, Sound, Overlay, Text hinzugefügt');
+  // Doppeltipp auf den Text-Clip → großes Eingabefeld
+  {
+    const tcl = page.locator('[data-testid=clip-text]').first();
+    const box = await tcl.boundingBox();
+    const cx = box.x + Math.min(box.width / 2, 40), cy = box.y + box.height / 2;
+    await page.mouse.click(cx, cy); await page.waitForTimeout(120); await page.mouse.click(cx, cy);
+    await page.waitForSelector('[data-testid=text-quick]', { timeout: 5000 });
+    await page.locator('[data-testid=text-quick-input]').fill('Neu am Meer');
+    const shown = await tcl.innerText();
+    await page.locator('[data-testid=text-quick-input]').fill('DIE NACHT AUF SEE');
+    await page.click('[data-testid=text-quick-done]');
+    await page.waitForSelector('[data-testid=text-quick]', { state: 'detached' });
+    shown.includes('Neu am Meer') ? ok('Doppeltipp auf Text öffnet großes Eingabefeld, Text ändert sich sofort') : fail('Text-Schnelleingabe: ' + shown);
+  }
 
   step('Übergänge & Filter über Clip-Werkzeuge');
   for (const [i, tr] of [[1, 'glitch'], [2, 'circle'], [3, 'whipleft']]) {

@@ -79,6 +79,7 @@ export default function Preview() {
   }, [fullscreen, pw, ph]);
 
   // Ziehen: Text-Position bzw. (ab Etappe 4) Clip-Transformation
+  const lastTap = useRef(0);
   const drag = useRef<{ x: number; y: number; moved: boolean; apply?: (dx: number, dy: number) => void } | null>(null);
   const onDown = (e: React.PointerEvent) => {
     // Pipette der Farbseite: Farbe an dieser Stelle messen
@@ -110,7 +111,18 @@ export default function Preview() {
   const onUp = () => {
     const d = drag.current;
     drag.current = null;
-    if (d && !d.moved) togglePlay();
+    if (d && !d.moved) {
+      // Doppeltipp auf den ausgewählten Text → großes Eingabefeld
+      const now = Date.now();
+      if (sel?.text && now - lastTap.current < 400) {
+        lastTap.current = 0;
+        if (useProject.getState().playing) togglePlay();
+        useUI.getState().setTextEdit(sel.id);
+        return;
+      }
+      lastTap.current = now;
+      togglePlay();
+    }
   };
 
   return (

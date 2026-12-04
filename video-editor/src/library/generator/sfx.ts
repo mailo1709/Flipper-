@@ -1,4 +1,4 @@
-// Soundeffekte selbst erzeugen (ohne Internet, ohne Lizenzfragen): Whoosh, Hits, Riser, Klicks, Gaming, Comedy, Atmosphäre …
+// Soundeffekte selbst erzeugen (ohne Internet, ohne Lizenzfragen): Whoosh, Hits, Riser, Klicks, Gaming, Comedy, Atmosphäre, Kreativ-Paket …
 import { Biquad, Rng, SR, env, adsr, finish, osc, reverb, stereo, trimSilence, mtof, type Stereo, type Wave } from './synth';
 
 export interface SfxSpec { id: string; name: string; sub: string; type: string; seed: number; tags: string[] }
@@ -40,6 +40,18 @@ const TYPES: { type: string; sub: string; name: string; n: number; tags: string[
   { type: 'thunder', sub: 'natur', name: 'Donner', n: 3, tags: ['gewitter', 'sturm'] },
   { type: 'birds', sub: 'natur', name: 'Vögel', n: 3, tags: ['vogel', 'zwitschern', 'morgen'] },
   { type: 'drip', sub: 'natur', name: 'Wassertropfen', n: 3, tags: ['tropfen', 'wasser'] },
+  // Kreativ-Paket (TikTok-typisch) – hinten angehängt, damit bestehende Sounds gleich bleiben
+  { type: 'scratch', sub: 'comedy', name: 'Plattenkratzer', n: 4, tags: ['scratch', 'stopp', 'meme', 'dj'] },
+  { type: 'kaching', sub: 'ui', name: 'Ka-ching', n: 3, tags: ['kasse', 'geld', 'cash', 'meme'] },
+  { type: 'sparkle', sub: 'ui', name: 'Glitzer', n: 5, tags: ['magie', 'zauber', 'funkeln', 'sparkle'] },
+  { type: 'tick', sub: 'ui', name: 'Uhr tickt', n: 3, tags: ['uhr', 'countdown', 'warten', 'spannung'] },
+  { type: 'boom', sub: 'hit', name: 'Meme-Boom', n: 4, tags: ['boom', 'bass', 'meme', 'dramatisch'] },
+  { type: 'horn', sub: 'comedy', name: 'Tröte', n: 3, tags: ['airhorn', 'party', 'meme', 'hupe'] },
+  { type: 'clap', sub: 'comedy', name: 'Applaus', n: 3, tags: ['klatschen', 'publikum', 'jubel'] },
+  { type: 'bubble', sub: 'comedy', name: 'Blubb', n: 4, tags: ['blase', 'wasser', 'lustig'] },
+  { type: 'reveal', sub: 'riser', name: 'Enthüllung', n: 4, tags: ['reveal', 'vorher nachher', 'aufbau', 'überraschung'] },
+  { type: 'tapestop', sub: 'glitch', name: 'Band-Stopp', n: 3, tags: ['tape stop', 'abbremsen', 'stopp', 'übergang'] },
+  { type: 'camera-zoom', sub: 'whoosh', name: 'Zoom-Swoosh', n: 4, tags: ['zoom', 'kamera', 'übergang', 'schnell'] },
 ];
 
 export function sfxSpecs(): SfxSpec[] {
@@ -221,6 +233,48 @@ export function renderSfx(sp: SfxSpec): Stereo {
       reverb(s, 0.25, 0.9); break;
     }
     case 'drip': { s = stereo(2); const n = Math.floor(r.range(1, 4)); for (let k = 0; k < n; k++) tone(s, k * r.range(0.3, 0.6), 0.05, r.range(600, 1000), r.range(1500, 2600), 'sine', 0.8, 0.001, 0.08); reverb(s, 0.4, 1); break; }
+    case 'scratch': {
+      s = stereo(r.range(0.5, 0.9)); const n = Math.floor(r.range(2, 4)); let t = 0;
+      for (let k = 0; k < n; k++) { const d = r.range(0.08, 0.18); const up = k % 2 === 0; noiseSweep(s, r, t, d, up ? 400 : 3000, up ? 3000 : 300, 3, 1, 0, 0, 0.5); tone(s, t, d, up ? 200 : 700, up ? 700 : 150, 'saw', 0.25, 0.002, 0.01); t += d + r.range(0.01, 0.04); }
+      break;
+    }
+    case 'kaching': {
+      s = stereo(1.6); for (let k = 0; k < 4; k++) noiseBurst(s, r, k * 0.03, 0.04, 9000, 3000, 0.5, 6);
+      const b = r.pick([88, 90, 91]); pluck(s, 0.1, mtof(b), 1.1, 0.7, 'sine', [1, 0.6, 0.3, 0.2]); pluck(s, 0.1, mtof(b + 4) * 1.01, 0.9, 0.4, 'sine', [1, 0.5]);
+      reverb(s, 0.25, 0.8); break;
+    }
+    case 'sparkle': {
+      s = stereo(1.8); const n = Math.floor(r.range(10, 18)); const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+      for (let k = 0; k < n; k++) pluck(s, (k / n) * r.range(0.6, 1) + r.range(0, 0.05), mtof(84 + scale[Math.max(0, Math.min(scale.length - 1, Math.floor((k / n) * scale.length + r.range(-1, 1))))]), 0.5, 0.35, 'sine', [1, 0.3]);
+      noiseSweep(s, r, 0, 1, 4000, 12000, 2, 0.15, -0.5, 0.5, 0.6); reverb(s, 0.45, 1.1); break;
+    }
+    case 'tick': { const per = r.pick([0.5, 1, 0.25]); s = stereo(per * 8 + 0.2); for (let k = 0; k < 8; k++) { noiseBurst(s, r, k * per, 0.012, 9000, 2500, 0.8, 9); tone(s, k * per, 0.008, k % 2 ? 2200 : 1800, 1600, 'sine', 0.3, 0.0005, 0.01); } reverb(s, 0.1, 0.3); break; }
+    case 'boom': {
+      s = stereo(3); kick(s, 0, r.range(90, 130), r.range(30, 42), r.range(1.8, 2.6), 1, r.range(2, 4));
+      tone(s, 0, 1.5, r.range(45, 60), r.range(35, 45), 'sine', 0.6, 0.003, 0.8);
+      for (let i = 0; i < s.L.length; i++) { s.L[i] = Math.tanh(s.L[i] * 2); s.R[i] = s.L[i]; }
+      reverb(s, 0.2, 0.9); break;
+    }
+    case 'horn': {
+      s = stereo(1.6); const f = r.range(380, 480); const n = Math.floor(r.range(1, 4)); let t = 0;
+      for (let k = 0; k < n; k++) { const d = k === n - 1 ? r.range(0.6, 0.9) : r.range(0.12, 0.2); for (const m of [1, 1.005, 1.5, 2]) tone(s, t, d, f * m, f * m * 0.99, 'saw', 0.12, 0.01, 0.05, 'exp', 0.008, 7); t += d + 0.06; }
+      for (let i = 0; i < s.L.length; i++) { s.L[i] = Math.tanh(s.L[i] * 1.8); s.R[i] = Math.tanh(s.R[i] * 1.8); }
+      reverb(s, 0.2, 0.8); break;
+    }
+    case 'clap': {
+      const d = r.range(3, 5); s = stereo(d + 1); const n = Math.floor(r.range(150, 300));
+      for (let k = 0; k < n; k++) { const t = Math.pow(r.next(), 0.7) * d; noiseBurst(s, r, t, 0.03, r.range(2500, 5000), r.range(600, 1200), r.range(0.15, 0.4) * (1 - (t / d) * 0.6), 7); }
+      reverb(s, 0.35, 1.2); break;
+    }
+    case 'bubble': { s = stereo(0.9); const n = Math.floor(r.range(2, 6)); for (let k = 0; k < n; k++) tone(s, k * r.range(0.07, 0.14), r.range(0.03, 0.06), r.range(300, 600), r.range(900, 1600), 'sine', 0.6, 0.002, 0.03); reverb(s, 0.2, 0.5); break; }
+    case 'reveal': {
+      const d = r.range(1, 1.8); s = stereo(d + 2);
+      noiseSweep(s, r, 0, d, 400, 9000, 1.5, 0.6, -0.4, 0.4, 1.8); tone(s, 0, d, r.range(220, 330), r.range(880, 1320), 'saw', 0.12, d * 0.7, 0.02);
+      const b = r.pick([72, 74, 76]); [0, 7, 12, 16].forEach((n) => pluck(s, d, mtof(b + n), 1.6, 0.35, 'sine', [1, 0.4, 0.2]));
+      kick(s, d, 120, 45, 0.6, 0.5, 1.5); reverb(s, 0.4, 1.2); break;
+    }
+    case 'tapestop': { const d = r.range(0.5, 0.9); s = stereo(d + 0.2); const b = r.pick([57, 60, 62]); for (const n of [0, 4, 7]) tone(s, 0, d, mtof(b + n), mtof(b + n) * 0.08, 'saw', 0.2, 0.002, 0.05, 'lin'); kick(s, 0, 100, 40, d, 0.5); break; }
+    case 'camera-zoom': { const d = r.range(0.25, 0.5); s = stereo(d + 0.4); noiseSweep(s, r, 0, d, 600, 9000, 2, 1, -0.2, 0.2, 1.4); tone(s, 0, d, r.range(150, 250), r.range(1200, 2000), 'sine', 0.25, 0.01, 0.05); noiseBurst(s, r, d, 0.05, 6000, 1500, 0.4, 6); reverb(s, 0.2, 0.6); break; }
     default: s = stereo(0.5);
   }
   return finish(trimSilence(s, 0.1));
