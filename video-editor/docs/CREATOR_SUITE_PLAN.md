@@ -144,3 +144,21 @@ Legende: **Offline** = ✅ / 🟡 (nur nach einmaligem Modell-Download). **Koste
   Code: `ai/brief.ts`, `arrange()` in `ai/director.ts`, beides getestet.
 
   Grenze: „Beste Takes“ werden weiterhin nach Bildqualität gewählt (Schärfe, Belichtung, Bewegung, kein Wackeln), nicht nach dem gesprochenen Inhalt. Das kommt mit der gemeinsamen Medienanalyse (Whisper-Text je Clip) in Schritt 4.
+- **Schritt 4 erledigt (Smart Asset Finder), im KI-Studio unter „🔎 Medien finden“:**
+  - **Medien analysieren:** Die Bild-KI (CLIP, offline) sieht sich jedes eigene Bild bzw. Video einmal an, bei Videos 3 Stellen. Sie merkt sich dabei einen Fingerabdruck aus 512 Zahlen in der Datenbank-Tabelle `embeds`.
+    - Die Analyse lässt sich pausieren und läuft später dort weiter, wo sie aufgehört hat.
+    - Selbst erzeugte Pakete werden ausgelassen.
+  - **Satzsuche auf Deutsch:** z. B. „Autos bei Nacht mit Regen“.
+    - Ein eingebautes Wörterbuch (~300 Wörter) übersetzt die Suche ins Englische, weil die Bild-KI nur Englisch versteht.
+    - Unbekannte Wörter werden angezeigt und unverändert weitergegeben.
+    - Die Treffer sind nach Passung sortiert.
+  - **Ähnliche Aufnahmen:** Funktioniert für jeden Treffer und für den ausgewählten Timeline-Clip.
+  - **+ Timeline:** Legt ein Medium mit einem Tipp in die Timeline.
+
+  Code: `ai/semantic.ts` (getestet), `vision/finder.ts`, Erweiterung von `vision/clip.worker.ts`, `components/ai/FinderTab.tsx`.
+
+  **Ehrliche Grenzen:**
+  - In der Testumgebung gibt es kein Bild-KI-Modell, weil der Download dort gesperrt ist. Getestet sind Übersetzung, Rangliste, „Ähnliche“, „+ Timeline“ und der Hinweis ohne Modell, alles mit simulierten Fingerabdrücken.
+  - Ob die echte Bild-KI die Fingerabdrücke richtig liefert, ist hier nicht getestet. Sie nutzt dieselben Modelldateien wie die schon vorhandene Verschlagwortung. Ein Test auf dem iPad mit geladener Bild-KI steht noch aus.
+  - Keine Gesichtserkennung, keine Suche im Ton/Gesprochenen.
+  - Auf dem iPad dauert die Analyse etwa 0,5–1 s je Bild bzw. Video.
