@@ -43,6 +43,7 @@ class easyCutDB extends Dexie {
   /** KI-Regie: zwischengespeicherte Analysen je Medium */
   aiProfiles!: Table<{ assetId: string; v: number; profile: MediaProfile; at: number }, string>;
   embeds!: Table<{ assetId: string; v: number[]; model: string; at: number }, string>;
+  memory!: Table<{ id: string; stats?: import('../ai/memory').Stats; at: number; enabled?: boolean; removed?: Record<string, string[]> }, string>;
   constructor() {
     super('seacut');
     this.version(1).stores({
@@ -76,6 +77,8 @@ class easyCutDB extends Dexie {
     this.version(7).stores({ aiProfiles: 'assetId' });
     // v8: Bild-KI-Fingerabdrücke (512 Zahlen je Medium) für die Satzsuche – keine Bilddaten
     this.version(8).stores({ embeds: 'assetId' });
+    // v9: Creator Memory (Vorlieben je Projekt + Einstellungen, nur auf dem Gerät)
+    this.version(9).stores({ memory: 'id' });
   }
 }
 

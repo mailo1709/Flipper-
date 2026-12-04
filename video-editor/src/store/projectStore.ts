@@ -174,6 +174,8 @@ export async function saveNow() {
   const p = { ...project, updatedAt: Date.now(), status: cur ? cur.status : project.status, archived: cur ? cur.archived : project.archived };
   await db.projects.put(p);
   useProject.setState({ dirty: false });
+  // Creator Memory (nur wenn eingeschaltet, läuft nebenbei)
+  import('./memoryActions').then((m) => m.rememberProject(p)).catch(() => {});
 }
 
 // ─── Sicherungsstände (Wiederherstellung) ───

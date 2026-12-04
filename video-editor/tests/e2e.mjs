@@ -1732,6 +1732,33 @@ try {
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
     (await saved()).clips.length === nClips ? ok('Wieder entfernt (↶)') : fail('Finder-Undo');
     await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('seacut'); r.onsuccess = () => { const tx = r.result.transaction('embeds', 'readwrite'); tx.objectStore('embeds').clear(); tx.oncomplete = res; }; }));
+    step('Creator Memory: Mein Stil lernen, vergessen, anwenden, löschen');
+    await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-memory]');
+    await page.click('[data-testid=mem-learn]');
+    await page.waitForFunction(() => /Gelernt aus [1-9]/.test(document.querySelector('[data-testid=mem-count]')?.textContent || ''));
+    const mCount = await page.locator('[data-testid=mem-count]').innerText();
+    const mCats = await page.locator('[data-testid^=mem-cat-]').count();
+    mCats >= 2 ? ok(`Mein Stil: ${mCount}, ${mCats} Bereiche (${(await page.locator('[data-testid^=mem-cat-] .text-xs.text-slate-400').allInnerTexts()).join(', ')})`) : fail(`Memory: ${mCount}, ${mCats}`);
+    const trCat = page.locator('[data-testid=mem-cat-transitions]');
+    if (await trCat.count()) {
+      const first = await trCat.locator('.truncate').first().innerText();
+      await trCat.locator('[data-testid=mem-forget]').first().click();
+      await page.waitForFunction((f) => !Array.from(document.querySelectorAll('[data-testid=mem-cat-transitions] .truncate')).some((e) => e.textContent === f), first);
+      ok(`Eintrag „${first}“ vergessen`);
+    }
+    await page.click('[data-testid=mem-apply]');
+    await page.waitForTimeout(800);
+    if (await page.locator('[data-testid=plan-bar]').count()) {
+      const pn = await page.locator('[data-testid=plan-bar] .text-xs.text-slate-400').first().innerText();
+      await page.click('[data-testid=plan-discard]'); await page.waitForSelector('[data-testid=plan-bar]', { state: 'detached' });
+      ok(`„Meinen Stil anwenden“ zeigt Vorschau (${pn}), verworfen`);
+      await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-memory]');
+    } else ok('Projekt nutzt den Stil schon');
+    page.once('dialog', (d) => d.accept());
+    await page.click('[data-testid=mem-wipe]');
+    await page.waitForSelector('[data-testid=mem-empty]');
+    ok('Gedächtnis komplett gelöscht');
+    await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click();
     step('KI-Assistent (Vorschläge / Teilautomatisch) + Ton einzeln exportieren');
     const aErr0 = pageErrors.length;
     await closePanel(); await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-assist]');
