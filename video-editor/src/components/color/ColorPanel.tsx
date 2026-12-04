@@ -52,7 +52,6 @@ export default function ColorPanel({ c }: { c: Clip }) {
         {TABS.map((t) => <button key={t.id} className={`${tab === t.id ? 'opt-on' : 'opt'} !px-2.5 !text-[13px]`} onClick={() => useColor.getState().set({ tab: t.id })} data-testid={`ctab-${t.id}`}>{t.label}</button>)}
       </div>
 
-      <StepsRow c={c} />
       {tab === 'looks' && <LooksTab c={c} />}
       {tab === 'basis' && (
         <>
@@ -82,6 +81,8 @@ export default function ColorPanel({ c }: { c: Clip }) {
 
       {tab === 'hsl' && <HslTab c={c} />}
       {tab === 'auswahl' && <QualTab c={c} />}
+      {/* unten, damit das Einblenden beim ersten Regler-Zug nichts verschiebt */}
+      <StepsRow c={c} />
     </div>
   );
 }
