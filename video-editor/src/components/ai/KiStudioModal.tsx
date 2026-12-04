@@ -5,10 +5,11 @@ import DirectorTab from './DirectorTab';
 import CommandTab from './CommandTab';
 import VoiceTab from './VoiceTab';
 import AssistTab from './AssistTab';
+import FinderTab from './FinderTab';
 import { usePlan } from '../../store/planActions';
 
-type Tab = 'assist' | 'regie' | 'voice' | 'befehl';
-const TABS: [Tab, string][] = [['assist', '🧭 Assistent'], ['regie', '🎬 Auto-Schnitt'], ['voice', '🎙 Voiceover & Skript'], ['befehl', '💬 Anweisungen']];
+type Tab = 'assist' | 'regie' | 'voice' | 'befehl' | 'finder';
+const TABS: [Tab, string][] = [['assist', '🧭 Assistent'], ['regie', '🎬 Auto-Schnitt'], ['voice', '🎙 Voiceover & Skript'], ['befehl', '💬 Anweisungen'], ['finder', '🔎 Medien finden']];
 
 export default function KiStudioModal({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<Tab>('regie');
@@ -25,6 +26,7 @@ export default function KiStudioModal({ onClose }: { onClose: () => void }) {
         {tab === 'regie' && <DirectorTab onDone={onClose} />}
         {tab === 'voice' && <VoiceTab onDone={onClose} />}
         {tab === 'befehl' && <CommandTab />}
+        {tab === 'finder' && <FinderTab />}
       </div>
     </Modal>
     </div>

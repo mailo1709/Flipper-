@@ -1696,6 +1696,42 @@ try {
     !pd.clips.some((c) => c.autoSub) ? ok('Rückgängig nimmt die Story-Produktion zurück') : fail('Story-Undo');
     pageErrors.length === sErr0 ? ok('Story Factory ohne Fehler') : fail('Fehler in Story Factory: ' + pageErrors.slice(sErr0).join(' | '));
 
+    step('Smart Asset Finder: Satzsuche, ähnliche Aufnahmen');
+    await closePanel(); await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-finder]');
+    await page.waitForSelector('[data-testid=finder-status]');
+    await page.waitForFunction(() => /von \d+/.test(document.querySelector('[data-testid=finder-status]')?.textContent || ''));
+    const fStat = await page.locator('[data-testid=finder-status]').innerText();
+    const noModel = await page.locator('[data-testid=finder-nomodel]').count();
+    noModel ? ok(`Ohne Bild-KI: klarer Hinweis aufs Download-Center (${fStat.trim()})`) : fail('Finder: Hinweis fehlt');
+    // Fingerabdrücke wie von der Bild-KI simulieren (Test läuft offline ohne Modell): Clip 1 und ein ähnlicher Clip
+    const fIds = await page.evaluate(async () => new Promise((res) => {
+      const r = indexedDB.open('seacut');
+      r.onsuccess = () => {
+        const tx = r.result.transaction(['projects', 'embeds'], 'readwrite');
+        const g = tx.objectStore('projects').getAll();
+        g.onsuccess = () => {
+          const p = g.result.sort((a, b) => b.updatedAt - a.updatedAt)[0];
+          const ids = [...new Set(p.data.clips.filter((c) => c.track === 'video' && c.assetId).sort((a, b) => a.start - b.start).map((c) => c.assetId))];
+          const vec = (k) => { const v = Array.from({ length: 512 }, (_, i) => Math.sin(i * (k + 1)) + (k < 2 ? Math.cos(i) * 3 : 0)); const n = Math.hypot(...v); return v.map((x) => x / n); };
+          ids.forEach((id, k) => tx.objectStore('embeds').put({ assetId: id, v: vec(k), model: 'test', at: Date.now() }));
+          tx.oncomplete = () => res(ids);
+        };
+      };
+    }));
+    await page.click('[data-testid=ki-tab-befehl]'); await page.click('[data-testid=ki-tab-finder]');
+    await page.waitForFunction(() => /^[1-9]/.test(document.querySelector('[data-testid=finder-status]')?.textContent?.trim() || ''));
+    await page.click('[data-testid=finder-like-clip]');
+    await page.waitForSelector('[data-testid=finder-results]');
+    const fHits = await page.locator('[data-testid=finder-hit]').count();
+    const fTitle = await page.locator('[data-testid=finder-results] .font-semibold').innerText();
+    fIds.length >= 2 && fHits >= 1 ? ok(`„Ähnliche Aufnahmen“: ${fTitle}`) : fail(`Ähnliche: ${fIds.length} Medien, ${fHits} Treffer`);
+    const nClips = (await saved()).clips.length;
+    await page.locator('[data-testid=finder-add]').first().click();
+    (await saved()).clips.length === nClips + 1 ? ok('Treffer mit einem Tipp in die Timeline gelegt') : fail('Finder → Timeline');
+    await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click();
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+    (await saved()).clips.length === nClips ? ok('Wieder entfernt (↶)') : fail('Finder-Undo');
+    await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('seacut'); r.onsuccess = () => { const tx = r.result.transaction('embeds', 'readwrite'); tx.objectStore('embeds').clear(); tx.oncomplete = res; }; }));
     step('KI-Assistent (Vorschläge / Teilautomatisch) + Ton einzeln exportieren');
     const aErr0 = pageErrors.length;
     await closePanel(); await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-assist]');
