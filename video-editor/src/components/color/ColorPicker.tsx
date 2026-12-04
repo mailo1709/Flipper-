@@ -4,7 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useProject } from '../../store/projectStore';
 import { useColor } from '../../color/colorStore';
-import { parseColor, toHex, rgbToHsv, hsvToRgb, readableOn, recentColors, pushRecent, type HSVA, type RGBA } from '../../color/colorMath';
+import { parseColor, toHex, rgbToHsv, hsvToRgb, readableOn, recentColors, pushRecent, rgbToHslPct, hslPctToRgb, loadPalettes, savePalettes, addToPalette, removeFromPalette, colorFromText, type HSVA, type RGBA, type Palette } from '../../color/colorMath';
+import { toast } from '../../store/uiStore';
+
+const near = (a: RGBA, b: RGBA) => Math.abs(a.r - b.r) <= 2 && Math.abs(a.g - b.g) <= 2 && Math.abs(a.b - b.b) <= 2;
+let clip: string | null = null; // interne Zwischenablage, falls die System-Zwischenablage gesperrt ist
 
 const CHECKER = 'repeating-conic-gradient(#808080 0% 25%, #c0c0c0 0% 50%) 50% / 12px 12px';
 const RING = 24; // Breite des Farbrings in px
@@ -39,6 +43,9 @@ function ColorPicker({ value, onChange, alpha, label, onClose }: Props & { onClo
   const initial = useRef(parseColor(value) ?? { r: 255, g: 255, b: 255, a: 1 });
   const [hsv, setHsv] = useState<HSVA>(() => rgbToHsv(initial.current));
   const [recent, setRecent] = useState(recentColors);
+  const [pals, setPals] = useState<Palette[]>(loadPalettes);
+  const [pi, setPi] = useState(0);
+  const [hslMem, setHslMem] = useState<{ v: [number, number, number] } | null>(null);
   const [hidden, setHidden] = useState(false); // während der Pipette ausgeblendet
   const rgb = hsvToRgb(hsv);
   const hex = toHex(rgb, alpha);
@@ -190,6 +197,33 @@ function ColorPicker({ value, onChange, alpha, label, onClose }: Props & { onClo
           {alpha && num(hsv.a * 100, 100, (n) => emit({ ...hsv, a: n / 100 }, false), 'cp-a', 'A %')}
         </div>
 
+        {/* HSL */}
+        {(() => {
+          // Bei Grau/Weiß/Schwarz gehen Farbton und Sättigung rechnerisch verloren – die zuletzt getippten Werte bleiben stehen.
+          const [hh, ss, ll] = hslMem && near(hslPctToRgb(...hslMem.v), rgb) ? hslMem.v : rgbToHslPct(rgb);
+          const setHsl = (h: number, s2: number, l: number) => { const c = hslPctToRgb(h, s2, l, rgb.a); setHslMem({ v: [h, s2, l] }); setRgb(c); };
+          return (
+            <div className="grid grid-cols-3 gap-1.5" data-testid="cp-hsl">
+              {num(hh, 360, (n) => setHsl(n, ss, ll), 'cp-h', 'H °')}
+              {num(ss, 100, (n) => setHsl(hh, n, ll), 'cp-s', 'S %')}
+              {num(ll, 100, (n) => setHsl(hh, ss, n), 'cp-l', 'L %')}
+            </div>
+          ); })()}
+
+        {/* Kopieren / Einfügen */}
+        <div className="flex gap-1.5">
+          <button className="opt flex-1 !min-h-[36px] !text-xs" data-testid="cp-copy" onClick={async () => {
+            clip = hex; try { await navigator.clipboard.writeText(hex.toUpperCase()); } catch { /* nur intern */ }
+            toast(`${hex.toUpperCase()} kopiert`, 'ok');
+          }}>⎘ Farbe kopieren</button>
+          <button className="opt flex-1 !min-h-[36px] !text-xs" data-testid="cp-paste" onClick={async () => {
+            let t = clip ?? '';
+            try { const sys = await navigator.clipboard.readText(); if (sys && colorFromText(sys)) t = sys; } catch { /* gesperrt → intern */ }
+            const c = colorFromText(t);
+            if (c) setRgb(alpha ? c : { ...c, a: 1 }); else toast('Keine Farbe in der Zwischenablage (#hex, rgb(…) oder hsl(…))', 'error');
+          }}>📋 Einfügen</button>
+        </div>
+
         {/* Zuletzt benutzt */}
         <div className="flex flex-col gap-1">
           <div className="text-[11px] text-slate-400">Zuletzt benutzt</div>
@@ -204,6 +238,40 @@ function ColorPicker({ value, onChange, alpha, label, onClose }: Props & { onClo
                 </button>
               );
             })}
+          </div>
+        </div>
+        {/* Eigene Paletten */}
+        <div className="flex flex-col gap-1.5" data-testid="cp-palettes">
+          <div className="flex items-center gap-1.5">
+            <select className="field !py-1 !text-xs flex-1 min-w-0" value={pi} onChange={(e) => setPi(+e.target.value)} data-testid="cp-pal-select">
+              {pals.map((p, i) => <option key={i} value={i}>{p.name} ({p.colors.length})</option>)}
+            </select>
+            <button className="opt !min-h-[32px] !text-xs" title="Neue Palette" data-testid="cp-pal-new" onClick={() => {
+              const name = prompt('Name der neuen Palette', `Palette ${pals.length + 1}`)?.trim();
+              if (!name) return;
+              const n = savePalettes([...pals, { name, colors: [] }]); setPals(n); setPi(n.length - 1);
+            }}>＋ Palette</button>
+            {pals.length > 1 && <button className="opt !min-h-[32px] !text-xs" title="Palette löschen" data-testid="cp-pal-del" onClick={() => {
+              if (!confirm(`Palette „${pals[pi].name}“ löschen?`)) return;
+              const n = savePalettes(pals.filter((_, i) => i !== pi)); setPals(n); setPi(0);
+            }}>🗑</button>}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(pals[pi]?.colors ?? []).map((h) => {
+              const c = parseColor(h)!;
+              return (
+                <span key={h} className="relative group">
+                  <button className="w-8 h-8 rounded-md border border-ink-500 overflow-hidden relative" style={{ background: CHECKER }} title={h.toUpperCase()}
+                    onClick={() => setRgb(alpha ? c : { ...c, a: 1 })} data-testid="cp-pal-color" data-color={h}>
+                    <span className="absolute inset-0" style={{ background: `rgba(${c.r},${c.g},${c.b},${c.a})` }} />
+                  </button>
+                  <button className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-ink-950 text-[9px] leading-none text-slate-300 ring-1 ring-ink-600" aria-label="Aus Palette entfernen"
+                    onClick={() => setPals(savePalettes(removeFromPalette(pals, pi, h)))}>✕</button>
+                </span>
+              );
+            })}
+            <button className="w-8 h-8 rounded-md border border-dashed border-ink-500 text-slate-300" title="Aktuelle Farbe in die Palette" data-testid="cp-pal-add"
+              onClick={() => setPals(savePalettes(addToPalette(pals, pi, hex)))}>＋</button>
           </div>
         </div>
       </div>

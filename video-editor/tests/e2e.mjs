@@ -900,7 +900,35 @@ try {
     await selectClip(loc0);
     await tool('clip-color');
     await page.waitForSelector('[data-testid=color-panel]');
+    // F1: Profi-Regler mit Zahleneingabe, ⟲, neue Regler
+    await page.click('[data-testid=ctab-basis]');
+    const typeVal = async (id, v) => { await page.locator(`[data-testid=${id}-val]`).scrollIntoViewIfNeeded(); await page.click(`[data-testid=${id}-val]`); await page.fill(`[data-testid=${id}-num]`, v); await page.keyboard.press('Enter'); };
+    const g0b = await rgbNow();
+    await typeVal('grade-whites', '40'); await typeVal('grade-hue', '45'); await typeVal('adj-exposure', '-0.2');
+    await page.locator('[data-testid=grade-sharpen]').fill('0.5');
+    pd = await saved();
+    let gr = pd.clips.find((c) => c.id === c0.id);
+    const grOk = gr.grade?.whites === 0.4 && gr.grade?.hue === 0.25 && gr.grade?.sharpen === 0.5 && Math.abs((gr.adjust?.exposure ?? gr.grade?.exposure ?? 0) + 0.2) < 0.011;
+    const g1b = await rgbNow();
+    grOk ? ok(`Zahleneingabe: Weiß +40, Farbton +45°, Belichtung −0,2 EV, Schärfe 50 gespeichert · Vorschau ändert sich (${g0b.map(Math.round)} → ${g1b.map(Math.round)})`) : fail('Zahleneingabe ' + JSON.stringify({ g: gr.grade, a: gr.adjust }));
+    await page.click('[data-testid=grade-whites-reset]');
+    pd = await saved(); gr = pd.clips.find((c) => c.id === c0.id);
+    !gr.grade?.whites && gr.grade?.hue === 0.25 ? ok('⟲ setzt nur „Weiß“ zurück') : fail('Reset Weiß ' + JSON.stringify(gr.grade));
+    await page.keyboard.press('Control+z');
+    pd = await saved(); gr = pd.clips.find((c) => c.id === c0.id);
+    gr.grade?.whites === 0.4 ? ok('Rückgängig holt „Weiß“ zurück') : fail('Undo Weiß ' + JSON.stringify(gr.grade));
+    await page.click('[data-testid=primary-reset]');
+    pd = await saved(); gr = pd.clips.find((c) => c.id === c0.id);
+    !gr.grade?.whites && !gr.grade?.hue && !gr.grade?.sharpen ? ok('„Grundkorrektur zurücksetzen“ leert alle Regler') : fail('Primary reset ' + JSON.stringify(gr.grade));
     await page.click('[data-testid=ctab-raeder]');
+    await page.click('[data-testid=wheels-fine]');
+    await page.click('[data-testid=wheel-lift-s-val]'); await page.fill('[data-testid=wheel-lift-s-num]', '50'); await page.keyboard.press('Enter');
+    await page.click('[data-testid=wheel-lift-h-val]'); await page.fill('[data-testid=wheel-lift-h-num]', '90'); await page.keyboard.press('Enter');
+    pd = await saved();
+    const lw = pd.clips.find((c) => c.id === c0.id).grade?.lift;
+    lw && Math.hypot(lw.x, lw.y) > 0.45 && Math.hypot(lw.x, lw.y) < 0.55 ? ok(`Farbrad per Zahl: Stärke 50 %, Farbton 90° → (${lw.x.toFixed(2)}, ${lw.y.toFixed(2)})`) : fail('Rad-Zahlen ' + JSON.stringify(lw));
+    await page.locator('[data-testid=wheel-lift-reset]').click();
+    await page.click('[data-testid=wheels-fine]');
     const base = await rgbNow();
     const pad = page.locator('[data-testid=wheel-gain-pad]');
     await pad.scrollIntoViewIfNeeded();
@@ -1037,6 +1065,22 @@ try {
     await page.click('[data-testid=cp-old]');
     c1 = (await textColor()).color;
     c1 === before ? ok('„Alt“ stellt die vorherige Farbe wieder her') : fail(`Alt: ${c1} statt ${before}`);
+    // HSL-Felder, Kopieren/Einfügen, Paletten
+    await page.fill('[data-testid=cp-h]', '240'); await page.fill('[data-testid=cp-s]', '100'); await page.fill('[data-testid=cp-l]', '50');
+    c1 = (await textColor()).color;
+    c1 === '#0000ff' ? ok('HSL-Eingabe 240°/100 %/50 % → #0000ff') : fail('HSL ' + c1);
+    await page.click('[data-testid=cp-copy]');
+    await page.click('[data-testid=cp-pal-add]');
+    await page.fill('[data-testid=cp-hex]', '#FFFF00');
+    await page.click('[data-testid=cp-paste]');
+    await sleep(200);
+    c1 = (await textColor()).color;
+    c1 === '#0000ff' ? ok('Farbe kopiert und wieder eingefügt') : fail('Kopieren/Einfügen ' + c1);
+    await page.fill('[data-testid=cp-hex]', '#FFFF00');
+    const palN = await page.locator('[data-testid=cp-pal-color]').count();
+    await page.locator('[data-testid=cp-pal-color]').last().click();
+    c1 = (await textColor()).color;
+    palN >= 1 && c1 === '#0000ff' ? ok(`Palette: Farbe gespeichert (${palN}) und per Tipp übernommen`) : fail(`Palette ${palN} ${c1}`);
     await page.fill('[data-testid=cp-hex]', '#22AA55');
     // Pipette: ins Vorschaubild tippen
     await page.click('[data-testid=cp-eyedrop]');

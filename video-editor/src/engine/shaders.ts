@@ -50,7 +50,7 @@ uniform bool uMaskInvert;
 // Farbseite (Profi-Farbkorrektur)
 uniform bool uGrade;
 uniform vec3 uLift, uGamma, uGain, uOffs;
-uniform float uTintG, uVib, uShad, uHigh;
+uniform float uTintG, uVib, uShad, uHigh, uWhite, uBlack, uHueG, uSharp;
 uniform sampler2D uCurve;
 uniform bool uCurves;
 uniform bool uHslOn;
@@ -184,6 +184,7 @@ vec3 gradeCol(vec3 col, out float k) {
   col += uOffs;
   col = col * (1.0 + uGain) + uLift * (1.0 - col);
   col = pow(max(col, 0.0), 1.0 / max(vec3(0.1), 1.0 + uGamma));
+  if (uWhite != 0.0 || uBlack != 0.0) { float bp = -uBlack * 0.1, wp = 1.0 - uWhite * 0.2; col = (col - bp) / (wp - bp); }
   float l = luma(col);
   col += uShad * 0.25 * (1.0 - smoothstep(0.0, 0.55, l)) + uHigh * 0.25 * smoothstep(0.45, 1.0, l);
   col *= vec3(1.0 + uTintG * 0.06, 1.0 - uTintG * 0.08, 1.0 + uTintG * 0.06);
@@ -191,6 +192,7 @@ vec3 gradeCol(vec3 col, out float k) {
     float s = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
     col = mix(vec3(luma(col)), col, 1.0 + uVib * (1.0 - clamp(s, 0.0, 1.0)));
   }
+  if (uHueG != 0.0) { vec3 hh = rgb2hsl(clamp(col, 0.0, 1.0)); hh.x = mod(hh.x + uHueG * 180.0 + 360.0, 360.0); col = hsl2rgb(hh); }
   if (uCurves) {
     vec3 cc = clamp(col, 0.0, 1.0) * (255.0 / 256.0) + 0.5 / 256.0;
     col = vec3(texture(uCurve, vec2(cc.r, 0.5)).r, texture(uCurve, vec2(cc.g, 0.5)).g, texture(uCurve, vec2(cc.b, 0.5)).b);
@@ -244,6 +246,13 @@ void main() {
   if (c.a <= 0.0) { outColor = vec4(0.0); return; }
   vec3 col = c.rgb / c.a;
   float a = c.a;
+  if (uGrade && uSharp > 0.0 && q.x >= uSplit) {
+    // Schärfe: Unscharf-Maskierung mit 4 Nachbarpixeln der Quelle
+    vec2 px = 1.0 / vec2(textureSize(uTex, 0));
+    vec4 n = sampleFx(fb + vec2(px.x, 0.0)) + sampleFx(fb - vec2(px.x, 0.0)) + sampleFx(fb + vec2(0.0, px.y)) + sampleFx(fb - vec2(0.0, px.y));
+    vec3 blur = n.a > 0.0 ? n.rgb / n.a : col;
+    col = col + (col - blur) * uSharp * 1.5;
+  }
   if (uChroma) {
     float cbK = -0.169 * uKeyColor.r - 0.331 * uKeyColor.g + 0.5 * uKeyColor.b;
     float crK = 0.5 * uKeyColor.r - 0.419 * uKeyColor.g - 0.081 * uKeyColor.b;

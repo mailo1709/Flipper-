@@ -37,3 +37,33 @@ describe('HSV ↔ RGB', () => {
     expect(readableOn({ r: 20, g: 20, b: 20, a: 1 })).toBe('#ffffff');
   });
 });
+
+import { rgbToHslPct, hslPctToRgb, addToPalette, removeFromPalette, colorFromText } from './colorMath';
+import { isNeutralGrade } from './grade';
+
+describe('HSL, Paletten, Einfügen', () => {
+  it('HSL hin und zurück', () => {
+    expect(rgbToHslPct({ r: 255, g: 0, b: 0, a: 1 })).toEqual([0, 100, 50]);
+    expect(rgbToHslPct({ r: 128, g: 128, b: 128, a: 1 })).toEqual([0, 0, 50]);
+    expect(hslPctToRgb(120, 100, 50)).toEqual({ r: 0, g: 255, b: 0, a: 1 });
+    for (const c of [{ r: 12, g: 200, b: 90, a: 1 }, { r: 250, g: 140, b: 30, a: 1 }]) {
+      const [h, s, l] = rgbToHslPct(c); const b = hslPctToRgb(h, s, l);
+      expect(Math.abs(b.r - c.r) + Math.abs(b.g - c.g) + Math.abs(b.b - c.b)).toBeLessThan(12);
+    }
+  });
+  it('Palette: keine Doppelten, entfernen', () => {
+    let p = [{ name: 'A', colors: [] as string[] }];
+    p = addToPalette(p, 0, '#FF0000'); p = addToPalette(p, 0, '#ff0000'); p = addToPalette(p, 0, '#00ff00');
+    expect(p[0].colors).toEqual(['#ff0000', '#00ff00']);
+    expect(removeFromPalette(p, 0, '#FF0000')[0].colors).toEqual(['#00ff00']);
+  });
+  it('Text als Farbe: hex, rgb, hsl, Unsinn', () => {
+    expect(colorFromText(' #00ff00 ')).toMatchObject({ r: 0, g: 255, b: 0 });
+    expect(colorFromText('hsl(240, 100%, 50%)')).toMatchObject({ r: 0, g: 0, b: 255, a: 1 });
+    expect(colorFromText('hsla(0 100% 50% / 50%)')).toMatchObject({ r: 255, a: 0.5 });
+    expect(colorFromText('hallo')).toBeNull();
+  });
+  it('neue Regler zählen als Änderung', () => {
+    for (const k of ['whites', 'blacks', 'hue', 'sharpen']) expect(isNeutralGrade({ [k]: 0.2 } as any)).toBe(false);
+  });
+});
