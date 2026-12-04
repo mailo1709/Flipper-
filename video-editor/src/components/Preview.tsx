@@ -3,6 +3,7 @@ import { Renderer } from '../engine/renderer';
 import { attachRenderer, togglePlay, requestStill } from '../engine/player';
 import { useProject } from '../store/projectStore';
 import { useUI } from '../store/uiStore';
+import { SAFE } from '../ai/doctor';
 import { updateText } from '../store/actions';
 import { previewDragHandler } from './previewDrag';
 import { useColor, scopeTap } from '../color/colorStore';
@@ -20,6 +21,7 @@ export default function Preview() {
   const [size, setSize] = useState({ w: 200, h: 356 });
   const [err, setErr] = useState<string | null>(null);
   const fullscreen = useUI((s) => s.fullscreen);
+  const safeZones = useUI((s) => s.safeZones);
   const sel = useProject((s) => s.project?.data.clips.find((c) => c.id === s.selectedId));
   const pw = useProject((s) => s.project?.data.width ?? 1080);
   const ph = useProject((s) => s.project?.data.height ?? 1920);
@@ -132,6 +134,14 @@ export default function Preview() {
         <div className="relative rounded-md overflow-hidden bg-black ring-1 ring-ink-700" style={{ width: size.w, height: size.h }}>
           <canvas ref={canvasRef} className={`w-full h-full block touch-none ${picking ? 'cursor-crosshair' : ''}`} data-testid="preview-canvas"
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => (drag.current = null)} />
+          {safeZones && size.h > size.w && (
+            <div className="absolute inset-0 pointer-events-none text-[10px] text-white/90" data-testid="safe-zones">
+              <div className="absolute inset-x-0 top-0 bg-red-500/25 border-b border-dashed border-red-300/80 grid place-items-center" style={{ height: `${SAFE.top * 100}%` }}>Folge ich · Für dich</div>
+              <div className="absolute inset-x-0 bottom-0 bg-red-500/25 border-t border-dashed border-red-300/80 p-1.5 flex flex-col justify-end" style={{ height: `${(1 - SAFE.bottom) * 100}%` }}><b>@deinname</b><span>Beschreibung #hashtags …</span><span>♫ Originalton</span></div>
+              <div className="absolute right-0 bg-red-500/25 border-l border-dashed border-red-300/80 flex flex-col items-center justify-end gap-2 pb-2 text-base" style={{ top: '38%', bottom: `${(1 - SAFE.bottom) * 100}%`, width: `${(1 - SAFE.right) * 100}%` }}>♥<span>💬</span><span>🔖</span><span>↗</span></div>
+            </div>
+          )}
+          {safeZones && <button className="absolute top-1 right-1 z-10 text-[10px] px-1.5 py-0.5 rounded bg-black/70" onClick={() => useUI.getState().setSafeZones(false)} data-testid="safe-zones-off">TikTok-Rand ✕</button>}
           {compare && (
             <>
               <div className="absolute top-0 bottom-0 w-0.5 bg-white/80 pointer-events-none" style={{ left: `${split * 100}%` }} />
