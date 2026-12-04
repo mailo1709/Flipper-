@@ -2,7 +2,7 @@
 import { create } from 'zustand';
 
 export type ScopeKind = 'wave' | 'parade' | 'vector' | 'hist';
-export type ColorTab = 'basis' | 'raeder' | 'kurven' | 'hsl' | 'auswahl';
+export type ColorTab = 'looks' | 'basis' | 'raeder' | 'kurven' | 'hsl' | 'auswahl';
 
 interface ColorUI {
   /** Vorher/Nachher-Vergleich in der Vorschau */
@@ -14,10 +14,12 @@ interface ColorUI {
   picking: null | ((rgb: [number, number, number]) => void);
   /** Pipette misst die Farbe ohne Farbkorrektur (Farbseite) oder so, wie man sie sieht (Farbwähler) */
   pickRaw: boolean;
+  /** Referenzbild für den Vergleich (nur in dieser Sitzung) */
+  refUrl: string | null;
   set(p: Partial<Omit<ColorUI, 'set'>>): void;
 }
 export const useColor = create<ColorUI>((set) => ({
-  compare: false, split: 0.5, scope: 'wave', tab: 'basis', picking: null, pickRaw: true,
+  compare: false, split: 0.5, scope: 'wave', tab: 'basis', picking: null, pickRaw: true, refUrl: null,
   set: (p) => set(p),
 }));
 

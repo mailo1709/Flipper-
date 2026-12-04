@@ -117,6 +117,18 @@ Jeder Schritt ist eine eigene Etappe: Build, Unit-Tests, Browser-Test auf Handy 
     - eigene Paletten auf dem Gerät
   - Ehrliche Grenze: Die Paletten liegen nur im Browser dieses Geräts; sie wandern nicht automatisch auf ein anderes Gerät.
   - Das „Studio-Layout“ ist die vorhandene Farbseite (Profi-Modus mit Vorschau und Messanzeigen); sie wurde nicht neu gebaut.
+- **F2 erledigt.**
+  - Neuer Reiter **„✨ Looks“**:
+    - 10 eingebaute Looks mit echten Werten: Kino Teal & Orange, Urlaub warm, Meer & Himmel, Sonnenuntergang, Analog-Film, Kühl & klar, Schwarz-Weiß, Pastell, Dramatisch, Natur satt.
+    - Ein Tippen wendet den Look an; Rückgängig ist möglich.
+    - Eigene Looks speichern.
+    - Looks als Datei `.easycut-look.json` sichern oder teilen (z. B. AirDrop) und wieder importieren. Die Datei wird geprüft; nur Farbwerte werden übernommen.
+  - **Schritte an/aus:** Grundlagen, Farbräder, Kurven, Einzelne Farben, Auswahl sowie Filter & LUT lassen sich einzeln abschalten. Die Einstellung bleibt erhalten. Das gilt für Vorschau und Export.
+  - **Referenz-Vergleich:** Bei „Vorher/Nachher“ kann links statt des Originals ein Referenzbild stehen. Das ist entweder das aktuelle Bild („📸 Dieses Bild merken“, um einen anderen Clip daran anzugleichen) oder ein Foto vom Gerät.
+  - Ehrliche Grenzen:
+    - Das Angleichen an die Referenz macht man selbst, mit Auge und Messanzeigen. Es gibt keinen automatischen Farbabgleich.
+    - Die Referenz gilt nur für diese Sitzung.
+    - Die Vorschaufarben der Look-Kacheln sind Symbolfarben, keine Vorschau deines Clips.
 
 ---
 

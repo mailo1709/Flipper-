@@ -55,6 +55,13 @@ export async function savePreset(c: Clip, name: string, groups: string[]) {
   toast(`Preset „${r.name}“ gespeichert`, 'ok');
   return r;
 }
+/** Farb-Look aus fertigen Daten speichern (z. B. importierte Datei) */
+export async function saveColorLook(name: string, data: Partial<Clip>) {
+  const p: Preset = { groups: ['color'], data, duration: 0 };
+  const r = await save('preset', name, p);
+  toast(`Look „${r.name}“ gespeichert`, 'ok');
+  return r;
+}
 export function applyPreset(p: Preset, target?: Clip, label = 'Preset') {
   const clips = selectedClips(target);
   if (!clips.length) { toast('Wähle zuerst einen Clip aus', 'error'); return; }
