@@ -141,6 +141,10 @@ export interface ColorGrade {
   vibrance?: number;  // −1..1
   shadows?: number;   // −1..1
   highlights?: number; // −1..1
+  whites?: number;    // −1..1 Weißpunkt
+  blacks?: number;    // −1..1 Schwarzpunkt
+  hue?: number;       // −1..1 = −180°..+180° Farbton gesamt
+  sharpen?: number;   // 0..1 Schärfe (Unscharf-Maskierung)
 }
 export interface ChromaKey { color: string; similarity: number; smoothness: number }
 export type MaskShape = 'none' | 'circle' | 'rect' | 'rounded' | 'heart' | 'star' | 'linear';

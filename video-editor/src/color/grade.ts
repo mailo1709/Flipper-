@@ -162,7 +162,7 @@ export function isNeutralGrade(g?: ColorGrade): boolean {
   const w = (x?: Wheel) => !x || (x.x === 0 && x.y === 0 && x.l === 0);
   return w(g.lift) && w(g.gamma) && w(g.gain) && w(g.offset) && !hasCurves(g)
     && !(g.hsl?.some((v) => v && v.some((x) => x)))
-    && !g.qual?.on && !g.tint && !g.vibrance && !g.shadows && !g.highlights;
+    && !g.qual?.on && !g.tint && !g.vibrance && !g.shadows && !g.highlights && !g.whites && !g.blacks && !g.hue && !g.sharpen;
 }
 
 /** Alles, was „Farbe kopieren“ überträgt */

@@ -9,7 +9,10 @@ import { registerClipTools } from '../editor/clipTools';
 import { usePro } from '../../ui/proStore';
 import { useLayout } from '../../ui/useLayout';
 import { Row, Slider, pct } from '../inspector/controls';
-import { AdjustSection } from '../inspector/AiSections';
+import { updateClip } from '../../store/actions';
+import { autoColorClip } from '../../store/aiActions';
+import { toast } from '../../store/uiStore';
+import GradeSlider from './GradeSlider';
 import { LutSection } from '../inspector/LutSection';
 import ColorWheel from './ColorWheel';
 import CurveEditor from './CurveEditor';
@@ -27,6 +30,7 @@ export default function ColorPanel({ c }: { c: Clip }) {
   const pro = usePro((s) => s.pro && s.workspace === 'farbe');
   const wide = useLayout() === 'tablet';
   const [scopes, setScopes] = useState(wide);
+  const [fine, setFine] = useState(false);
   const g = c.grade ?? {};
   const set = (p: Partial<ColorGrade>, live = false) => setGrade(c.id, p, live);
   return (
@@ -46,26 +50,17 @@ export default function ColorPanel({ c }: { c: Clip }) {
 
       {tab === 'basis' && (
         <>
-          <AdjustSection c={c} />
-          <Row label="Feinschliff">
-            <div className="grid grid-cols-2 gap-x-3">
-              <Slider value={g.shadows ?? 0} min={-1} max={1} step={0.01} onChange={(v, l) => set({ shadows: v }, l)} fmt={(v) => 'Schatten ' + signed(v)} testid="grade-shadows" />
-              <Slider value={g.highlights ?? 0} min={-1} max={1} step={0.01} onChange={(v, l) => set({ highlights: v }, l)} fmt={(v) => 'Lichter ' + signed(v)} testid="grade-highlights" />
-              <Slider value={g.vibrance ?? 0} min={-1} max={1} step={0.01} onChange={(v, l) => set({ vibrance: v }, l)} fmt={(v) => 'Dynamik ' + signed(v)} testid="grade-vibrance" />
-              <Slider value={g.tint ?? 0} min={-1} max={1} step={0.01} onChange={(v, l) => set({ tint: v }, l)} fmt={(v) => (v >= 0 ? 'Magenta ' : 'Grün ') + Math.round(Math.abs(v) * 100)} testid="grade-tint" />
-            </div>
-            <p className="text-[11px] text-slate-500">Dynamik macht blasse Farben kräftiger, ohne Hauttöne zu übertreiben.</p>
-          </Row>
+          <PrimaryTab c={c} />
           <LutSection c={c} />
         </>
       )}
 
       {tab === 'raeder' && (
-        <Row label="Farbräder" right={<button className="opt !min-h-[30px] !text-xs" onClick={() => set({ lift: undefined, gamma: undefined, gain: undefined, offset: undefined })} data-testid="wheels-reset">⟲ Alle</button>}>
+        <Row label="Farbräder" right={<div className="flex gap-1.5"><button className={`${fine ? 'opt-on' : 'opt'} !min-h-[30px] !text-xs`} onClick={() => setFine(!fine)} data-testid="wheels-fine" title="Punkt bewegt sich nur ein Viertel so weit – für feine Korrekturen">🎯 Fein</button><button className="opt !min-h-[30px] !text-xs" onClick={() => set({ lift: undefined, gamma: undefined, gain: undefined, offset: undefined })} data-testid="wheels-reset">⟲ Alle</button></div>}>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {WHEELS.map((w) => <ColorWheel key={w.id} id={w.id} label={w.label} hint={w.hint} value={g[w.id]} onChange={(v, l) => set({ [w.id]: v.x || v.y || v.l ? v : undefined } as Partial<ColorGrade>, l)} />)}
+            {WHEELS.map((w) => <ColorWheel key={w.id} id={w.id} label={w.label} hint={w.hint} fine={fine} value={g[w.id]} onChange={(v, l) => set({ [w.id]: v.x || v.y || v.l ? v : undefined } as Partial<ColorGrade>, l)} />)}
           </div>
-          <p className="text-[11px] text-slate-500">Punkt in eine Farbe ziehen = diesen Bereich in die Richtung färben (z. B. Tiefen Richtung Blau, Lichter Richtung Orange). Doppelt tippen = Mitte.</p>
+          <p className="text-[11px] text-slate-500">Punkt in eine Farbe ziehen = diesen Bereich in die Richtung färben (z. B. Tiefen Richtung Blau, Lichter Richtung Orange). Doppelt tippen = Mitte. Zahlen antippen = genau eintippen (Farbton in Grad, Stärke in %).</p>
         </Row>
       )}
 
@@ -81,6 +76,53 @@ export default function ColorPanel({ c }: { c: Clip }) {
 
       {tab === 'hsl' && <HslTab c={c} />}
       {tab === 'auswahl' && <QualTab c={c} />}
+    </div>
+  );
+}
+
+/** Grundkorrektur: Belichtung, Farbe, Detail – jeder Regler mit Zahl, ⟲, − / + */
+function PrimaryTab({ c }: { c: Clip }) {
+  const a = c.adjust ?? { exposure: 0, contrast: 1, saturation: 1, temperature: 0 };
+  const g = c.grade ?? {};
+  const setA = (p: Partial<typeof a>, live = false) => updateClip(c.id, { adjust: { ...a, ...p } }, live);
+  const set = (p: Partial<ColorGrade>, live = false) => setGrade(c.id, p, live);
+  const [busy, setBusy] = useState(false);
+  const auto = async () => { setBusy(true); try { await autoColorClip(c); toast('Auto-Farbe angewendet', 'ok'); } catch (e: any) { toast(String(e?.message || e), 'error'); } finally { setBusy(false); } };
+  const resetAll = () => { updateClip(c.id, { adjust: undefined }); set({ shadows: undefined, highlights: undefined, whites: undefined, blacks: undefined, tint: undefined, vibrance: undefined, hue: undefined, sharpen: undefined }); };
+  return (
+    <div className="flex flex-col gap-3" data-testid="color-primary">
+      <div className="flex gap-1.5">
+        <button className="opt !min-h-[34px] !text-xs" disabled={busy} onClick={auto} data-testid="adjust-auto">{busy ? '…' : '✨ Auto'}</button>
+        <button className="opt !min-h-[34px] !text-xs" onClick={resetAll} data-testid="primary-reset">⟲ Grundkorrektur zurück</button>
+      </div>
+      <Group title="Licht">
+        <GradeSlider label="Belichtung" value={a.exposure} min={-1} max={1} step={0.01} unit=" EV" scale={1} onChange={(v, l) => setA({ exposure: v }, l)} testid="adj-exposure" />
+        <GradeSlider label="Kontrast" value={a.contrast} def={1} min={0.5} max={1.6} step={0.01} unit=" %" signed={false} onChange={(v, l) => setA({ contrast: v }, l)} testid="adj-contrast" />
+        <GradeSlider label="Lichter" value={g.highlights ?? 0} min={-1} max={1} step={0.01} onChange={(v, l) => set({ highlights: v }, l)} testid="grade-highlights" />
+        <GradeSlider label="Tiefen" value={g.shadows ?? 0} min={-1} max={1} step={0.01} onChange={(v, l) => set({ shadows: v }, l)} testid="grade-shadows" />
+        <GradeSlider label="Weiß" value={g.whites ?? 0} min={-1} max={1} step={0.01} onChange={(v, l) => set({ whites: v }, l)} testid="grade-whites" />
+        <GradeSlider label="Schwarz" value={g.blacks ?? 0} min={-1} max={1} step={0.01} onChange={(v, l) => set({ blacks: v }, l)} testid="grade-blacks" />
+      </Group>
+      <Group title="Farbe">
+        <GradeSlider label="Temperatur" value={a.temperature} min={-0.4} max={0.4} step={0.005} scale={250} fmt={(v) => (Math.abs(v) < 0.003 ? '0' : (v > 0 ? 'wärmer ' : 'kälter ') + Math.round(Math.abs(v) * 250))} onChange={(v, l) => setA({ temperature: v }, l)} testid="adj-temperature" />
+        <GradeSlider label="Tint" value={g.tint ?? 0} min={-1} max={1} step={0.01} fmt={(v) => (Math.abs(v) < 0.005 ? '0' : (v > 0 ? 'Magenta ' : 'Grün ') + Math.round(Math.abs(v) * 100))} onChange={(v, l) => set({ tint: v }, l)} testid="grade-tint" />
+        <GradeSlider label="Sättigung" value={a.saturation} def={1} min={0} max={2} step={0.01} unit=" %" signed={false} onChange={(v, l) => setA({ saturation: v }, l)} testid="adj-saturation" />
+        <GradeSlider label="Dynamik" value={g.vibrance ?? 0} min={-1} max={1} step={0.01} onChange={(v, l) => set({ vibrance: v }, l)} testid="grade-vibrance" />
+        <GradeSlider label="Farbton" value={g.hue ?? 0} min={-1} max={1} step={1 / 180} scale={180} unit="°" onChange={(v, l) => set({ hue: v }, l)} testid="grade-hue" />
+      </Group>
+      <Group title="Detail">
+        <GradeSlider label="Schärfe" value={g.sharpen ?? 0} min={0} max={1} step={0.01} signed={false} onChange={(v, l) => set({ sharpen: v }, l)} testid="grade-sharpen" />
+      </Group>
+      <p className="text-[11px] text-slate-500">Wert antippen = Zahl eintippen · − / + = feiner Schritt · Doppeltipp auf den Regler oder ⟲ = zurück. Lift/Gamma/Gain/Offset findest du unter „Farbräder“.</p>
+    </div>
+  );
+}
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-xl bg-ink-900/60 ring-1 ring-ink-700 p-2.5 flex flex-col gap-1.5">
+      <div className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">{title}</div>
+      <div className="grid sm:grid-cols-2 gap-x-4 gap-y-1">{children}</div>
     </div>
   );
 }
@@ -107,9 +149,9 @@ function HslTab({ c }: { c: Clip }) {
           );
         })}
       </div>
-      <Slider value={v[0]} min={-1} max={1} step={0.01} onChange={(x, l) => put(0, x, l)} fmt={(x) => 'Farbton ' + (x > 0 ? '+' : '') + Math.round(x * 30) + '°'} testid="hsl-hue" />
-      <Slider value={v[1]} min={-1} max={1} step={0.01} onChange={(x, l) => put(1, x, l)} fmt={(x) => 'Sättigung ' + signed(x)} testid="hsl-sat" />
-      <Slider value={v[2]} min={-1} max={1} step={0.01} onChange={(x, l) => put(2, x, l)} fmt={(x) => 'Helligkeit ' + signed(x)} testid="hsl-lum" />
+      <GradeSlider label="Farbton" value={v[0]} min={-1} max={1} step={1 / 30} scale={30} unit="°" onChange={(x, l) => put(0, x, l)} testid="hsl-hue" />
+      <GradeSlider label="Sättigung" value={v[1]} min={-1} max={1} step={0.01} onChange={(x, l) => put(1, x, l)} testid="hsl-sat" />
+      <GradeSlider label="Helligkeit" value={v[2]} min={-1} max={1} step={0.01} onChange={(x, l) => put(2, x, l)} testid="hsl-lum" />
       <p className="text-[11px] text-slate-500">Beispiel: Blau → Sättigung hoch macht das Meer kräftiger; Orange → Helligkeit hoch hellt Haut auf.</p>
     </Row>
   );

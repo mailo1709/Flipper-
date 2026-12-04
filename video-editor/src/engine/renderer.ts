@@ -259,7 +259,7 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, curves ? this.curveTexture(g!) : this.blankTex());
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1i(L.u.uCurves, curves ? 1 : 0);
-    if (!on) { gl.uniform1i(L.u.uQual, 0); return; }
+    if (!on) { gl.uniform1i(L.u.uQual, 0); gl.uniform1f(L.u.uSharp, 0); return; }
     const amt = Object.fromEntries(WHEELS.map((w) => [w.id, w.amount]));
     gl.uniform3fv(L.u.uLift, wheelRgb(g!.lift, amt.lift));
     gl.uniform3fv(L.u.uGamma, wheelRgb(g!.gamma, amt.gamma));
@@ -269,6 +269,10 @@ export class Renderer {
     gl.uniform1f(L.u.uVib, g!.vibrance ?? 0);
     gl.uniform1f(L.u.uShad, g!.shadows ?? 0);
     gl.uniform1f(L.u.uHigh, g!.highlights ?? 0);
+    gl.uniform1f(L.u.uWhite, g!.whites ?? 0);
+    gl.uniform1f(L.u.uBlack, g!.blacks ?? 0);
+    gl.uniform1f(L.u.uHueG, g!.hue ?? 0);
+    gl.uniform1f(L.u.uSharp, g!.sharpen ?? 0);
     const hsl = hslUniform(g);
     gl.uniform1i(L.u.uHslOn, hsl.some((v) => v !== 0) ? 1 : 0);
     gl.uniform3fv(L.u['uHsl[0]'] ?? L.u.uHsl, hsl);

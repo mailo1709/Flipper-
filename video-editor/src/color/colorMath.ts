@@ -69,3 +69,50 @@ export function pushRecent(hex: string) {
   try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* privat */ }
   return list;
 }
+
+// ── HSL (Farbton 0..360, Sättigung/Helligkeit 0..100) ──
+export function rgbToHslPct(c: RGBA): [number, number, number] {
+  const r = c.r / 255, g = c.g / 255, b = c.b / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (d < 1e-9) return [0, 0, Math.round(l * 100)];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + 360) % 360;
+  return [Math.round(h), Math.round(s * 100), Math.round(l * 100)];
+}
+export function hslPctToRgb(h: number, s: number, l: number, a = 1): RGBA {
+  const S = Math.max(0, Math.min(100, s)) / 100, L = Math.max(0, Math.min(100, l)) / 100, H = ((h % 360) + 360) % 360;
+  const k = (n: number) => (n + H / 30) % 12;
+  const f = (n: number) => L - S * Math.min(L, 1 - L) * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return { r: Math.round(f(0) * 255), g: Math.round(f(8) * 255), b: Math.round(f(4) * 255), a };
+}
+
+// ── Eigene Farbpaletten (auf diesem Gerät) ──
+export interface Palette { name: string; colors: string[] }
+const PKEY = 'easycut-palettes';
+export function loadPalettes(): Palette[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(PKEY) || '[]');
+    if (Array.isArray(v) && v.length) return v.filter((p) => p && typeof p.name === 'string' && Array.isArray(p.colors));
+  } catch { /* privat */ }
+  return [{ name: 'Meine Farben', colors: [] }];
+}
+export function savePalettes(p: Palette[]): Palette[] {
+  try { localStorage.setItem(PKEY, JSON.stringify(p)); } catch { /* privat */ }
+  return p;
+}
+/** Farbe in Palette `i` aufnehmen (ohne Doppelte, höchstens 40) */
+export function addToPalette(list: Palette[], i: number, hex: string): Palette[] {
+  const h = hex.toLowerCase();
+  return list.map((p, k) => (k === i ? { ...p, colors: [...p.colors.filter((x) => x !== h), h].slice(-40) } : p));
+}
+export function removeFromPalette(list: Palette[], i: number, hex: string): Palette[] {
+  return list.map((p, k) => (k === i ? { ...p, colors: p.colors.filter((x) => x !== hex.toLowerCase()) } : p));
+}
+/** Text aus der Zwischenablage als Farbe lesen: #hex, rgb(…), hsl(…) */
+export function colorFromText(t: string): RGBA | null {
+  const s = t.trim();
+  const m = s.match(/^hsla?\(\s*([\d.]+)(?:deg)?[\s,]+([\d.]+)%[\s,]+([\d.]+)%(?:[\s,/]+([\d.]+%?))?\s*\)$/i);
+  if (m) { const a = m[4] ? (m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4])) : 1; return hslPctToRgb(+m[1], +m[2], +m[3], a); }
+  return parseColor(s);
+}

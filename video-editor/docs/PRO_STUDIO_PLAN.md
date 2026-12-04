@@ -96,6 +96,28 @@ Jeder Schritt ist eine eigene Etappe: Build, Unit-Tests, Browser-Test auf Handy 
 
 **Empfehlung:** F1 → F2 → F3 → 8 → F4 → F5 → T1 → C1 → C2, danach S1/S2 erst nach deiner Freigabe für die Entwicklerkonten.
 
+### Fortschritt
+
+- **F1 erledigt.**
+  - Jeder Regler auf „Grundlagen“ hat:
+    - antippbaren Wert für Zahleneingabe,
+    - ⟲ zum Zurücksetzen (auch per Doppeltipp),
+    - − / + für feine Schritte,
+    - einen Rückgängig-Schritt pro Änderung.
+  - Gruppen Licht / Farbe / Detail, mit neuen Reglern:
+    - **Weiß**, **Schwarz**
+    - **Farbton** (±180°)
+    - **Schärfe** (Unscharf-Maskierung, wirkt in Vorschau und Export)
+  - Farbräder:
+    - „🎯 Fein“ (Ziehen 4× langsamer)
+    - Zahlen für Farbton/Stärke/Helligkeit zum Antippen
+  - Farbwähler:
+    - H/S/L-Felder
+    - Farbe kopieren/einfügen (#hex, rgb(), hsl())
+    - eigene Paletten auf dem Gerät
+  - Ehrliche Grenze: Die Paletten liegen nur im Browser dieses Geräts; sie wandern nicht automatisch auf ein anderes Gerät.
+  - Das „Studio-Layout“ ist die vorhandene Farbseite (Profi-Modus mit Vorschau und Messanzeigen); sie wurde nicht neu gebaut.
+
 ---
 
 ## 3. Social Media: was die Plattformen offiziell erlauben
