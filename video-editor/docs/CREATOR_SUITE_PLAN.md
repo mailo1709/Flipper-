@@ -135,3 +135,12 @@ Legende: **Offline** = ✅ / 🟡 (nur nach einmaligem Modell-Download). **Koste
   Code: `ai/copilot.ts` (getestet), Erweiterungen in `ai/commands.ts` und `store/commandActions.ts`.
 
   Grenze: Die Anweisungen werden über feste Satzmuster erkannt, ohne Sprachmodell. Frei formulierte Sätze außerhalb dieser Muster werden nicht verstanden. Die App sagt dann „Nicht verstanden“.
+- **Schritt 3 erledigt (KI-Schnittregisseur 2):**
+  - **Wunsch in eigenen Worten:** Ein Satz wie „Dynamisches 45-Sekunden-TikTok mit spannendem Einstieg und überraschendem Ende“ wird erkannt. Länge, Stil, Einstieg, Ende, Musik-Stimmung, ohne Zooms/Übergänge/Effekte und Titel werden übernommen. Was erkannt wurde, wird angezeigt.
+  - **Spannender Einstieg:** Die stärkste Szene kommt kurz und mit Zoom-Stoß an den Anfang.
+  - **Überraschendes Ende:** Eine starke Szene aus einem anderen Medium wird aufgespart und kommt mit Blitz-Übergang an den Schluss.
+  - Auch der Auto-Schnitt zeigt das Ergebnis jetzt erst als **Vorschau**.
+
+  Code: `ai/brief.ts`, `arrange()` in `ai/director.ts`, beides getestet.
+
+  Grenze: „Beste Takes“ werden weiterhin nach Bildqualität gewählt (Schärfe, Belichtung, Bewegung, kein Wackeln), nicht nach dem gesprochenen Inhalt. Das kommt mit der gemeinsamen Medienanalyse (Whisper-Text je Clip) in Schritt 4.

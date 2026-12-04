@@ -40,6 +40,10 @@ export interface DirectorOpts {
   keepSpeech: boolean;
   /** Takt der Musik (Sekunden ab Musikbeginn) – Schnitte landen auf Schlägen */
   beats?: number[];
+  /** Spannender Einstieg: stärkste Szene kurz und knackig an den Anfang */
+  hook?: boolean;
+  /** Überraschendes Ende: eine aufgesparte starke Szene mit hartem Schnitt zum Schluss */
+  twist?: boolean;
 }
 
 export interface Shot {
@@ -51,6 +55,7 @@ export interface Shot {
   speech: boolean;
   /** Original-Reihenfolge zum Sortieren */
   order: number;
+  role?: 'hook' | 'twist';
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -126,7 +131,30 @@ export function chooseShots(profiles: MediaProfile[], o: DirectorOpts): Shot[] {
   for (const s of firsts) { if (s.score < 0.12) continue; take(s); if (total >= target) break; }
   for (const s of [...all].sort((a, b) => b.score - a.score)) { if (total >= target - 0.3) break; if (s.score < 0.12) continue; take(s); }
   // Erzählreihenfolge beibehalten: Medien in Original-Reihenfolge, innerhalb chronologisch
-  return picked.sort((a, b) => a.order - b.order || a.inPoint - b.inPoint);
+  return arrange(picked.sort((a, b) => a.order - b.order || a.inPoint - b.inPoint), o);
+}
+
+/** Dramaturgie: Einstieg (Hook) und überraschendes Ende – die übrigen Szenen bleiben in Erzählreihenfolge */
+export function arrange(shots: Shot[], o: Pick<DirectorOpts, 'hook' | 'twist' | 'style'>): Shot[] {
+  if (shots.length < 3 || (!o.hook && !o.twist)) return shots;
+  const rest = [...shots];
+  const best = () => rest.map((s, i) => ({ s, i })).filter((x) => !x.s.speech).sort((a, b) => b.s.score - a.s.score);
+  let hook: Shot | undefined, twist: Shot | undefined;
+  if (o.hook) {
+    const h = best()[0];
+    if (h) {
+      rest.splice(h.i, 1);
+      const max = STYLES.find((x) => x.id === o.style)!.shot[1];
+      hook = { ...h.s, dur: +Math.min(h.s.dur, Math.max(0.8, max * 0.8)).toFixed(3), role: 'hook' };
+    }
+  }
+  if (o.twist) {
+    // Eine starke Szene aus einem ANDEREN Medium als der Einstieg aufsparen
+    const list = best();
+    const t = list.find((x) => x.s.assetId !== hook?.assetId) ?? list[0];
+    if (t && rest.length > 1) { rest.splice(t.i, 1); twist = { ...t.s, role: 'twist' }; }
+  }
+  return [...(hook ? [hook] : []), ...rest, ...(twist ? [twist] : [])];
 }
 
 /** Schnitte auf Musikschläge legen (Sprach-Abschnitte bleiben unverändert lang) */
@@ -191,12 +219,21 @@ export function shotsToClips(shots: Shot[], o: DirectorOpts, seed = 1): PlanResu
         c.transitionIn = { type: list[Math.floor(rnd() * list.length)], duration: Math.min(dur, s.dur / 2, (shots[i - 1]?.dur ?? 1) / 2) };
       }
     }
+    if (s.role === 'hook' && s.kind === 'video') {
+      // Einstieg: sofort Bewegung (Zoom-Stoß), kein Einblenden
+      c.keyframes = [{ t: 0, x: 0.5, y: 0.5, scale: 1.22, rotation: 0, opacity: 1 } as Keyframe, { t: +s.dur.toFixed(3), x: 0.5, y: 0.5, scale: 1, rotation: 0, opacity: 1, ease: 'expo' } as Keyframe];
+    }
+    if (s.role === 'twist' && i > 0) {
+      // Überraschung: Blitz-Übergang und Zoom-Stoß
+      c.transitionIn = { type: 'flashwhite', duration: Math.min(0.25, s.dur / 3) };
+      if (s.kind === 'video') c.keyframes = [{ t: 0, x: 0.5, y: 0.5, scale: 1.3, rotation: 0, opacity: 1 } as Keyframe, { t: +s.dur.toFixed(3), x: 0.5, y: 0.5, scale: 1, rotation: 0, opacity: 1, ease: 'expo' } as Keyframe];
+    }
     if (i > 0) cutTimes.push(+t.toFixed(3));
     if (s.speech) speech.push([t, t + s.dur]);
     clips.push(c);
     t += s.dur;
   });
-  if (clips.length) { clips[0].fadeIn = o.style === 'ruhig' ? 0.6 : 0; clips[clips.length - 1].fadeOut = 0.6; }
+  if (clips.length) { clips[0].fadeIn = o.style === 'ruhig' && !o.hook ? 0.6 : 0; clips[clips.length - 1].fadeOut = 0.6; }
   return { clips, duration: +t.toFixed(3), cutTimes, speech };
 }
 
