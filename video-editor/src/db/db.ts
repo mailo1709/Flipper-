@@ -42,6 +42,7 @@ class easyCutDB extends Dexie {
   posts!: Table<PlannedPost, string>;
   /** KI-Regie: zwischengespeicherte Analysen je Medium */
   aiProfiles!: Table<{ assetId: string; v: number; profile: MediaProfile; at: number }, string>;
+  embeds!: Table<{ assetId: string; v: number[]; model: string; at: number }, string>;
   constructor() {
     super('seacut');
     this.version(1).stores({
@@ -73,6 +74,8 @@ class easyCutDB extends Dexie {
     this.version(6).stores({ posts: 'id, at, status' });
     // v7: KI-Regie-Analysen (nur Messwerte, keine Mediendaten)
     this.version(7).stores({ aiProfiles: 'assetId' });
+    // v8: Bild-KI-Fingerabdrücke (512 Zahlen je Medium) für die Satzsuche – keine Bilddaten
+    this.version(8).stores({ embeds: 'assetId' });
   }
 }
 

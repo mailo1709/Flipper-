@@ -8,6 +8,8 @@ import { putAsset } from '../engine/assets';
 import { LABELS } from './clipModel';
 
 let worker: Worker | null = null;
+/** Gemeinsamer Bild-KI-Worker (Verschlagwortung und Satzsuche laden das Modell nur einmal) */
+export function clipWorker(): Worker { return (worker ??= new Worker(new URL('./clip.worker.ts', import.meta.url), { type: 'module' })); }
 
 /** Aus Bild-KI-Wahrscheinlichkeiten die Stichwörter wählen (rein, testbar) */
 export function pickTags(scores: { label: string; score: number }[], max = 3, min = 0.12): string[] {
@@ -34,8 +36,7 @@ export async function autoTag(assets: Asset[], onP?: (p: number, label: string) 
     const t = a.kind === 'video' ? Math.max(0, (a.duration ?? 0) * 0.4) : 0;
     try { const [f] = await sampleFrames(a, [t], 224); images.push({ id: a.id, px: f.px, w: f.w, h: f.h }); } catch { /* nicht lesbar → überspringen */ }
   }
-  worker ??= new Worker(new URL('./clip.worker.ts', import.meta.url), { type: 'module' });
-  const w = worker;
+  const w = clipWorker();
   const res = await new Promise<{ id: string; scores: { label: string; score: number }[] }[]>((resolve, reject) => {
     const on = (e: MessageEvent) => {
       const m = e.data;
