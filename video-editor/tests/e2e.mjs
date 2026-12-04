@@ -900,6 +900,39 @@ try {
     await selectClip(loc0);
     await tool('clip-color');
     await page.waitForSelector('[data-testid=color-panel]');
+    // F2: fertige Looks, Schritte an/aus, eigene Looks speichern/exportieren/importieren
+    {
+      const r0 = await rgbNow();
+      await page.click('[data-testid=ctab-looks]');
+      await page.click('[data-testid=look-kino]');
+      pd = await saved();
+      let lc = pd.clips.find((c) => c.id === c0.id);
+      const r1 = await rgbNow();
+      const dLook = Math.abs(r1[0] - r0[0]) + Math.abs(r1[1] - r0[1]) + Math.abs(r1[2] - r0[2]);
+      lc.grade?.lift && lc.adjust?.contrast === 1.12 && dLook > 4 ? ok(`Look „Kino Teal & Orange“ angewendet, Vorschau ändert sich (Δ ${Math.round(dLook)})`) : fail('Look ' + JSON.stringify({ g: lc.grade, a: lc.adjust, dLook }));
+      await page.click('[data-testid=step-raeder]');
+      pd = await saved(); lc = pd.clips.find((c) => c.id === c0.id);
+      const r2 = await rgbNow();
+      const dStep = Math.abs(r2[0] - r1[0]) + Math.abs(r2[1] - r1[1]) + Math.abs(r2[2] - r1[2]);
+      lc.grade?.bypass?.includes('raeder') && lc.grade?.lift && dStep > 1 ? ok(`Schritt „Farbräder“ ausgeschaltet: Einstellung bleibt, Vorschau ändert sich (Δ ${Math.round(dStep)})`) : fail('Bypass ' + JSON.stringify({ g: lc.grade, dStep }));
+      await page.click('[data-testid=step-raeder]');
+      pd = await saved(); lc = pd.clips.find((c) => c.id === c0.id);
+      !lc.grade?.bypass ? ok('Schritt wieder eingeschaltet') : fail('Bypass an ' + JSON.stringify(lc.grade?.bypass));
+      const n0 = await page.locator('[data-testid=look-mine]').count();
+      await page.fill('[data-testid=look-name]', 'Testlook');
+      await page.click('[data-testid=look-save]');
+      await page.waitForFunction((n) => document.querySelectorAll('[data-testid=look-mine]').length > n, n0);
+      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.locator('[data-testid=look-export]').first().click()]);
+      const lf = JSON.parse(readFileSync(await dl.path(), 'utf8'));
+      lf.type === 'easycut-look' && lf.name === 'Testlook' && lf.data.grade?.lift ? ok(`Eigener Look gespeichert und als Datei exportiert (${dl.suggestedFilename()})`) : fail('Look-Export ' + JSON.stringify(lf).slice(0, 200));
+      lf.name = 'Importiert'; lf.data.adjust.exposure = 0.3;
+      await page.setInputFiles('[data-testid=look-import-input]', { name: 'x.easycut-look.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(lf)) });
+      await page.waitForFunction(() => [...document.querySelectorAll('[data-testid=look-mine]')].some((e) => e.textContent.includes('Importiert')));
+      await page.locator('[data-testid=look-mine]', { hasText: 'Importiert' }).click();
+      pd = await saved(); lc = pd.clips.find((c) => c.id === c0.id);
+      lc.adjust?.exposure === 0.3 ? ok('Look-Datei importiert und angewendet') : fail('Import ' + JSON.stringify(lc.adjust));
+      await page.click('[data-testid=color-reset]');
+    }
     // F1: Profi-Regler mit Zahleneingabe, ⟲, neue Regler
     await page.click('[data-testid=ctab-basis]');
     const typeVal = async (id, v) => { await page.locator(`[data-testid=${id}-val]`).scrollIntoViewIfNeeded(); await page.click(`[data-testid=${id}-val]`); await page.fill(`[data-testid=${id}-num]`, v); await page.keyboard.press('Enter'); };
@@ -994,6 +1027,10 @@ try {
     const diff = Math.abs(before[0] - after[0]) + Math.abs(before[1] - after[1]) + Math.abs(before[2] - after[2]);
     await page.screenshot({ path: out + `${DEVICE}-color.png` });
     diff > 6 ? ok(`Vorher/Nachher: Trennlinie ganz rechts zeigt das Original (Unterschied ${Math.round(diff)})`) : fail('Vorher/Nachher ohne Unterschied ' + diff);
+    await page.click('[data-testid=ref-frame]');
+    await page.waitForSelector('[data-testid=compare-ref]', { timeout: 15000 }).then(() => ok('Referenzbild: aktuelles Bild gemerkt, links der Trennlinie sichtbar'), () => fail('Referenzbild fehlt'));
+    await page.click('[data-testid=ref-clear]');
+    (await page.locator('[data-testid=compare-ref]').count()) === 0 ? ok('Zurück zum Vergleich mit dem Original') : fail('Referenz nicht entfernt');
     await page.click('[data-testid=color-compare]');
 
     await page.click('[data-testid=color-copy]');

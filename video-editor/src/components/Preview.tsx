@@ -47,6 +47,7 @@ export default function Preview() {
   // Vorher/Nachher-Trennlinie an den Renderer geben
   const compare = useColor((s) => s.compare);
   const split = useColor((s) => s.split);
+  const refUrl = useColor((s) => s.refUrl);
   const picking = useColor((s) => s.picking);
   useEffect(() => {
     if (rendRef.current) rendRef.current.split = compare ? split : -1;
@@ -144,10 +145,11 @@ export default function Preview() {
           {safeZones && <button className="absolute top-1 right-1 z-10 text-[10px] px-1.5 py-0.5 rounded bg-black/70" onClick={() => useUI.getState().setSafeZones(false)} data-testid="safe-zones-off">TikTok-Rand ✕</button>}
           {compare && (
             <>
+              {refUrl && <img src={refUrl} alt="Referenz" className="absolute inset-0 w-full h-full object-contain bg-black pointer-events-none" style={{ clipPath: `inset(0 ${(1 - split) * 100}% 0 0)` }} data-testid="compare-ref" />}
               <div className="absolute top-0 bottom-0 w-0.5 bg-white/80 pointer-events-none" style={{ left: `${split * 100}%` }} />
               <div className="absolute top-1/2 -mt-5 -ml-5 w-10 h-10 rounded-full bg-white/90 text-ink-950 grid place-items-center text-sm font-bold touch-none cursor-ew-resize shadow" style={{ left: `${split * 100}%` }}
                 onPointerDown={splitDrag} onPointerMove={(e) => { if ((e.target as HTMLElement).hasPointerCapture?.(e.pointerId)) splitDrag(e); }} data-testid="compare-handle">⇔</div>
-              <span className="absolute top-2 left-2 text-[10px] px-1.5 py-0.5 rounded bg-black/60 pointer-events-none">Vorher</span>
+              <span className="absolute top-2 left-2 text-[10px] px-1.5 py-0.5 rounded bg-black/60 pointer-events-none">{refUrl ? 'Referenz' : 'Vorher'}</span>
               <span className="absolute top-2 right-2 text-[10px] px-1.5 py-0.5 rounded bg-black/60 pointer-events-none">Nachher</span>
             </>
           )}

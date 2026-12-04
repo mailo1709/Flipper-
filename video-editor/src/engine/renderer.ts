@@ -9,6 +9,7 @@ import { segment } from './segment';
 import { clipFilter, filterParams, kenBurns, shake, textAnimState, TRANSITION_INDEX, EFFECT_INDEX, NEUTRAL, type FilterParams } from './effects';
 import { transformAt, rateAt } from './motion';
 import type { ChromaKey, ColorGrade, Mask } from '../types';
+import { activeColor } from '../color/looks';
 import { WHEELS, wheelRgb, hasCurves, bakeCurves, curveKey, hslUniform, isNeutralGrade } from '../color/grade';
 
 const MASK_INDEX: Record<string, number> = { none: 0, circle: 1, rect: 2, rounded: 3, heart: 4, star: 5, linear: 6 };
@@ -463,7 +464,7 @@ export class Renderer {
   private drawVisual(r: VisualRef, t: number, opacityMul = 1) {
     const src = this.sourceTex(r.clip);
     if (!src) return false;
-    const c = r.clip;
+    const c = activeColor(r.clip);
     const kb = kenBurns(c.kenBurns, r.progress);
     const sh = shake(c.shake ?? 0, t);
     const tr = transformAt(c, r.local);
@@ -657,7 +658,7 @@ export class Renderer {
       this.drawLayer(src.tex, this.W, this.H, { ...base, opacity: 1 });
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      const c = r.clip;
+      const c = activeColor(r.clip);
       this.drawLayer(src.tex, this.W, this.H, {
         ...base, opacity: visualFade(r),
         filter: clipFilter(c), grade: c.grade, lut: c.lut, lutMix: c.lutIntensity ?? 1,

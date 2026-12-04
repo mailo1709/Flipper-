@@ -145,6 +145,8 @@ export interface ColorGrade {
   blacks?: number;    // −1..1 Schwarzpunkt
   hue?: number;       // −1..1 = −180°..+180° Farbton gesamt
   sharpen?: number;   // 0..1 Schärfe (Unscharf-Maskierung)
+  /** Schritte, die vorübergehend ausgeschaltet sind (Einstellung bleibt erhalten) – siehe color/looks.ts STEPS */
+  bypass?: string[];
 }
 export interface ChromaKey { color: string; similarity: number; smoothness: number }
 export type MaskShape = 'none' | 'circle' | 'rect' | 'rounded' | 'heart' | 'star' | 'linear';

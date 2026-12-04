@@ -1,5 +1,5 @@
 // Farbseite: Grundlagen · Farbräder · Kurven · HSL je Farbe · Farbe auswählen (+ Messanzeigen, Vorher/Nachher)
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Clip, ColorGrade } from '../../types';
 import { useColor, type ColorTab } from '../../color/colorStore';
 import { setGrade, copyColor, pasteColor, colorToAll, resetColor } from '../../color/colorActions';
@@ -17,9 +17,12 @@ import { LutSection } from '../inspector/LutSection';
 import ColorWheel from './ColorWheel';
 import CurveEditor from './CurveEditor';
 import Scopes from './Scopes';
+import LooksTab from './LooksTab';
+import { STEPS } from '../../color/looks';
+import { exportFrame } from '../../store/editActions';
 
 const TABS: { id: ColorTab; label: string }[] = [
-  { id: 'basis', label: 'Grundlagen' }, { id: 'raeder', label: 'Farbräder' }, { id: 'kurven', label: 'Kurven' },
+  { id: 'looks', label: '✨ Looks' }, { id: 'basis', label: 'Grundlagen' }, { id: 'raeder', label: 'Farbräder' }, { id: 'kurven', label: 'Kurven' },
   { id: 'hsl', label: 'Einzelne Farben' }, { id: 'auswahl', label: 'Auswahl' },
 ];
 const signed = (v: number) => (v > 0 ? '+' : '') + Math.round(v * 100);
@@ -43,11 +46,13 @@ export default function ColorPanel({ c }: { c: Clip }) {
         <button className="opt !min-h-[36px] !text-xs" onClick={() => colorToAll(c)} data-testid="color-all">⇉ Auf alle</button>
         <button className="opt !min-h-[36px] !text-xs" onClick={() => resetColor(c)} data-testid="color-reset">⟲ Zurück</button>
       </div>
+      {compare && <RefRow />}
       {scopes && !pro && <Scopes />}
       <div className="flex flex-wrap gap-1.5">
         {TABS.map((t) => <button key={t.id} className={`${tab === t.id ? 'opt-on' : 'opt'} !px-2.5 !text-[13px]`} onClick={() => useColor.getState().set({ tab: t.id })} data-testid={`ctab-${t.id}`}>{t.label}</button>)}
       </div>
 
+      {tab === 'looks' && <LooksTab c={c} />}
       {tab === 'basis' && (
         <>
           <PrimaryTab c={c} />
@@ -76,6 +81,8 @@ export default function ColorPanel({ c }: { c: Clip }) {
 
       {tab === 'hsl' && <HslTab c={c} />}
       {tab === 'auswahl' && <QualTab c={c} />}
+      {/* unten, damit das Einblenden beim ersten Regler-Zug nichts verschiebt */}
+      <StepsRow c={c} />
     </div>
   );
 }
@@ -207,6 +214,48 @@ function QualTab({ c }: { c: Clip }) {
         </>
       )}
     </>
+  );
+}
+
+/** Einzelne Schritte vorübergehend ausschalten – zeigt, was jeder Schritt bewirkt */
+function StepsRow({ c }: { c: Clip }) {
+  const off = c.grade?.bypass ?? [];
+  const steps = STEPS.filter((st) => st.has(c));
+  if (!steps.length) return null;
+  const toggle = (id: string) => {
+    const n = off.includes(id) ? off.filter((x) => x !== id) : [...off, id];
+    setGrade(c.id, { bypass: n.length ? n : undefined });
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-[11px]" data-testid="color-steps">
+      <span className="text-slate-500">Schritte:</span>
+      {steps.map((st) => {
+        const on = !off.includes(st.id);
+        return <button key={st.id} className={`px-2 py-1 rounded-full ring-1 ${on ? 'ring-accent/70 text-slate-100' : 'ring-ink-600 text-slate-500 line-through'}`} onClick={() => toggle(st.id)} data-testid={`step-${st.id}`} aria-pressed={on}>{on ? '●' : '○'} {st.label}</button>;
+      })}
+    </div>
+  );
+}
+
+/** Vergleich mit einem Referenzbild: links der Trennlinie statt „Vorher“ */
+function RefRow() {
+  const refUrl = useColor((s) => s.refUrl);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const setRef = (blob: Blob | null) => {
+    const old = useColor.getState().refUrl;
+    if (old) URL.revokeObjectURL(old);
+    useColor.getState().set({ refUrl: blob ? URL.createObjectURL(blob) : null });
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" data-testid="ref-row">
+      <span className="text-[11px] text-slate-500">Links vergleichen mit:</span>
+      <button className={`${!refUrl ? 'opt-on' : 'opt'} !min-h-[32px] !text-xs`} onClick={() => setRef(null)} data-testid="ref-clear">Original</button>
+      <button className="opt !min-h-[32px] !text-xs" data-testid="ref-frame" title="Das aktuelle Bild (mit Farbe) als Referenz merken – dann zu einem anderen Clip wechseln und angleichen"
+        onClick={async () => { try { setRef(await exportFrame()); toast('Aktuelles Bild als Referenz gemerkt', 'ok'); } catch (e: any) { toast('Bild konnte nicht gemerkt werden: ' + (e?.message ?? e), 'error'); } }}>📸 Dieses Bild merken</button>
+      <button className="opt !min-h-[32px] !text-xs" onClick={() => fileRef.current?.click()} data-testid="ref-file">🖼 Foto wählen</button>
+      {refUrl && <span className="text-[11px] text-accent" data-testid="ref-active">Referenz aktiv</span>}
+      <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setRef(f); e.target.value = ''; }} data-testid="ref-input" />
+    </div>
   );
 }
 
