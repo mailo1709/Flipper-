@@ -18,6 +18,9 @@ interface UI {
   fullscreen: boolean;
   /** Text-Clip im großen Eingabefeld (Doppeltipp) */
   textEdit: string | null;
+  /** TikTok-Oberfläche in der Vorschau einblenden */
+  safeZones: boolean;
+  setSafeZones(on: boolean): void;
   setTextEdit(id: string | null): void;
   /** Timeline-Werkzeug: Auswahl, Roll, Slip, Slide */
   tool: 'select' | 'roll' | 'slip' | 'slide';
@@ -41,6 +44,8 @@ export const useUI = create<UI>((set) => ({
   menuClip: null,
   fullscreen: false,
   textEdit: null,
+  safeZones: false,
+  setSafeZones: (safeZones) => set({ safeZones }),
   setTextEdit: (textEdit) => set({ textEdit }),
   tool: 'select',
   multi: false,

@@ -7,10 +7,11 @@ import VoiceTab from './VoiceTab';
 import AssistTab from './AssistTab';
 import FinderTab from './FinderTab';
 import MemoryTab from './MemoryTab';
+import DoctorTab from './DoctorTab';
 import { usePlan } from '../../store/planActions';
 
-type Tab = 'assist' | 'regie' | 'voice' | 'befehl' | 'finder' | 'memory';
-const TABS: [Tab, string][] = [['assist', '🧭 Assistent'], ['regie', '🎬 Auto-Schnitt'], ['voice', '🎙 Voiceover & Skript'], ['befehl', '💬 Anweisungen'], ['finder', '🔎 Medien finden'], ['memory', '🧠 Mein Stil']];
+type Tab = 'assist' | 'regie' | 'voice' | 'befehl' | 'finder' | 'memory' | 'doctor';
+const TABS: [Tab, string][] = [['assist', '🧭 Assistent'], ['regie', '🎬 Auto-Schnitt'], ['voice', '🎙 Voiceover & Skript'], ['befehl', '💬 Anweisungen'], ['finder', '🔎 Medien finden'], ['memory', '🧠 Mein Stil'], ['doctor', '🩺 Projekt-Check']];
 
 export default function KiStudioModal({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<Tab>('regie');
@@ -29,6 +30,7 @@ export default function KiStudioModal({ onClose }: { onClose: () => void }) {
         {tab === 'befehl' && <CommandTab />}
         {tab === 'finder' && <FinderTab />}
         {tab === 'memory' && <MemoryTab onClose={onClose} />}
+        {tab === 'doctor' && <DoctorTab onClose={onClose} />}
       </div>
     </Modal>
     </div>

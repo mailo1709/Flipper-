@@ -199,3 +199,18 @@ Legende: **Offline** = ✅ / 🟡 (nur nach einmaligem Modell-Download). **Koste
   Code: `ai/audioDna.ts` (getestet), `store/audioDnaActions.ts`, `MusicDnaRow` in `components/inspector/AiSections.tsx`.
 
   **Ehrliche Grenzen:** Die Erkennung arbeitet nur mit der Lautstärke, nicht mit Melodie oder Gesang. Bei sehr gleichmäßigen Songs (z. B. Lo-Fi) gibt es oft nur einen Abschnitt und keinen Drop. Ein Refrain wird an der Lautstärke erkannt, nicht daran, dass er sich wiederholt.
+- **Schritt 7 erledigt (Project Doctor + Editing Simulator), im KI-Studio unter „🩺 Projekt-Check“:**
+  - **Prüfen** mit Punktzahl (0–100), sortiert nach ⛔ Fehler, ⚠️ Warnung, 💡 Tipp:
+    - fehlende Dateien, leeres Projekt, keine Hauptspur
+    - schwarze Lücken, winzige Clip-Reste (< 0,15 s)
+    - Clips, die länger sind als ihre Datei (Standbild/Stille am Ende)
+    - Ton, der nach dem letzten Bild weiterläuft
+    - Text zu klein fürs Handy, Text unter der TikTok-Oberfläche (nur Hochformat), Text zu kurz zum Lesen (0,25 s pro Wort + 0,3 s), Text ohne Rand/Schatten
+    - übersteuerter Ton (Spitze über −0,5 dBFS) und Lautheit abseits von −14 LUFS (gemessen wie beim Export)
+    - Länge (über 10 min / über 90 s / unter 3 s), Auflösung über 4K, ungerade Bildgröße
+  - **Reparieren:** je Befund oder „Alles reparieren“, immer erst als Vorschau.
+  - **Editing Simulator:** „TikTok-Rand in der Vorschau zeigen“ blendet ein, wo Knöpfe, Beschreibung und Reiter das Video verdecken. Wird nicht exportiert.
+
+  Code: `ai/doctor.ts` (getestet), `components/ai/DoctorTab.tsx`, Einblendung in `components/Preview.tsx`.
+
+  **Ehrliche Grenzen:** Die TikTok-Ränder sind Näherungswerte; die App-Oberfläche ändert sich je nach Gerät und Version. Kontrast wird nur an Rand/Schatten/Hintergrund erkannt, nicht am tatsächlichen Bild darunter. Ob ein Video „gut ankommt“, wird nicht vorhergesagt.

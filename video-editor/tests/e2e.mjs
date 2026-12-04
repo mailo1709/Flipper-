@@ -1810,6 +1810,32 @@ try {
     await page.waitForSelector('[data-testid=mem-empty]');
     ok('Gedächtnis komplett gelöscht');
     await page.locator('.fixed.inset-0 button[aria-label=Schließen]').first().click();
+    step('Projekt-Check: Prüfen, Reparatur als Vorschau, TikTok-Rand');
+    await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-doctor]');
+    await page.waitForSelector('[data-testid=doc-score]', { timeout: 60000 });
+    const dScore = await page.locator('[data-testid=doc-score]').innerText();
+    const dIssues = await page.locator('[data-testid^=doc-issue-]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-level')}:${e.getAttribute('data-testid').slice(10)}`));
+    ok(`Projekt-Check: ${dScore} Punkte – ${dIssues.join(', ') || 'keine Befunde'}`);
+    const dFix = page.locator('[data-testid^=doc-fix-]:not([data-testid=doc-fix-all]):not([data-testid=doc-fix-loud]):not([data-testid=doc-fix-clip])').first();
+    if (await dFix.count()) {
+      const fl = await dFix.innerText();
+      const before = JSON.stringify((await saved()).clips);
+      await dFix.click();
+      const r = await Promise.race([page.waitForSelector('[data-testid=plan-bar]', { timeout: 15000 }).then(() => 'plan', () => null), waitToast(/Nichts zu ändern/).then(() => 'none', () => null)]);
+      if (r === 'plan') {
+        JSON.stringify((await saved()).clips) === before ? ok(`„${fl}“ erscheint als Vorschau, Projekt unverändert`) : fail('Reparatur ohne Vorschau');
+        await page.click('[data-testid=plan-discard]'); await page.waitForSelector('[data-testid=plan-bar]', { state: 'detached' });
+        await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-doctor]');
+        await page.waitForSelector('[data-testid=doc-score]', { timeout: 60000 });
+      } else ok(`„${fl}“: nichts zu ändern`);
+    }
+    await page.click('[data-testid=doc-safezones]');
+    const pdz = await saved();
+    if (pdz.height > pdz.width) { await page.waitForSelector('[data-testid=safe-zones]'); ok('TikTok-Rand in der Vorschau eingeblendet'); }
+    else ok(`Querformat (${pdz.width}×${pdz.height}): TikTok-Rand bewusst nicht eingeblendet`);
+    await page.click('[data-testid=safe-zones-off]');
+    await page.waitForSelector('[data-testid=safe-zones-off]', { state: 'detached' });
+    ok('TikTok-Rand wieder ausgeblendet');
     step('KI-Assistent (Vorschläge / Teilautomatisch) + Ton einzeln exportieren');
     const aErr0 = pageErrors.length;
     await closePanel(); await page.click('[data-testid=main-ki]'); await page.click('[data-testid=ki-tab-assist]');
