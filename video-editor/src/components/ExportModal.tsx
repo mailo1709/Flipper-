@@ -15,6 +15,7 @@ import { setFormat, formatLabel, FormatPicker } from './editor/FormatMenu';
 import { ASPECTS } from '../types';
 import { normalizeLoudness } from '../audio/mixActions';
 import { STEMS, renderStem, stemHasAudio } from '../export/stems';
+import FormatFactory from './export/FormatFactory';
 
 const RESOLUTIONS = [
   { short: 720, label: '720p' },
@@ -49,6 +50,7 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
   const { W, H } = exportDims(project.data.width, project.data.height, res);
   const bitrate = q === 'manual' ? manual * 1e6 : autoBitrate(W, H, fps) * QUALITIES.find((x) => x.id === q)!.factor;
   const [forceFF, setForceFF] = useState(false);
+  const [factoryBusy, setFactoryBusy] = useState(false);
   // Profile: TikTok, Reels, YouTube … (ein Tippen statt vieler Einstellungen)
   const [mine, setMine] = useState(customProfiles);
   const all = [...PROFILES, ...mine];
@@ -129,7 +131,7 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
   const eta = progress && progress.p > 0.03 ? elapsed / progress.p - elapsed : null;
 
   return (
-    <Modal title="📤 Video exportieren" onClose={progress ? undefined : onClose} wide>
+    <Modal title="📤 Video exportieren" onClose={progress || factoryBusy ? undefined : onClose} wide>
       <div className="flex flex-col gap-4">
         <div className="text-sm text-slate-300">{W} × {H} · {fps} fps · {((codec === 'hevc' && q !== 'manual' ? 0.6 : 1) * bitrate / 1e6).toFixed(1)} Mbit/s · {codec === 'hevc' ? 'HEVC' : 'H.264'} + AAC · MP4 · Länge {fmtTime(onlyRange && range ? range.to - range.from : dur, true)}</div>
         {!progress && !result && (
@@ -202,8 +204,10 @@ export default function ExportModal({ onClose }: { onClose: () => void }) {
               setMine(list); setProfile(list[list.length - 1]); rememberProfile(list[list.length - 1].id); toast(`Profil „${name}“ gespeichert`, 'ok');
             }}>＋ Als eigenes Profil speichern</button>
             </>)}
-            <button className="btn-primary !py-4 !text-lg" onClick={run} disabled={dur <= 0 || !caps} data-testid="export-start">Export starten</button>
+            <button className="btn-primary !py-4 !text-lg" onClick={run} disabled={dur <= 0 || !caps || factoryBusy} data-testid="export-start">Export starten</button>
             <p className="text-xs text-slate-500">Tipp: Während des Exports die App im Vordergrund lassen und das iPad nicht sperren.</p>
+            <FormatFactory short={res} fps={fps} codec={codec} onBusy={setFactoryBusy} onPreview={onClose}
+              bitrateFor={(w, h) => (q === 'manual' ? manual * 1e6 : autoBitrate(w, h, fps) * QUALITIES.find((x) => x.id === q)!.factor)} />
             <div className="flex flex-col gap-1.5 border-t border-ink-700 pt-3" data-testid="stems">
               <span className="text-xs text-slate-400">Nur Ton exportieren (WAV, unkomprimiert)</span>
               <div className="flex flex-wrap gap-1.5">

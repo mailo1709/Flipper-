@@ -145,6 +145,17 @@ Jeder Schritt ist eine eigene Etappe: Build, Unit-Tests, Browser-Test auf Handy 
     - Die Verfolgung bewegt nur die Mitte; Größe und Drehung des Bereichs bleiben gleich. Bei schnellen Bewegungen oder Verdeckung kann sie abreißen.
     - Der Bereich liegt im Bildausschnitt des Projekts, nicht auf dem Clip: Verschiebst du den Clip, bleibt der Bereich stehen.
     - Die A/B-Erinnerung gilt nur in dieser Sitzung.
+- **Schritt 8 (Format-Fabrik) erledigt.**
+  - Im Export gibt es „🏭 Format-Fabrik“:
+    - Formate 9:16, 4:5, 1:1 und 16:9 auswählen; der Export läuft nacheinander. Jedes Format ist eine Kopie, das Projekt bleibt unverändert.
+    - **Ausschnitt folgt der Person:** Die Freistellung (MediaPipe, auf dem Gerät) findet die Person zweimal pro Sekunde. Der Clip wird so verschoben, dass sie in der Mitte bleibt, aber nie so weit, dass ein schwarzer Rand entsteht.
+    - **Texte in sichere Zonen** bei Hochformaten (gleiche Regel wie der Projekt-Check).
+    - **„👁 Ansehen“** zeigt ein Format im Editor als Vorschau; dann übernehmen, als neue Version speichern oder verwerfen.
+  - Ehrliche Grenzen:
+    - Die Personensuche erkennt Menschen, keine Tiere oder Gegenstände.
+    - Clips mit eigener Bewegung (Keyframes/Position) oder „Einpassen“ werden nicht verschoben.
+    - Ohne erkannte Person bleibt der Ausschnitt mittig.
+    - Mehrere Formate dauern entsprechend länger als ein einzelner Export.
 
 ---
 
