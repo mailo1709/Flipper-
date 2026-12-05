@@ -941,17 +941,17 @@ try {
         const b64 = (await page.screenshot({ clip })).toString('base64');
         return page.evaluate(async (b) => { const img = new Image(); img.src = 'data:image/png;base64,' + b; await img.decode(); const t = document.createElement('canvas'); t.width = img.width; t.height = img.height; const g = t.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, t.width, t.height).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length / 4) / 3; }, b64);
       };
-      let zone = null;
-      const inside = () => avg(zone.in), outside = () => avg(zone.out);
-      await page.click('[data-testid=ctab-fenster]');
-      await page.click('[data-testid=win-rect]');
-      await page.waitForSelector('[data-testid=win-overlay]');
-      {
+      const zones = async () => {
+        await sleep(300);
         const cb = await page.locator('[data-testid=preview-canvas]').boundingBox();
         const hb = await page.locator('[data-testid=win-center]').boundingBox();
         const cx = hb.x + hb.width / 2, cy = hb.y + hb.height / 2;
-        zone = { in: { x: cx - cb.width * 0.17, y: cy - 3, width: 6, height: 6 }, out: { x: cb.x + cb.width * 0.1, y: Math.max(cb.y, 0) + 4, width: cb.width * 0.8, height: Math.max(4, (cy - Math.max(cb.y, 0)) * 0.25) } };
-      }
+        return { in: { x: cx - cb.width * 0.17, y: cy - 3, width: 6, height: 6 }, out: { x: cb.x + cb.width * 0.1, y: Math.max(cb.y, 0) + 4, width: cb.width * 0.8, height: Math.max(4, (cy - Math.max(cb.y, 0)) * 0.25) } };
+      };
+      const inside = async () => avg((await zones()).in), outside = async () => avg((await zones()).out);
+      await page.click('[data-testid=ctab-fenster]');
+      await page.click('[data-testid=win-rect]');
+      await page.waitForSelector('[data-testid=win-overlay]');
       await page.click('[data-testid=ctab-basis]');
       await page.click('[data-testid=adj-exposure-val]'); await page.fill('[data-testid=adj-exposure-num]', '-1'); await page.keyboard.press('Enter');
       await page.click('[data-testid=ctab-fenster]');
