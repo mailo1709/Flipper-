@@ -941,7 +941,6 @@ try {
         return page.evaluate(async ([b, r]) => { const img = new Image(); img.src = 'data:image/png;base64,' + b; await img.decode(); const t = document.createElement('canvas'); t.width = 90; t.height = 160; const g = t.getContext('2d'); g.drawImage(img, 0, 0, 90, 160); const d = g.getImageData(Math.round(r[0] * 90), Math.round(r[1] * 160), Math.max(1, Math.round((r[2] - r[0]) * 90)), Math.max(1, Math.round((r[3] - r[1]) * 160))).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length / 4) / 3; }, [b64, [x0, y0, x1, y1]]);
       };
       const inside = () => region(0.3, 0.46, 0.4, 0.54), outside = () => region(0.05, 0.04, 0.95, 0.2);
-      const in0 = await inside(), out0 = await outside();
       await page.click('[data-testid=ctab-fenster]');
       await page.click('[data-testid=win-rect]');
       await page.waitForSelector('[data-testid=win-overlay]');
@@ -950,12 +949,15 @@ try {
       await page.click('[data-testid=ctab-fenster]');
       const in1 = await inside(), out1 = await outside();
       await page.locator('[data-testid=preview-canvas]').screenshot({ path: out + `${DEVICE}-window.png` });
-      { const g = (await saved()).clips.find((c) => c.id === c0.id); console.log('   [dbg] window', JSON.stringify({ w: g.grade?.window, a: g.adjust, f: g.filter, lut: g.lut, kind: g.assetId, t: g.track })); }
-      in0 - in1 > 15 && Math.abs(out1 - out0) < 6 ? ok(`Bereich Rechteck: nur innen dunkler (innen ${Math.round(in0)} → ${Math.round(in1)}, außen ${Math.round(out0)} → ${Math.round(out1)})`) : fail(`Bereich: innen ${in0} → ${in1}, außen ${out0} → ${out1}`);
+      // Vergleich am selben Bild: Bereich aus (ganzes Bild dunkel) ↔ Bereich an ↔ umgekehrt
+      await page.click('[data-testid=step-fenster]');
+      const inA = await inside(), outA = await outside();
+      await page.click('[data-testid=step-fenster]');
       await page.click('[data-testid=win-invert]');
       const in2 = await inside(), out2 = await outside();
-      Math.abs(in2 - in0) < 8 && out0 - out2 > 10 ? ok(`„Außen statt innen“: jetzt ist der Rand dunkler (außen ${Math.round(out2)})`) : fail(`Umkehren: innen ${in2}, außen ${out2}`);
       await page.click('[data-testid=win-invert]');
+      Math.abs(in1 - inA) < 8 && out1 - outA > 15 ? ok(`Bereich Rechteck: Belichtung −1 nur innen (außen ${Math.round(out1)} statt ${Math.round(outA)} ohne Bereich)`) : fail(`Bereich: innen ${in1}/${inA}, außen ${out1}/${outA}`);
+      in2 - in1 > 15 && Math.abs(out2 - outA) < 8 ? ok(`„Außen statt innen“: jetzt nur der Rand dunkler (innen ${Math.round(in2)}, außen ${Math.round(out2)})`) : fail(`Umkehren: innen ${in2}, außen ${out2} (dunkel ${outA})`);
       // Mitte in der Vorschau nach oben ziehen
       const hc = await page.locator('[data-testid=win-center]').boundingBox();
       const pvb = await page.locator('[data-testid=preview-canvas]').boundingBox();
@@ -972,13 +974,30 @@ try {
       pd = await saved(); wnd = pd.clips.find((c) => c.id === c0.id).grade?.window;
       wnd.shape === 'free' && wnd.pts.length === 7 && (await page.locator('[data-testid=win-pt]').count()) === 7 ? ok('Freie Form mit 7 ziehbaren Punkten') : fail('Freie Form ' + JSON.stringify(wnd));
       await page.click('[data-testid=win-track]');
-      let tracked = null;
-      for (let i = 0; i < 60 && !tracked; i++) { await sleep(500); pd = await saved(); const p = pd.clips.find((c) => c.id === c0.id).grade?.window?.path; if (p?.length > 3) tracked = p; }
-      tracked ? ok(`Bereich folgt dem Objekt: ${tracked.length} Positionen verfolgt`) : fail('Verfolgen ohne Ergebnis: ' + (await page.evaluate(() => document.body.innerText)).split('\n').filter((l) => /Video|Bereich|Fehler|verfolg|Verfolg/i.test(l)).slice(0, 6).join(' | '));
-      await page.click('[data-testid=step-fenster]');
-      const inB = await inside(), outB = await outside();
-      outB < out0 - 10 ? ok('Schritt „Bereich“ aus: Korrektur wirkt wieder auf das ganze Bild') : fail(`Bypass Bereich: außen ${outB} (vorher ${out0})`);
+      await page.waitForFunction(() => /kein Video|Bereich folgt dem Objekt/.test(document.body.innerText), null, { timeout: 30000 })
+        .then(async () => ok('Verfolgen: ' + ((await page.evaluate(() => document.body.innerText)).match(/[^\n]*(kein Video|Bereich folgt dem Objekt)[^\n]*/)?.[0] ?? '')), () => fail('Verfolgen ohne Rückmeldung'));
       await page.click('[data-testid=color-reset]');
+      // echte Verfolgung im Szenen-Video (Kästchen läuft nach rechts)
+      if (scenesId) {
+        pd = await saved();
+        const sv = pd.clips.filter((c) => c.assetId === scenesId && c.track === 'video').sort((a, b) => a.start - b.start)[0];
+        await closePanel();
+        await page.keyboard.press('Home'); for (let i = 0; i < Math.round((sv.start + 0.05) * 30); i++) await page.keyboard.press('ArrowRight');
+        await selectClip(page.locator(`[data-testid^="clip-"][data-clip="${sv.id}"]`));
+        await tool('clip-color');
+        await page.click('[data-testid=ctab-fenster]');
+        await page.click('[data-testid=win-circle]');
+        await page.click('[data-testid=win-track]');
+        let tracked = null;
+        for (let i = 0; i < 80 && !tracked; i++) { await sleep(500); pd = await saved(); const p = pd.clips.find((c) => c.id === sv.id).grade?.window?.path; if (p?.length > 3) tracked = p; }
+        const k0 = tracked?.[0], kl = tracked?.[tracked.length - 1];
+        tracked && kl.x - k0.x > 0.05 && Math.abs(kl.y - k0.y) < 0.05 ? ok(`Bereich folgt dem Objekt: ${tracked.length} Positionen, x ${k0.x.toFixed(2)} → ${kl.x.toFixed(2)}`) : fail('Bereich verfolgen ' + JSON.stringify(tracked?.slice(0, 3)));
+        await page.click('[data-testid=color-reset]');
+        await closePanel();
+        await selectClip(page.locator(`[data-testid^="clip-"][data-clip="${c0.id}"]`));
+        await page.keyboard.press('Home'); for (let i = 0; i < Math.round((c0.start + Math.min(0.5, c0.duration / 3)) * 30); i++) await page.keyboard.press('ArrowRight');
+        await tool('clip-color');
+      } else fail('Kein Szenen-Video für die Verfolgung');
       // LUT-Studio: zwei LUTs übereinander, A/B, Verwalten
       await page.click('[data-testid=ctab-basis]');
       await page.click('[data-testid=lut-noir]');
