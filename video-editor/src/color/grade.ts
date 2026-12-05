@@ -1,5 +1,5 @@
 // Farbseite: Datenmodell und reine Rechenfunktionen (für Shader-Uniforms, Kurven-Textur, Tests)
-import type { ColorGrade, CurvePt, Wheel } from '../types';
+import type { ColorGrade, CurvePt, GradeWindow, Wheel } from '../types';
 
 export const ZERO_WHEEL: Wheel = { x: 0, y: 0, l: 0 };
 
@@ -166,4 +166,58 @@ export function isNeutralGrade(g?: ColorGrade): boolean {
 }
 
 /** Alles, was „Farbe kopieren“ überträgt */
-export const COLOR_KEYS = ['filter', 'filterIntensity', 'adjust', 'lut', 'lutIntensity', 'grade'] as const;
+export const COLOR_KEYS = ['filter', 'filterIntensity', 'adjust', 'lut', 'lutIntensity', 'lut2', 'lut2Intensity', 'grade'] as const;
+
+// ───────────── Bereich (Power Window) ─────────────
+export const MAX_WIN_PTS = 12;
+export function defaultWindow(shape: GradeWindow['shape'], aspect: number): GradeWindow {
+  // Kreis/Quadrat sollen im Bild rund/quadratisch aussehen: Höhe = Breite × Seitenverhältnis
+  const w = 0.5, h = Math.min(0.9, 0.5 * aspect);
+  const base: GradeWindow = { shape, x: 0.5, y: 0.5, w, h: shape === 'linear' ? 0.3 : h, rot: 0, feather: 0.3, invert: false };
+  if (shape === 'free') base.pts = Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * Math.PI * 2; return [+(Math.cos(a) * w * 0.5).toFixed(3), +(Math.sin(a) * h * 0.5).toFixed(3)] as [number, number]; });
+  return base;
+}
+/** Mitte zur Zeit t (Sekunden ab Clip-Start): verfolgter Pfad linear verbunden, sonst fest */
+export function windowAt(w: GradeWindow, t: number): GradeWindow {
+  const p = w.path;
+  if (!p?.length) return w;
+  if (t <= p[0].t) return { ...w, x: p[0].x, y: p[0].y };
+  const last = p[p.length - 1];
+  if (t >= last.t) return { ...w, x: last.x, y: last.y };
+  let i = 1;
+  while (i < p.length && p[i].t < t) i++;
+  const a = p[i - 1], b = p[i], k = (t - a.t) / Math.max(1e-6, b.t - a.t);
+  return { ...w, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+}
+export const gradeAt = (g: ColorGrade | undefined, t: number): ColorGrade | undefined => (g?.window?.path?.length ? { ...g, window: windowAt(g.window, t) } : g);
+
+/** Gewicht des Bereichs an einer Bildstelle (gleiche Formel wie im Shader; für Tests und die Pipette) */
+export function windowWeight(w: GradeWindow, qx: number, qy: number, aspect: number): number {
+  const r = (-w.rot * Math.PI) / 180;
+  let mx = (qx - w.x) * aspect, my = qy - w.y;
+  [mx, my] = [mx * Math.cos(r) - my * Math.sin(r), mx * Math.sin(r) + my * Math.cos(r)];
+  const f = Math.max(0.001, w.feather * 0.5);
+  let d: number;
+  if (w.shape === 'circle') d = Math.hypot(mx / (w.w * aspect * 0.5), my / (w.h * 0.5)) - 1;
+  else if (w.shape === 'rect') d = Math.max(Math.abs(mx) / (w.w * aspect * 0.5), Math.abs(my) / (w.h * 0.5)) - 1;
+  else if (w.shape === 'linear') d = my / (w.h * 0.5);
+  else d = polyDist((w.pts ?? []).map(([px, py]) => [px * aspect, py] as [number, number]), mx, my) / Math.max(0.05, Math.min(w.w * aspect, w.h) * 0.5);
+  const sm = (e0: number, e1: number, x: number) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  const a = 1 - sm(-f, f, d);
+  return w.invert ? 1 - a : a;
+}
+/** Vorzeichenbehafteter Abstand zum Polygon (innen negativ) */
+export function polyDist(pts: [number, number][], x: number, y: number): number {
+  const n = pts.length;
+  if (n < 3) return 1;
+  let d = Infinity, s = 1;
+  for (let i = 0, j = n - 1; i < n; j = i, i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[j];
+    const ex = bx - ax, ey = by - ay, wx = x - ax, wy = y - ay;
+    const k = Math.max(0, Math.min(1, (wx * ex + wy * ey) / (ex * ex + ey * ey || 1)));
+    d = Math.min(d, Math.hypot(wx - ex * k, wy - ey * k));
+    const c1 = y >= ay, c2 = y < by, c3 = ex * wy > ey * wx;
+    if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) s = -s;
+  }
+  return s * d;
+}

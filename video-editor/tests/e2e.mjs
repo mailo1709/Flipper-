@@ -933,6 +933,103 @@ try {
       lc.adjust?.exposure === 0.3 ? ok('Look-Datei importiert und angewendet') : fail('Import ' + JSON.stringify(lc.adjust));
       await page.click('[data-testid=color-reset]');
     }
+    // F3: Bereich (Power Window) + LUT-Studio
+    {
+      // Messfelder in Seitenkoordinaten: innen = links neben der Bereichsmitte, außen = oberer Bildrand
+      const avg = async (clip) => {
+        await sleep(450);
+        const b64 = (await page.screenshot({ clip })).toString('base64');
+        return page.evaluate(async (b) => { const img = new Image(); img.src = 'data:image/png;base64,' + b; await img.decode(); const t = document.createElement('canvas'); t.width = img.width; t.height = img.height; const g = t.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, t.width, t.height).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length / 4) / 3; }, b64);
+      };
+      const zones = async () => {
+        await sleep(300);
+        const cb = await page.locator('[data-testid=preview-canvas]').boundingBox();
+        const hb = await page.locator('[data-testid=win-center]').boundingBox();
+        const cx = hb.x + hb.width / 2, cy = hb.y + hb.height / 2;
+        return { in: { x: cx - cb.width * 0.17, y: cy - 3, width: 6, height: 6 }, out: { x: cb.x + cb.width * 0.1, y: Math.max(cb.y, 0) + 4, width: cb.width * 0.8, height: Math.max(4, (cy - Math.max(cb.y, 0)) * 0.25) } };
+      };
+      const inside = async () => avg((await zones()).in), outside = async () => avg((await zones()).out);
+      await page.click('[data-testid=ctab-fenster]');
+      await page.click('[data-testid=win-rect]');
+      await page.waitForSelector('[data-testid=win-overlay]');
+      await page.click('[data-testid=ctab-basis]');
+      await page.click('[data-testid=adj-exposure-val]'); await page.fill('[data-testid=adj-exposure-num]', '-1'); await page.keyboard.press('Enter');
+      await page.click('[data-testid=ctab-fenster]');
+      const in1 = await inside(), out1 = await outside();
+      await page.locator('[data-testid=preview-canvas]').screenshot({ path: out + `${DEVICE}-window.png` });
+      // Vergleich am selben Bild: Bereich aus (ganzes Bild dunkel) ↔ Bereich an ↔ umgekehrt
+      await page.click('[data-testid=step-fenster]');
+      const inA = await inside(), outA = await outside();
+      await page.click('[data-testid=step-fenster]');
+      await page.click('[data-testid=win-invert]');
+      const in2 = await inside(), out2 = await outside();
+      await page.click('[data-testid=win-invert]');
+      Math.abs(in1 - inA) < 8 && out1 - outA > 15 ? ok(`Bereich Rechteck: Belichtung −1 nur innen (außen ${Math.round(out1)} statt ${Math.round(outA)} ohne Bereich)`) : fail(`Bereich: innen ${in1}/${inA}, außen ${out1}/${outA}`);
+      in2 - in1 > 15 && Math.abs(out2 - outA) < 8 ? ok(`„Außen statt innen“: jetzt nur der Rand dunkler (innen ${Math.round(in2)}, außen ${Math.round(out2)})`) : fail(`Umkehren: innen ${in2}, außen ${out2} (dunkel ${outA})`);
+      // Mitte in der Vorschau nach oben ziehen
+      const hc = await page.locator('[data-testid=win-center]').boundingBox();
+      const pvb = await page.locator('[data-testid=preview-canvas]').boundingBox();
+      await page.mouse.move(hc.x + hc.width / 2, hc.y + hc.height / 2); await page.mouse.down();
+      await page.mouse.move(hc.x + hc.width / 2, pvb.y + pvb.height * 0.25, { steps: 6 }); await page.mouse.up();
+      pd = await saved();
+      let wnd = pd.clips.find((c) => c.id === c0.id).grade?.window;
+      wnd?.y < 0.35 ? ok(`Bereich in der Vorschau verschoben (Mitte y ${wnd.y.toFixed(2)})`) : fail('Bereich verschieben ' + JSON.stringify(wnd));
+      await page.keyboard.press('Control+z');
+      pd = await saved(); wnd = pd.clips.find((c) => c.id === c0.id).grade?.window;
+      Math.abs(wnd.y - 0.5) < 0.01 ? ok('Verschieben mit einem Schritt rückgängig') : fail('Undo Bereich ' + wnd.y);
+      await page.click('[data-testid=win-free]');
+      await page.click('[data-testid=win-pt-add]');
+      pd = await saved(); wnd = pd.clips.find((c) => c.id === c0.id).grade?.window;
+      wnd.shape === 'free' && wnd.pts.length === 7 && (await page.locator('[data-testid=win-pt]').count()) === 7 ? ok('Freie Form mit 7 ziehbaren Punkten') : fail('Freie Form ' + JSON.stringify(wnd));
+      await page.click('[data-testid=win-track]');
+      await page.waitForFunction(() => /kein Video|Bereich folgt dem Objekt/.test(document.body.innerText), null, { timeout: 30000 })
+        .then(async () => ok('Verfolgen: ' + ((await page.evaluate(() => document.body.innerText)).match(/[^\n]*(kein Video|Bereich folgt dem Objekt)[^\n]*/)?.[0] ?? '')), () => fail('Verfolgen ohne Rückmeldung'));
+      await page.click('[data-testid=color-reset]');
+      // echte Verfolgung im Szenen-Video (Kästchen läuft nach rechts)
+      if (scenesId) {
+        pd = await saved();
+        const sv = pd.clips.filter((c) => c.assetId === scenesId && c.track === 'video').sort((a, b) => a.start - b.start)[0];
+        await closePanel();
+        await page.keyboard.press('Home'); for (let i = 0; i < Math.round((sv.start + 0.05) * 30); i++) await page.keyboard.press('ArrowRight');
+        await selectClip(page.locator(`[data-testid^="clip-"][data-clip="${sv.id}"]`));
+        await tool('clip-color');
+        await page.click('[data-testid=ctab-fenster]');
+        await page.click('[data-testid=win-circle]');
+        await page.click('[data-testid=win-track]');
+        let tracked = null;
+        for (let i = 0; i < 80 && !tracked; i++) { await sleep(500); pd = await saved(); const p = pd.clips.find((c) => c.id === sv.id).grade?.window?.path; if (p?.length > 3) tracked = p; }
+        const k0 = tracked?.[0], kl = tracked?.[tracked.length - 1];
+        tracked && kl.x - k0.x > 0.05 && Math.abs(kl.y - k0.y) < 0.05 ? ok(`Bereich folgt dem Objekt: ${tracked.length} Positionen, x ${k0.x.toFixed(2)} → ${kl.x.toFixed(2)}`) : fail('Bereich verfolgen ' + JSON.stringify(tracked?.slice(0, 3)));
+        await page.click('[data-testid=color-reset]');
+        await closePanel();
+        await selectClip(page.locator(`[data-testid^="clip-"][data-clip="${c0.id}"]`));
+        await page.keyboard.press('Home'); for (let i = 0; i < Math.round((c0.start + Math.min(0.5, c0.duration / 3)) * 30); i++) await page.keyboard.press('ArrowRight');
+        await tool('clip-color');
+      } else fail('Kein Szenen-Video für die Verfolgung');
+      // LUT-Studio: zwei LUTs übereinander, A/B, Verwalten
+      await page.click('[data-testid=ctab-basis]');
+      await page.click('[data-testid=lut-noir]');
+      await page.click('[data-testid=lut-slot-2]');
+      await page.click('[data-testid=lut-sunset]');
+      await page.click('[data-testid=lut-slot-1]');
+      await page.click('[data-testid=lut-teal-orange]');
+      await page.click('[data-testid=lut-ab]');
+      pd = await saved();
+      let lc = pd.clips.find((c) => c.id === c0.id);
+      lc.lut === 'noir' && lc.lut2 === 'sunset' ? ok('Zwei LUTs übereinander (Noir + Sonnenuntergang), A/B springt zurück zu Noir') : fail(`LUTs ${lc.lut} / ${lc.lut2}`);
+      await page.click('[data-testid=lut-ab]');
+      pd = await saved(); lc = pd.clips.find((c) => c.id === c0.id);
+      lc.lut === 'teal-orange' ? ok('A/B wieder auf Teal & Orange') : fail('A/B zurück ' + lc.lut);
+      await page.click('[data-testid="lutgroup-Eigene"]');
+      await page.click('[data-testid=lut-manage]');
+      if (await page.locator('[data-testid=lut-group]').count()) {
+        page.once('dialog', (d) => d.accept('Kreuzfahrt'));
+        await page.locator('[data-testid=lut-group]').first().click();
+        await page.waitForSelector('[data-testid="lutgroup-Kreuzfahrt"]', { timeout: 5000 }).then(() => ok('Eigene LUT in Kategorie „Kreuzfahrt“ einsortiert'), () => fail('LUT-Kategorie'));
+      } else fail('Keine eigene LUT zum Verwalten sichtbar');
+      await page.click('[data-testid=lut-manage]');
+      await page.click('[data-testid=color-reset]');
+    }
     // F1: Profi-Regler mit Zahleneingabe, ⟲, neue Regler
     await page.click('[data-testid=ctab-basis]');
     const typeVal = async (id, v) => { await page.locator(`[data-testid=${id}-val]`).scrollIntoViewIfNeeded(); await page.click(`[data-testid=${id}-val]`); await page.fill(`[data-testid=${id}-num]`, v); await page.keyboard.press('Enter'); };

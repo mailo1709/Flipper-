@@ -145,8 +145,27 @@ export interface ColorGrade {
   blacks?: number;    // −1..1 Schwarzpunkt
   hue?: number;       // −1..1 = −180°..+180° Farbton gesamt
   sharpen?: number;   // 0..1 Schärfe (Unscharf-Maskierung)
+  /** Bereich (Power Window): Korrektur wirkt nur innerhalb – Bildkoordinaten 0..1, (0,0) oben links */
+  window?: GradeWindow;
   /** Schritte, die vorübergehend ausgeschaltet sind (Einstellung bleibt erhalten) – siehe color/looks.ts STEPS */
   bypass?: string[];
+}
+export type WindowShape = 'circle' | 'rect' | 'linear' | 'free';
+export interface GradeWindow {
+  shape: WindowShape;
+  /** Mitte */
+  x: number; y: number;
+  /** Breite/Höhe (Anteil der Bildbreite bzw. -höhe); bei „Verlauf“ ist h die Breite des Übergangs */
+  w: number; h: number;
+  /** Drehung in Grad */
+  rot: number;
+  /** weiche Kante 0..1 */
+  feather: number;
+  invert: boolean;
+  /** freie Form: Punkte relativ zur Mitte (3..12) */
+  pts?: [number, number][];
+  /** verfolgte Mitte über die Zeit (Sekunden ab Clip-Start) */
+  path?: { t: number; x: number; y: number }[];
 }
 export interface ChromaKey { color: string; similarity: number; smoothness: number }
 export type MaskShape = 'none' | 'circle' | 'rect' | 'rounded' | 'heart' | 'star' | 'linear';
@@ -215,6 +234,9 @@ export interface Clip {
   /** Farb-Look (3D-LUT, siehe library/lut.ts) */
   lut?: string;
   lutIntensity?: number;
+  /** zweite LUT, wird über die erste gelegt */
+  lut2?: string;
+  lut2Intensity?: number;
   /** Profi-Farbkorrektur der Farbseite (Räder, Kurven, HSL, Auswahl) */
   grade?: ColorGrade;
   /** Spiegeln */

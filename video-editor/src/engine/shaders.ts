@@ -30,6 +30,9 @@ uniform vec2 uFlip;
 uniform highp sampler3D uLut;
 uniform float uLutMix;
 uniform float uLutSize;
+uniform highp sampler3D uLut2;
+uniform float uLut2Mix;
+uniform float uLut2Size;
 uniform sampler2D uMatte;
 uniform bool uUseMatte;
 uniform vec4 uCrop;
@@ -49,6 +52,14 @@ uniform float uMaskFeather;
 uniform bool uMaskInvert;
 // Farbseite (Profi-Farbkorrektur)
 uniform bool uGrade;
+// Bereich (Power Window): 0 aus, 1 Kreis, 2 Rechteck, 3 Verlauf, 4 freie Form
+uniform int uWin;
+uniform vec4 uWinRect;
+uniform float uWinRot;
+uniform float uWinFeather;
+uniform bool uWinInvert;
+uniform vec2 uWinPts[12];
+uniform int uWinN;
 uniform vec3 uLift, uGamma, uGain, uOffs;
 uniform float uTintG, uVib, uShad, uHigh, uWhite, uBlack, uHueG, uSharp;
 uniform sampler2D uCurve;
@@ -218,6 +229,34 @@ vec3 gradeCol(vec3 col, out float k) {
 float sdHeart(vec2 p) { p.x = abs(p.x); p.y = -p.y + 0.35; if (p.y + p.x > 1.0) return sqrt(dot(p - vec2(0.25, 0.75), p - vec2(0.25, 0.75))) - sqrt(2.0) / 4.0; return sqrt(min(dot(p - vec2(0.0, 1.0), p - vec2(0.0, 1.0)), dot(p - 0.5 * max(p.x + p.y, 0.0), p - 0.5 * max(p.x + p.y, 0.0)))) * sign(p.x - p.y); }
 float sdStar(vec2 p, float r, float rf) { vec2 k1 = vec2(0.809016994375, -0.587785252292); vec2 k2 = vec2(-k1.x, k1.y); p.x = abs(p.x); p -= 2.0 * max(dot(k1, p), 0.0) * k1; p -= 2.0 * max(dot(k2, p), 0.0) * k2; p.x = abs(p.x); p.y -= r; vec2 ba = rf * vec2(-k1.y, k1.x) - vec2(0.0, 1.0); float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r); return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y); }
 
+float sdPoly(vec2 p) {
+  float d = 1e9, s = 1.0;
+  for (int i = 0; i < 12; i++) {
+    if (i >= uWinN) break;
+    int jj = i == 0 ? uWinN - 1 : i - 1;
+    vec2 vi = uWinPts[i] * vec2(uAspect, 1.0), vj = uWinPts[jj] * vec2(uAspect, 1.0);
+    vec2 e = vj - vi, w = p - vi;
+    vec2 bb = w - e * clamp(dot(w, e) / max(dot(e, e), 1e-9), 0.0, 1.0);
+    d = min(d, dot(bb, bb));
+    bvec3 c = bvec3(p.y >= vi.y, p.y < vj.y, e.x * w.y > e.y * w.x);
+    if (all(c) || all(not(c))) s = -s;
+  }
+  return s * sqrt(d);
+}
+float winAlpha(vec2 p) {
+  if (uWin == 0) return 1.0;
+  vec2 m = (p - uWinRect.xy) * vec2(uAspect, 1.0);
+  m = rot(m, uWinRot);
+  float f = max(0.001, uWinFeather * 0.5);
+  float d;
+  if (uWin == 1) d = length(m / (uWinRect.zw * vec2(uAspect, 1.0) * 0.5)) - 1.0;
+  else if (uWin == 2) { vec2 r = abs(m) / (uWinRect.zw * vec2(uAspect, 1.0) * 0.5); d = max(r.x, r.y) - 1.0; }
+  else if (uWin == 3) d = m.y / (uWinRect.w * 0.5);
+  else d = sdPoly(m) / max(0.05, min(uWinRect.z * uAspect, uWinRect.w) * 0.5);
+  float a = 1.0 - smoothstep(-f, f, d);
+  return uWinInvert ? 1.0 - a : a;
+}
+
 float maskAlpha(vec2 b) {
   if (uMask == 0) return 1.0;
   vec2 m = (b - uMaskRect.xy) / (uMaskRect.zw * 0.5);
@@ -251,7 +290,7 @@ void main() {
     vec2 px = 1.0 / vec2(textureSize(uTex, 0));
     vec4 n = sampleFx(fb + vec2(px.x, 0.0)) + sampleFx(fb - vec2(px.x, 0.0)) + sampleFx(fb + vec2(0.0, px.y)) + sampleFx(fb - vec2(0.0, px.y));
     vec3 blur = n.a > 0.0 ? n.rgb / n.a : col;
-    col = col + (col - blur) * uSharp * 1.5;
+    col = col + (col - blur) * uSharp * 1.5 * winAlpha(q);
   }
   if (uChroma) {
     float cbK = -0.169 * uKeyColor.r - 0.331 * uKeyColor.g + 0.5 * uKeyColor.b;
@@ -266,6 +305,7 @@ void main() {
     col = mix(col, vec3(luma(col)), spill * 0.6);
   }
   bool graded = q.x >= uSplit;
+  vec3 pre = col; // für den Bereich: Grundlagen + Filter + Farbkorrektur wirken nur darin
   if (uFilter && graded) {
     col *= pow(2.0, uExposure);
     col += vec3(uTemperature, uTemperature * 0.2, -uTemperature) * 0.5;
@@ -281,11 +321,17 @@ void main() {
   }
   float qk = 0.0;
   if (uGrade && graded) col = gradeCol(col, qk);
+  float wa = (uGrade && graded) ? winAlpha(q) : 1.0;
+  if (uGrade && graded && uWin > 0) col = mix(pre, col, wa);
   if (uLutMix > 0.0 && graded) {
     vec3 lc = clamp(col, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize;
     col = mix(col, texture(uLut, lc).rgb, uLutMix);
   }
-  if (uGrade && graded && uQual && uQShow) col = vec3(qk);
+  if (uLut2Mix > 0.0 && graded) {
+    vec3 lc2 = clamp(col, 0.0, 1.0) * ((uLut2Size - 1.0) / uLut2Size) + 0.5 / uLut2Size;
+    col = mix(col, texture(uLut2, lc2).rgb, uLut2Mix);
+  }
+  if (uGrade && graded && uQual && uQShow) col = vec3(qk * wa);
   if (uEffect > 0) col = fxColor(col, b);
   a *= ma * uOpacity;
   outColor = vec4(clamp(col, 0.0, 1.0) * a, a);

@@ -2,6 +2,7 @@
 import type { Clip, Keyframe } from '../types';
 import { uid } from '../types';
 import { useProject } from './projectStore';
+import { windowAt } from '../color/grade';
 import { packMainTrack, splitClip, clipEnd } from '../timeline/logic';
 import { getAsset } from '../engine/assets';
 import { maxDurationFor } from './actions';
@@ -104,6 +105,46 @@ export async function autoColorClip(c: Clip): Promise<Clip['adjust']> {
 }
 
 /**
+ * Einen Bildpunkt im Video `src` von Projektzeit `start` bis `end` verfolgen (10 Positionen pro Sekunde).
+ * Ein- und Ausgabe in Bildkoordinaten des Projekts (0..1, oben links).
+ */
+export async function trackPoint(src: Clip, start: number, end: number, p0: { x: number; y: number }, onP?: Progress): Promise<{ t: number; x: number; y: number }[]> {
+  const d = proj().project!.data;
+  const a = getAsset(src.assetId);
+  if (!a || a.kind !== 'video') throw new Error('Hier liegt kein Video zum Verfolgen');
+  const W = 160;
+  const times: number[] = [];
+  for (let t = start; t <= end + 1e-6; t += 0.1) times.push(src.inPoint + (t - src.start) * src.speed);
+  const frames = await sampleFrames(a, times, W, (p) => onP?.(p * 0.8, 'Video wird gelesen …'));
+  if (!frames.length) throw new Error('Keine Bilder');
+  const H = frames[0].h;
+  const ra = W / H, ro = d.width / d.height;
+  const contain = src.fit === 'contain';
+  const fx = contain ? (ra > ro ? 1 : ra / ro) : (ra > ro ? ro / ra : 1);
+  const fy = contain ? (ra > ro ? ro / ra : 1) : (ra > ro ? 1 : ra / ro);
+  // sichtbarer Anteil des Videos = fx/fy (Füllen) bzw. Video schrumpft um fx/fy (Einpassen)
+  const toU = (x: number) => (contain ? 0.5 + (x - 0.5) / fx : 0.5 + (x - 0.5) * fx);
+  const toV = (y: number) => (contain ? 0.5 + (y - 0.5) / fy : 0.5 + (y - 0.5) * fy);
+  const fromU = (u: number) => (contain ? 0.5 + (u - 0.5) * fx : 0.5 + (u - 0.5) / fx);
+  const fromV = (v: number) => (contain ? 0.5 + (v - 0.5) * fy : 0.5 + (v - 0.5) / fy);
+  let cx = Math.round(toU(p0.x) * W), cy = Math.round(toV(p0.y) * H);
+  const r = Math.max(5, Math.round(W * 0.05)), search = Math.max(6, Math.round(W * 0.06));
+  const out = [{ t: start, x: p0.x, y: p0.y }];
+  let prev = toGray(frames[0].px, W, H);
+  let lost = 0;
+  for (let i = 1; i < frames.length; i++) {
+    const next = toGray(frames[i].px, W, H);
+    const m = trackStep(prev, next, cx, cy, r, search);
+    if (m.score < 0.35) { lost++; if (lost > 5) break; }
+    else { lost = 0; cx = m.x; cy = m.y; }
+    prev = next;
+    out.push({ t: start + i * 0.1, x: +fromU(cx / W).toFixed(4), y: +fromV(cy / H).toFixed(4) });
+    onP?.(0.8 + (0.2 * i) / frames.length, 'Verfolge …');
+  }
+  return out;
+}
+
+/**
  * Bewegung verfolgen: Der Ziel-Clip (Overlay/Sticker/Text) folgt dem Bildinhalt unter seiner
  * aktuellen Position im darunterliegenden Video. Ergebnis: Positions-Keyframes (10 pro Sekunde).
  */
@@ -117,38 +158,9 @@ export async function trackMotion(target: Clip, onP?: Progress): Promise<number>
   const end = Math.min(clipEnd(target), clipEnd(src));
   const local0 = start - target.start;
   const p0 = target.text && !target.keyframes?.length ? { x: target.text.x, y: target.text.y } : transformAt(target, local0);
-  // Projekt-Position → Video-Pixel (Füllen/Einpassen berücksichtigen)
-  const W = 160;
-  const times: number[] = [];
-  for (let t = start; t <= end + 1e-6; t += 0.1) times.push(src.inPoint + (t - src.start) * src.speed);
-  const frames = await sampleFrames(a, times, W, (p) => onP?.(p * 0.8, 'Video wird gelesen …'));
-  if (!frames.length) throw new Error('Keine Bilder');
-  const H = frames[0].h;
-  const ra = W / H, ro = d.width / d.height;
-  const contain = src.fit === 'contain';
-  const fx = contain ? (ra > ro ? 1 : ra / ro) : (ra > ro ? ro / ra : 1);
-  const fy = contain ? (ra > ro ? ro / ra : 1) : (ra > ro ? 1 : ra / ro);
-  // kurze, verständliche Umrechnung: sichtbarer Anteil des Videos = fx/fy (Füllen) bzw. Video schrumpft um fx/fy (Einpassen)
-  const toU = (x: number) => (contain ? 0.5 + (x - 0.5) / fx : 0.5 + (x - 0.5) * fx);
-  const toV = (y: number) => (contain ? 0.5 + (y - 0.5) / fy : 0.5 + (y - 0.5) * fy);
-  const fromU = (u: number) => (contain ? 0.5 + (u - 0.5) * fx : 0.5 + (u - 0.5) / fx);
-  const fromV = (v: number) => (contain ? 0.5 + (v - 0.5) * fy : 0.5 + (v - 0.5) / fy);
-  let cx = Math.round(toU(p0.x) * W), cy = Math.round(toV(p0.y) * H);
-  const r = Math.max(5, Math.round(W * 0.05)), search = Math.max(6, Math.round(W * 0.06));
-  const keys: Keyframe[] = [];
   const base = target.keyframes?.length ? transformAt(target, local0) : (target.transform ?? IDENTITY);
-  let prev = toGray(frames[0].px, W, H);
-  keys.push({ ...base, x: p0.x, y: p0.y, t: +local0.toFixed(3) });
-  let lost = 0;
-  for (let i = 1; i < frames.length; i++) {
-    const next = toGray(frames[i].px, W, H);
-    const m = trackStep(prev, next, cx, cy, r, search);
-    if (m.score < 0.35) { lost++; if (lost > 5) break; }
-    else { lost = 0; cx = m.x; cy = m.y; }
-    prev = next;
-    keys.push({ ...base, x: +fromU(cx / W).toFixed(4), y: +fromV(cy / H).toFixed(4), t: +(local0 + i * 0.1).toFixed(3) });
-    onP?.(0.8 + (0.2 * i) / frames.length, 'Verfolge …');
-  }
+  const pts = await trackPoint(src, start, end, p0, onP);
+  const keys: Keyframe[] = pts.map((p) => ({ ...base, x: p.x, y: p.y, t: +(p.t - target.start).toFixed(3) }));
   st.commit((dd) => {
     const y = dd.clips.find((z) => z.id === target.id);
     if (!y) return;
@@ -157,4 +169,25 @@ export async function trackMotion(target: Clip, onP?: Progress): Promise<number>
     y.keyframes = [...(y.keyframes ?? []).filter((k) => k.t < t0 - 0.01 || k.t > t1 + 0.01), ...keys].sort((p, q) => p.t - q.t);
   });
   return keys.length;
+}
+
+/** Bereich (Power Window) folgt dem Bildinhalt unter seiner Mitte – ab der Abspielposition bis Clip-Ende */
+export async function trackWindow(c: Clip, onP?: Progress): Promise<number> {
+  const st = proj();
+  const w = c.grade?.window;
+  if (!w) throw new Error('Zuerst einen Bereich anlegen');
+  const d = st.project!.data;
+  const start = st.time >= c.start && st.time < clipEnd(c) - 0.2 ? st.time : c.start;
+  const src = c.track === 'video' || c.track === 'overlay' ? c : d.clips.find((x) => x.track === 'video' && start >= x.start && start < clipEnd(x));
+  if (!src) throw new Error('Hier liegt kein Video zum Verfolgen');
+  const p0 = windowAt(w, start - c.start);
+  const pts = await trackPoint(src, start, Math.min(clipEnd(c), clipEnd(src)), { x: p0.x, y: p0.y }, onP);
+  const path = pts.map((p) => ({ t: +(p.t - c.start).toFixed(3), x: p.x, y: p.y }));
+  st.commit((dd) => {
+    const y = dd.clips.find((z) => z.id === c.id);
+    if (!y?.grade?.window) return;
+    const t0 = path[0].t;
+    y.grade.window.path = [...(y.grade.window.path ?? []).filter((k) => k.t < t0 - 0.01), ...path];
+  });
+  return path.length;
 }
