@@ -949,6 +949,8 @@ try {
       await page.click('[data-testid=adj-exposure-val]'); await page.fill('[data-testid=adj-exposure-num]', '-1'); await page.keyboard.press('Enter');
       await page.click('[data-testid=ctab-fenster]');
       const in1 = await inside(), out1 = await outside();
+      await page.locator('[data-testid=preview-canvas]').screenshot({ path: out + `${DEVICE}-window.png` });
+      { const g = (await saved()).clips.find((c) => c.id === c0.id); console.log('   [dbg] window', JSON.stringify({ w: g.grade?.window, a: g.adjust, f: g.filter, lut: g.lut, kind: g.assetId, t: g.track })); }
       in0 - in1 > 15 && Math.abs(out1 - out0) < 6 ? ok(`Bereich Rechteck: nur innen dunkler (innen ${Math.round(in0)} → ${Math.round(in1)}, außen ${Math.round(out0)} → ${Math.round(out1)})`) : fail(`Bereich: innen ${in0} → ${in1}, außen ${out0} → ${out1}`);
       await page.click('[data-testid=win-invert]');
       const in2 = await inside(), out2 = await outside();
@@ -972,7 +974,7 @@ try {
       await page.click('[data-testid=win-track]');
       let tracked = null;
       for (let i = 0; i < 60 && !tracked; i++) { await sleep(500); pd = await saved(); const p = pd.clips.find((c) => c.id === c0.id).grade?.window?.path; if (p?.length > 3) tracked = p; }
-      tracked ? ok(`Bereich folgt dem Objekt: ${tracked.length} Positionen verfolgt`) : fail('Verfolgen ohne Ergebnis');
+      tracked ? ok(`Bereich folgt dem Objekt: ${tracked.length} Positionen verfolgt`) : fail('Verfolgen ohne Ergebnis: ' + (await page.evaluate(() => document.body.innerText)).split('\n').filter((l) => /Video|Bereich|Fehler|verfolg|Verfolg/i.test(l)).slice(0, 6).join(' | '));
       await page.click('[data-testid=step-fenster]');
       const inB = await inside(), outB = await outside();
       outB < out0 - 10 ? ok('Schritt „Bereich“ aus: Korrektur wirkt wieder auf das ganze Bild') : fail(`Bypass Bereich: außen ${outB} (vorher ${out0})`);
@@ -991,6 +993,7 @@ try {
       await page.click('[data-testid=lut-ab]');
       pd = await saved(); lc = pd.clips.find((c) => c.id === c0.id);
       lc.lut === 'teal-orange' ? ok('A/B wieder auf Teal & Orange') : fail('A/B zurück ' + lc.lut);
+      await page.click('[data-testid="lutgroup-Eigene"]');
       await page.click('[data-testid=lut-manage]');
       if (await page.locator('[data-testid=lut-group]').count()) {
         page.once('dialog', (d) => d.accept('Kreuzfahrt'));
