@@ -73,7 +73,8 @@ export const STEPS: { id: string; label: string; has: (c: Clip) => boolean }[] =
   { id: 'kurven', label: 'Kurven', has: (c) => !!c.grade?.curves && Object.keys(c.grade.curves).length > 0 },
   { id: 'hsl', label: 'Einzelne Farben', has: (c) => !!c.grade?.hsl?.some((v) => v?.some((x) => x)) },
   { id: 'auswahl', label: 'Auswahl', has: (c) => !!c.grade?.qual?.on },
-  { id: 'look', label: 'Filter & LUT', has: (c) => (!!c.filter && c.filter !== 'none') || !!c.lut },
+  { id: 'look', label: 'Filter & LUT', has: (c) => (!!c.filter && c.filter !== 'none') || !!c.lut || !!c.lut2 },
+  { id: 'fenster', label: 'Bereich', has: (c) => !!c.grade?.window },
 ];
 
 /** Clip so, wie er gezeichnet wird: ausgeschaltete Schritte entfernt (Einstellungen bleiben im Projekt) */
@@ -88,6 +89,7 @@ export function activeColor(c: Clip): Clip {
   if (off.includes('kurven')) delete g.curves;
   if (off.includes('hsl')) delete g.hsl;
   if (off.includes('auswahl')) delete g.qual;
-  if (off.includes('look')) { delete out.filter; delete out.lut; }
+  if (off.includes('look')) { delete out.filter; delete out.lut; delete out.lut2; }
+  if (off.includes('fenster')) delete g.window;
   return out;
 }

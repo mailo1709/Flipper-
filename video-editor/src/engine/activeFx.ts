@@ -21,7 +21,7 @@ const pct = (v?: number) => (v === undefined ? '' : ` · ${Math.round(v * 100)} 
 
 export const FX_DEFS: FxDef[] = [
   { id: 'filter', label: 'Filter', icon: '🎨', tool: 'clip-filter', keys: ['filter', 'filterIntensity'], bypassable: true, has: (c) => !!c.filter && c.filter !== 'none', info: (c) => `${c.filter}${pct(c.filterIntensity)}` },
-  { id: 'look', label: 'Look (LUT)', icon: '🎞', tool: 'clip-filter', keys: ['lut', 'lutIntensity'], bypassable: true, has: (c) => !!c.lut, info: (c) => `${c.lut}${pct(c.lutIntensity)}` },
+  { id: 'look', label: 'Look (LUT)', icon: '🎞', tool: 'clip-filter', keys: ['lut', 'lutIntensity', 'lut2', 'lut2Intensity'], bypassable: true, has: (c) => !!c.lut || !!c.lut2, info: (c) => `${c.lut ?? ''}${c.lut2 ? ' + ' + c.lut2 : ''}${pct(c.lutIntensity)}` },
   { id: 'adjust', label: 'Farbkorrektur', icon: '☀️', tool: 'clip-color', keys: ['adjust'], bypassable: true, has: (c) => !!c.adjust && (Math.abs(c.adjust.exposure) > 1e-3 || Math.abs(c.adjust.contrast - 1) > 1e-3 || Math.abs(c.adjust.saturation - 1) > 1e-3 || Math.abs(c.adjust.temperature) > 1e-3) },
   { id: 'grade', label: 'Farbseite (Räder, Kurven)', icon: '🌈', tool: 'clip-color', keys: ['grade'], bypassable: true, has: (c) => !!c.grade },
   { id: 'effect', label: 'Effekt', icon: '✨', tool: 'clip-effect', keys: ['effect', 'effectIntensity', 'effectSpeed'], bypassable: true, has: (c) => !!c.effect && c.effect !== 'none', info: (c) => `${c.effect}${pct(c.effectIntensity)}` },

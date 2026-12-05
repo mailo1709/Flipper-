@@ -2,7 +2,7 @@
 import { create } from 'zustand';
 
 export type ScopeKind = 'wave' | 'parade' | 'vector' | 'hist';
-export type ColorTab = 'looks' | 'basis' | 'raeder' | 'kurven' | 'hsl' | 'auswahl';
+export type ColorTab = 'looks' | 'basis' | 'fenster' | 'raeder' | 'kurven' | 'hsl' | 'auswahl';
 
 interface ColorUI {
   /** Vorher/Nachher-Vergleich in der Vorschau */
@@ -16,10 +16,12 @@ interface ColorUI {
   pickRaw: boolean;
   /** Referenzbild für den Vergleich (nur in dieser Sitzung) */
   refUrl: string | null;
+  /** Reiter „Bereich“ offen → Griffe in der Vorschau zeigen */
+  winEdit: boolean;
   set(p: Partial<Omit<ColorUI, 'set'>>): void;
 }
 export const useColor = create<ColorUI>((set) => ({
-  compare: false, split: 0.5, scope: 'wave', tab: 'basis', picking: null, pickRaw: true, refUrl: null,
+  compare: false, split: 0.5, scope: 'wave', tab: 'basis', picking: null, pickRaw: true, refUrl: null, winEdit: false,
   set: (p) => set(p),
 }));
 

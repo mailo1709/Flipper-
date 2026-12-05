@@ -933,6 +933,73 @@ try {
       lc.adjust?.exposure === 0.3 ? ok('Look-Datei importiert und angewendet') : fail('Import ' + JSON.stringify(lc.adjust));
       await page.click('[data-testid=color-reset]');
     }
+    // F3: Bereich (Power Window) + LUT-Studio
+    {
+      const region = async (x0, y0, x1, y1) => {
+        await sleep(450);
+        const b64 = (await page.locator('[data-testid=preview-canvas]').screenshot()).toString('base64');
+        return page.evaluate(async ([b, r]) => { const img = new Image(); img.src = 'data:image/png;base64,' + b; await img.decode(); const t = document.createElement('canvas'); t.width = 90; t.height = 160; const g = t.getContext('2d'); g.drawImage(img, 0, 0, 90, 160); const d = g.getImageData(Math.round(r[0] * 90), Math.round(r[1] * 160), Math.max(1, Math.round((r[2] - r[0]) * 90)), Math.max(1, Math.round((r[3] - r[1]) * 160))).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length / 4) / 3; }, [b64, [x0, y0, x1, y1]]);
+      };
+      const inside = () => region(0.3, 0.46, 0.4, 0.54), outside = () => region(0.05, 0.04, 0.95, 0.2);
+      const in0 = await inside(), out0 = await outside();
+      await page.click('[data-testid=ctab-fenster]');
+      await page.click('[data-testid=win-rect]');
+      await page.waitForSelector('[data-testid=win-overlay]');
+      await page.click('[data-testid=ctab-basis]');
+      await page.click('[data-testid=adj-exposure-val]'); await page.fill('[data-testid=adj-exposure-num]', '-1'); await page.keyboard.press('Enter');
+      await page.click('[data-testid=ctab-fenster]');
+      const in1 = await inside(), out1 = await outside();
+      in0 - in1 > 15 && Math.abs(out1 - out0) < 6 ? ok(`Bereich Rechteck: nur innen dunkler (innen ${Math.round(in0)} → ${Math.round(in1)}, außen ${Math.round(out0)} → ${Math.round(out1)})`) : fail(`Bereich: innen ${in0} → ${in1}, außen ${out0} → ${out1}`);
+      await page.click('[data-testid=win-invert]');
+      const in2 = await inside(), out2 = await outside();
+      Math.abs(in2 - in0) < 8 && out0 - out2 > 10 ? ok(`„Außen statt innen“: jetzt ist der Rand dunkler (außen ${Math.round(out2)})`) : fail(`Umkehren: innen ${in2}, außen ${out2}`);
+      await page.click('[data-testid=win-invert]');
+      // Mitte in der Vorschau nach oben ziehen
+      const hc = await page.locator('[data-testid=win-center]').boundingBox();
+      const pvb = await page.locator('[data-testid=preview-canvas]').boundingBox();
+      await page.mouse.move(hc.x + hc.width / 2, hc.y + hc.height / 2); await page.mouse.down();
+      await page.mouse.move(hc.x + hc.width / 2, pvb.y + pvb.height * 0.25, { steps: 6 }); await page.mouse.up();
+      pd = await saved();
+      let wnd = pd.clips.find((c) => c.id === c0.id).grade?.window;
+      wnd?.y < 0.35 ? ok(`Bereich in der Vorschau verschoben (Mitte y ${wnd.y.toFixed(2)})`) : fail('Bereich verschieben ' + JSON.stringify(wnd));
+      await page.keyboard.press('Control+z');
+      pd = await saved(); wnd = pd.clips.find((c) => c.id === c0.id).grade?.window;
+      Math.abs(wnd.y - 0.5) < 0.01 ? ok('Verschieben mit einem Schritt rückgängig') : fail('Undo Bereich ' + wnd.y);
+      await page.click('[data-testid=win-free]');
+      await page.click('[data-testid=win-pt-add]');
+      pd = await saved(); wnd = pd.clips.find((c) => c.id === c0.id).grade?.window;
+      wnd.shape === 'free' && wnd.pts.length === 7 && (await page.locator('[data-testid=win-pt]').count()) === 7 ? ok('Freie Form mit 7 ziehbaren Punkten') : fail('Freie Form ' + JSON.stringify(wnd));
+      await page.click('[data-testid=win-track]');
+      let tracked = null;
+      for (let i = 0; i < 60 && !tracked; i++) { await sleep(500); pd = await saved(); const p = pd.clips.find((c) => c.id === c0.id).grade?.window?.path; if (p?.length > 3) tracked = p; }
+      tracked ? ok(`Bereich folgt dem Objekt: ${tracked.length} Positionen verfolgt`) : fail('Verfolgen ohne Ergebnis');
+      await page.click('[data-testid=step-fenster]');
+      const inB = await inside(), outB = await outside();
+      outB < out0 - 10 ? ok('Schritt „Bereich“ aus: Korrektur wirkt wieder auf das ganze Bild') : fail(`Bypass Bereich: außen ${outB} (vorher ${out0})`);
+      await page.click('[data-testid=color-reset]');
+      // LUT-Studio: zwei LUTs übereinander, A/B, Verwalten
+      await page.click('[data-testid=ctab-basis]');
+      await page.click('[data-testid=lut-noir]');
+      await page.click('[data-testid=lut-slot-2]');
+      await page.click('[data-testid=lut-sunset]');
+      await page.click('[data-testid=lut-slot-1]');
+      await page.click('[data-testid=lut-teal-orange]');
+      await page.click('[data-testid=lut-ab]');
+      pd = await saved();
+      let lc = pd.clips.find((c) => c.id === c0.id);
+      lc.lut === 'noir' && lc.lut2 === 'sunset' ? ok('Zwei LUTs übereinander (Noir + Sonnenuntergang), A/B springt zurück zu Noir') : fail(`LUTs ${lc.lut} / ${lc.lut2}`);
+      await page.click('[data-testid=lut-ab]');
+      pd = await saved(); lc = pd.clips.find((c) => c.id === c0.id);
+      lc.lut === 'teal-orange' ? ok('A/B wieder auf Teal & Orange') : fail('A/B zurück ' + lc.lut);
+      await page.click('[data-testid=lut-manage]');
+      if (await page.locator('[data-testid=lut-group]').count()) {
+        page.once('dialog', (d) => d.accept('Kreuzfahrt'));
+        await page.locator('[data-testid=lut-group]').first().click();
+        await page.waitForSelector('[data-testid="lutgroup-Kreuzfahrt"]', { timeout: 5000 }).then(() => ok('Eigene LUT in Kategorie „Kreuzfahrt“ einsortiert'), () => fail('LUT-Kategorie'));
+      } else fail('Keine eigene LUT zum Verwalten sichtbar');
+      await page.click('[data-testid=lut-manage]');
+      await page.click('[data-testid=color-reset]');
+    }
     // F1: Profi-Regler mit Zahleneingabe, ⟲, neue Regler
     await page.click('[data-testid=ctab-basis]');
     const typeVal = async (id, v) => { await page.locator(`[data-testid=${id}-val]`).scrollIntoViewIfNeeded(); await page.click(`[data-testid=${id}-val]`); await page.fill(`[data-testid=${id}-num]`, v); await page.keyboard.press('Enter'); };

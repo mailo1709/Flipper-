@@ -1,9 +1,12 @@
 // Farbseite: Grundlagen · Farbräder · Kurven · HSL je Farbe · Farbe auswählen (+ Messanzeigen, Vorher/Nachher)
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Clip, ColorGrade } from '../../types';
 import { useColor, type ColorTab } from '../../color/colorStore';
 import { setGrade, copyColor, pasteColor, colorToAll, resetColor } from '../../color/colorActions';
-import { WHEELS, HSL_BANDS, DEFAULT_QUAL, rgbHsl } from '../../color/grade';
+import { WHEELS, HSL_BANDS, DEFAULT_QUAL, rgbHsl, defaultWindow, MAX_WIN_PTS } from '../../color/grade';
+import { trackWindow } from '../../store/aiActions';
+import { useProject } from '../../store/projectStore';
+import type { GradeWindow, WindowShape } from '../../types';
 import { registerPanel } from '../panels/registry';
 import { registerClipTools } from '../editor/clipTools';
 import { usePro } from '../../ui/proStore';
@@ -23,7 +26,7 @@ import { exportFrame } from '../../store/editActions';
 
 const TABS: { id: ColorTab; label: string }[] = [
   { id: 'looks', label: '✨ Looks' }, { id: 'basis', label: 'Grundlagen' }, { id: 'raeder', label: 'Farbräder' }, { id: 'kurven', label: 'Kurven' },
-  { id: 'hsl', label: 'Einzelne Farben' }, { id: 'auswahl', label: 'Auswahl' },
+  { id: 'hsl', label: 'Einzelne Farben' }, { id: 'auswahl', label: 'Auswahl' }, { id: 'fenster', label: '◎ Bereich' },
 ];
 const signed = (v: number) => (v > 0 ? '+' : '') + Math.round(v * 100);
 
@@ -81,6 +84,7 @@ export default function ColorPanel({ c }: { c: Clip }) {
 
       {tab === 'hsl' && <HslTab c={c} />}
       {tab === 'auswahl' && <QualTab c={c} />}
+      {tab === 'fenster' && <WindowTab c={c} />}
       {/* unten, damit das Einblenden beim ersten Regler-Zug nichts verschiebt */}
       <StepsRow c={c} />
     </div>
@@ -210,6 +214,68 @@ function QualTab({ c }: { c: Clip }) {
             <Slider value={Q.dSat} min={-1} max={1} step={0.01} onChange={(v, l) => setQ({ dSat: v }, l)} fmt={(v) => 'Sättigung ' + signed(v)} testid="qual-dsat" />
             <Slider value={Q.dLum} min={-1} max={1} step={0.01} onChange={(v, l) => setQ({ dLum: v }, l)} fmt={(v) => 'Helligkeit ' + signed(v)} testid="qual-dlum" />
             <button className="opt !min-h-[36px] !text-xs self-start" onClick={() => setGrade(c.id, { qual: undefined })} data-testid="qual-reset">⟲ Auswahl entfernen</button>
+          </Row>
+        </>
+      )}
+    </>
+  );
+}
+
+const SHAPES: { id: WindowShape | 'none'; label: string }[] = [
+  { id: 'none', label: 'Aus' }, { id: 'circle', label: '◯ Kreis' }, { id: 'rect', label: '▭ Rechteck' }, { id: 'linear', label: '▤ Verlauf' }, { id: 'free', label: '✎ Freie Form' },
+];
+
+/** Bereich (Power Window): Korrektur nur innerhalb einer Form, optional folgt sie dem Objekt */
+function WindowTab({ c }: { c: Clip }) {
+  const w = c.grade?.window;
+  const aspect = useProject((s) => (s.project ? s.project.data.width / s.project.data.height : 9 / 16));
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => { useColor.getState().set({ winEdit: true }); return () => useColor.getState().set({ winEdit: false }); }, []);
+  const setW = (p: Partial<GradeWindow>, live = false) => w && setGrade(c.id, { window: { ...w, ...p } }, live);
+  const shape = (id: WindowShape | 'none') => {
+    if (id === 'none') { setGrade(c.id, { window: undefined }); return; }
+    const d = defaultWindow(id, aspect);
+    setGrade(c.id, { window: w ? { ...d, x: w.x, y: w.y, invert: w.invert, feather: w.feather, path: w.path } : d });
+  };
+  const track = async () => {
+    setBusy('Starte …');
+    try { const n = await trackWindow(c, (p, label) => setBusy(`${label ?? 'Verfolge …'} ${Math.round(p * 100)} %`)); toast(`Bereich folgt dem Objekt: ${n} Positionen (${(n / 10).toFixed(1)} s)`, 'ok'); }
+    catch (e: any) { toast(e?.message ?? String(e), 'error'); }
+    finally { setBusy(null); }
+  };
+  return (
+    <>
+      <Row label="Korrektur nur in einem Bereich">
+        <div className="flex gap-1.5 flex-wrap">
+          {SHAPES.map((s) => <button key={s.id} className={`${(w?.shape ?? 'none') === s.id ? 'opt-on' : 'opt'} !min-h-[36px] !text-xs`} onClick={() => shape(s.id)} data-testid={`win-${s.id}`}>{s.label}</button>)}
+        </div>
+        <p className="text-[11px] text-slate-500">Alles, was du in Grundlagen, Farbrädern, Kurven und Einzelnen Farben einstellst, wirkt dann nur im Bereich (z. B. Gesicht aufhellen, Himmel blauer). In der Vorschau: weißer Punkt = verschieben, blaues Quadrat = Größe{w?.shape === 'free' ? ', blaue Punkte = Form' : ''}.</p>
+      </Row>
+      {w && (
+        <>
+          <Row label="Form">
+            {w.shape !== 'linear' && w.shape !== 'free' && <GradeSlider label="Breite" value={w.w} min={0.03} max={2} step={0.01} def={0.5} unit=" %" signed={false} onChange={(v, l) => setW({ w: v }, l)} testid="win-w" />}
+            <GradeSlider label={w.shape === 'linear' ? 'Breite des Übergangs' : 'Höhe'} value={w.h} min={0.02} max={2} step={0.01} def={w.shape === 'linear' ? 0.3 : 0.5} unit=" %" signed={false} onChange={(v, l) => setW({ h: v }, l)} testid="win-h" />
+            <GradeSlider label="Drehung" value={w.rot} min={-180} max={180} step={1} scale={1} unit="°" onChange={(v, l) => setW({ rot: v }, l)} testid="win-rot" />
+            <GradeSlider label="Weiche Kante" value={w.feather} min={0} max={1} step={0.01} def={0.3} unit=" %" signed={false} onChange={(v, l) => setW({ feather: v }, l)} testid="win-feather" />
+            <div className="flex gap-1.5 flex-wrap">
+              <button className={`${w.invert ? 'opt-on' : 'opt'} !min-h-[36px] !text-xs`} onClick={() => setW({ invert: !w.invert })} data-testid="win-invert">⇄ Außen statt innen</button>
+              {w.shape === 'free' && <>
+                <button className="opt !min-h-[36px] !text-xs" disabled={(w.pts?.length ?? 0) >= MAX_WIN_PTS} data-testid="win-pt-add" onClick={() => {
+                  const p = w.pts ?? []; const a = p[p.length - 1], b = p[0];
+                  setW({ pts: [...p, [+((a[0] + b[0]) / 2).toFixed(4), +((a[1] + b[1]) / 2).toFixed(4)]] });
+                }}>＋ Punkt</button>
+                <button className="opt !min-h-[36px] !text-xs" disabled={(w.pts?.length ?? 0) <= 3} onClick={() => setW({ pts: (w.pts ?? []).slice(0, -1) })} data-testid="win-pt-del">− Punkt</button>
+              </>}
+            </div>
+          </Row>
+          <Row label="Dem Objekt folgen">
+            <div className="flex gap-1.5 flex-wrap items-center">
+              <button className="opt-on !min-h-[36px] !text-xs" disabled={!!busy} onClick={track} data-testid="win-track">🎯 Ab hier verfolgen</button>
+              {w.path?.length ? <button className="opt !min-h-[36px] !text-xs" onClick={() => setW({ path: undefined })} data-testid="win-untrack">✕ Verfolgung löschen</button> : null}
+              {busy && <span className="text-[11px] text-slate-400">{busy}</span>}
+            </div>
+            <p className="text-[11px] text-slate-500">{w.path?.length ? `Folgt dem Objekt über ${(w.path[w.path.length - 1].t - w.path[0].t).toFixed(1)} s. ` : ''}Setze den Bereich auf das Objekt und tippe „Ab hier verfolgen“ – die Mitte folgt dem Bildinhalt bis zum Clip-Ende (läuft auf dem Gerät, ohne Internet). Bei schnellen Bewegungen oder Verdeckung kann die Verfolgung abreißen.</p>
           </Row>
         </>
       )}

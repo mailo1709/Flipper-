@@ -10,7 +10,7 @@ import { clipFilter, filterParams, kenBurns, shake, textAnimState, TRANSITION_IN
 import { transformAt, rateAt } from './motion';
 import type { ChromaKey, ColorGrade, Mask } from '../types';
 import { activeColor } from '../color/looks';
-import { WHEELS, wheelRgb, hasCurves, bakeCurves, curveKey, hslUniform, isNeutralGrade } from '../color/grade';
+import { gradeAt, MAX_WIN_PTS, WHEELS, wheelRgb, hasCurves, bakeCurves, curveKey, hslUniform, isNeutralGrade } from '../color/grade';
 
 const MASK_INDEX: Record<string, number> = { none: 0, circle: 1, rect: 2, rounded: 3, heart: 4, star: 5, linear: 6 };
 const hexRgb = (hex: string): [number, number, number] => { const n = parseInt(hex.replace('#', '').padEnd(6, '0').slice(0, 6), 16) || 0; return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
@@ -251,7 +251,7 @@ export class Renderer {
   }
   private bindGrade(g: ColorGrade | undefined) {
     const gl = this.gl, L = this.layer;
-    const on = !!g && !this.skipGrade && !isNeutralGrade(g);
+    const on = !!g && !this.skipGrade && (!isNeutralGrade(g) || !!g.window);
     gl.uniform1i(L.u.uGrade, on ? 1 : 0);
     gl.uniform1f(L.u.uSplit, this.split);
     gl.uniform1i(L.u.uCurve, 3);
@@ -260,6 +260,17 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, curves ? this.curveTexture(g!) : this.blankTex());
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1i(L.u.uCurves, curves ? 1 : 0);
+    const w = on ? g!.window : undefined;
+    gl.uniform1i(L.u.uWin, w ? ({ circle: 1, rect: 2, linear: 3, free: 4 } as const)[w.shape] ?? 0 : 0);
+    if (w) {
+      gl.uniform4f(L.u.uWinRect, w.x, w.y, Math.max(0.01, w.w), Math.max(0.01, w.h));
+      gl.uniform1f(L.u.uWinRot, (-w.rot * Math.PI) / 180);
+      gl.uniform1f(L.u.uWinFeather, w.feather);
+      gl.uniform1i(L.u.uWinInvert, w.invert ? 1 : 0);
+      const pts = (w.pts ?? []).slice(0, MAX_WIN_PTS);
+      gl.uniform1i(L.u.uWinN, w.shape === 'free' ? pts.length : 0);
+      if (pts.length) { const a = new Float32Array(MAX_WIN_PTS * 2); pts.forEach(([x, y], i) => { a[i * 2] = x; a[i * 2 + 1] = y; }); gl.uniform2fv(L.u['uWinPts[0]'] ?? L.u.uWinPts, a); }
+    }
     if (!on) { gl.uniform1i(L.u.uQual, 0); gl.uniform1f(L.u.uSharp, 0); return; }
     const amt = Object.fromEntries(WHEELS.map((w) => [w.id, w.amount]));
     gl.uniform3fv(L.u.uLift, wheelRgb(g!.lift, amt.lift));
@@ -392,7 +403,7 @@ export class Renderer {
     tex: WebGLTexture, tw: number, th: number,
     o: {
       fit: 'cover' | 'contain' | 'full'; zoom: number; ox: number; oy: number; pivot?: [number, number]; opacity: number; filter?: FilterParams; seed?: number;
-      lut?: string; lutMix?: number; matte?: WebGLTexture | null; grade?: ColorGrade;
+      lut?: string; lutMix?: number; lut2?: string; lut2Mix?: number; matte?: WebGLTexture | null; grade?: ColorGrade;
       scale?: number; rot?: number; recenter?: boolean; flipX?: boolean; flipY?: boolean; crop?: { l: number; t: number; r: number; b: number }; chroma?: ChromaKey; mask?: Mask; effect?: number; fx?: number; time?: number;
     },
   ) {
@@ -414,6 +425,13 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1f(L.u.uLutMix, lt ? Math.max(0, Math.min(1, o.lutMix ?? 1)) : 0);
     gl.uniform1f(L.u.uLutSize, lt?.size ?? 2);
+    const lt2 = o.lut2 ? this.lutTexture(o.lut2) : null;
+    gl.uniform1i(L.u.uLut2, 4);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_3D, lt2?.tex ?? this.emptyLut());
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1f(L.u.uLut2Mix, lt2 ? Math.max(0, Math.min(1, o.lut2Mix ?? 1)) : 0);
+    gl.uniform1f(L.u.uLut2Size, lt2?.size ?? 2);
     const cr = o.crop ?? { l: 0, t: 0, r: 0, b: 0 };
     const cw = Math.max(0.02, 1 - cr.l - cr.r), ch = Math.max(0.02, 1 - cr.t - cr.b);
     gl.uniform4f(L.u.uCrop, cr.l, cr.t, cr.l + cw, cr.t + ch);
@@ -474,10 +492,10 @@ export class Renderer {
       ox: kb.ox + sh.ox,
       oy: kb.oy + sh.oy,
       pivot: [tr.x, tr.y], scale: tr.scale, rot: (tr.rotation * Math.PI) / 180, recenter: true,
-      flipX: c.flipX, flipY: c.flipY, crop: c.crop, lut: c.lut, lutMix: c.lutIntensity ?? 1,
+      flipX: c.flipX, flipY: c.flipY, crop: c.crop, lut: c.lut, lutMix: c.lutIntensity ?? 1, lut2: c.lut2, lut2Mix: c.lut2Intensity ?? 1,
       matte: c.cutout ? this.matteFor(c, r.srcTime) : null,
       opacity: visualFade(r) * tr.opacity * opacityMul,
-      filter: clipFilter(c), grade: c.grade,
+      filter: clipFilter(c), grade: gradeAt(c.grade, r.local),
       seed: Math.floor(t * 24) * 0.37,
       chroma: c.chroma, mask: c.mask && c.mask.shape !== 'none' ? c.mask : undefined,
       effect: c.effect ? EFFECT_INDEX[c.effect] ?? 0 : 0, fx: c.effectIntensity ?? 0.7, time: r.local * (c.effectSpeed ?? 1),
@@ -661,7 +679,7 @@ export class Renderer {
       const c = activeColor(r.clip);
       this.drawLayer(src.tex, this.W, this.H, {
         ...base, opacity: visualFade(r),
-        filter: clipFilter(c), grade: c.grade, lut: c.lut, lutMix: c.lutIntensity ?? 1,
+        filter: clipFilter(c), grade: gradeAt(c.grade, r.local), lut: c.lut, lutMix: c.lutIntensity ?? 1, lut2: c.lut2, lut2Mix: c.lut2Intensity ?? 1,
         effect: c.effect ? EFFECT_INDEX[c.effect] ?? 0 : 0, fx: c.effectIntensity ?? 0.7, time: r.local * (c.effectSpeed ?? 1),
         seed: Math.floor(t * 24) * 0.37,
       });

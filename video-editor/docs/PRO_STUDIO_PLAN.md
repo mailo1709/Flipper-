@@ -129,6 +129,22 @@ Jeder Schritt ist eine eigene Etappe: Build, Unit-Tests, Browser-Test auf Handy 
     - Das Angleichen an die Referenz macht man selbst, mit Auge und Messanzeigen. Es gibt keinen automatischen Farbabgleich.
     - Die Referenz gilt nur für diese Sitzung.
     - Die Vorschaufarben der Look-Kacheln sind Symbolfarben, keine Vorschau deines Clips.
+- **F3 erledigt.**
+  - Neuer Reiter **„◎ Bereich“** (Power Window):
+    - Formen: Kreis, Rechteck, Verlauf, freie Form (3–12 Punkte)
+    - Weiche Kante, Drehung, „Außen statt innen“
+    - Grundlagen, Filter, Farbräder, Kurven und Einzelne Farben wirken nur im Bereich; die LUT wirkt weiter auf das ganze Bild.
+    - Griffe direkt in der Vorschau: Mitte verschieben, Größe ziehen, Punkte der freien Form
+    - **„🎯 Ab hier verfolgen“**: Die Mitte folgt dem Bildinhalt (gleiche Verfolgung wie bei Stickern, auf dem Gerät).
+    - Schritt „Bereich“ lässt sich wie die anderen Schritte abschalten.
+  - **LUT-Studio:**
+    - zweite LUT „darüber“ mit eigener Stärke
+    - A/B-Taste springt zur vorher gewählten LUT und zurück
+    - „⚙ Verwalten“: eigene LUTs umbenennen, in Kategorien einsortieren, löschen
+  - Ehrliche Grenzen:
+    - Die Verfolgung bewegt nur die Mitte; Größe und Drehung des Bereichs bleiben gleich. Bei schnellen Bewegungen oder Verdeckung kann sie abreißen.
+    - Der Bereich liegt im Bildausschnitt des Projekts, nicht auf dem Clip: Verschiebst du den Clip, bleibt der Bereich stehen.
+    - Die A/B-Erinnerung gilt nur in dieser Sitzung.
 
 ---
 

@@ -164,3 +164,10 @@ export async function removeLut(id: string) {
   cache.delete(id);
   useLuts.setState((st) => ({ list: [...st.list.filter((x) => x.builtin), ...custom] }));
 }
+
+/** Eigene LUT umbenennen oder einer Kategorie zuordnen */
+export async function updateLut(id: string, patch: Partial<Pick<LutInfo, 'name' | 'group'>>) {
+  const custom = useLuts.getState().list.filter((x) => !x.builtin).map((x) => (x.id === id ? { ...x, ...patch } : x));
+  await setSetting('customLuts', custom);
+  useLuts.setState((st) => ({ list: [...st.list.filter((x) => x.builtin), ...custom] }));
+}

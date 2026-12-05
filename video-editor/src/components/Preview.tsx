@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import WindowOverlay from './color/WindowOverlay';
 import { Renderer } from '../engine/renderer';
 import { attachRenderer, togglePlay, requestStill } from '../engine/player';
 import { useProject } from '../store/projectStore';
@@ -48,6 +49,7 @@ export default function Preview() {
   const compare = useColor((s) => s.compare);
   const split = useColor((s) => s.split);
   const refUrl = useColor((s) => s.refUrl);
+  const winEdit = useColor((s) => s.winEdit);
   const picking = useColor((s) => s.picking);
   useEffect(() => {
     if (rendRef.current) rendRef.current.split = compare ? split : -1;
@@ -153,6 +155,7 @@ export default function Preview() {
               <span className="absolute top-2 right-2 text-[10px] px-1.5 py-0.5 rounded bg-black/60 pointer-events-none">Nachher</span>
             </>
           )}
+          {winEdit && sel?.grade?.window && <WindowOverlay c={sel} W={size.w} H={size.h} />}
           {picking && <div className="absolute bottom-2 inset-x-2 text-center text-xs py-1 rounded bg-black/70 pointer-events-none" data-testid="pick-hint">💧 Tippe auf die Farbe, die du ändern willst</div>}
           {err && <div className="absolute inset-0 grid place-items-center p-4 text-center text-sm text-hot">{err}</div>}
         </div>
